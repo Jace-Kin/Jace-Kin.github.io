@@ -120,7 +120,7 @@ mood: 晴
 1. 仓库 **Settings → Pages**，把 **Source** 设为 **GitHub Actions**
 2. 推送代码到 `main`，在 **Actions** 页面等待工作流跑完
 
-默认站点地址是 `https://JaceKin.github.io`（用户站点，要求仓库名为 `JaceKin.github.io`，且仓库必须属于 `JaceKin` 账号）。换域名时改 `astro.config.mjs` 里的 `SITE_URL`，在 `public/` 下添加 `CNAME` 文件，并到域名服务商添加 DNS 解析。
+默认站点地址是 `https://jace-kin.github.io`（用户站点，要求仓库名为 `Jace-Kin.github.io`，且仓库必须属于 `Jace-Kin` 账号）。换域名时改 `astro.config.mjs` 里的 `SITE_URL`，在 `public/` 下添加 `CNAME` 文件，并到域名服务商添加 DNS 解析。
 
 ## 关于页的开源项目
 

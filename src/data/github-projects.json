@@ -2,7 +2,7 @@
   {
     "name": "multi-platform-copywriter",
     "description": "Multi-platform copywriter skill: 14-expert team, two-stage review (reader journey + professional QA), AI-fingerprint detection (43 items), reader simulation, growth operations, dual-loop RSI",
-    "html_url": "https://github.com/archjasonchenz-design/multi-platform-copywriter",
+    "html_url": "https://github.com/Jace-Kin/multi-platform-copywriter",
     "stargazers_count": 1,
     "language": "Python",
     "topics": [],
@@ -11,7 +11,7 @@
   {
     "name": "model-gateway",
     "description": "多供应商大模型统一网关：智能路由 + 动态降级 + 令牌管理 + 用量看板 + 渠道自愈 + 配置热重载",
-    "html_url": "https://github.com/archjasonchenz-design/model-gateway",
+    "html_url": "https://github.com/Jace-Kin/model-gateway",
     "stargazers_count": 1,
     "language": "JavaScript",
     "topics": ["ai-gateway", "llm-gateway", "nodejs", "openai-compatible", "zero-dependency"],

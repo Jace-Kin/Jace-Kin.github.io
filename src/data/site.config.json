@@ -2,8 +2,8 @@
   "siteName": "Jace 的博客",
   "siteDescription": "个人开发者，易呈学业规划创始人。这里记录我的思考、实践与日常。",
   "siteAuthor": "Jace Kin",
-  "githubUser": "archjasonchenz-design",
-  "githubRepo": "https://github.com/JaceKin/JaceKin.github.io",
+  "githubUser": "Jace-Kin",
+  "githubRepo": "https://github.com/Jace-Kin/Jace-Kin.github.io",
   "hero": {
     "eyebrow": "Think · Build · Share",
     "title": "你好，我是 Jace Kin",
@@ -27,7 +27,7 @@
     "apiBase": "https://meting.mikus.ink/api"
   },
   "social": [
-    { "name": "GitHub", "icon": "github", "href": "https://github.com/archjasonchenz-design" }
+    { "name": "GitHub", "icon": "github", "href": "https://github.com/Jace-Kin" }
   ],
   "footerGroups": [],
   "projectOverrides": {},
