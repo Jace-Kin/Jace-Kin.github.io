@@ -32,6 +32,28 @@ const getUrl = (value = '') => {
   return match?.[0] ?? '';
 };
 
+// 只放行 http/https 与站内相对地址。escapeHtml 只转义字符，挡不住
+// javascript: 这类可执行协议，所以先做协议白名单再转义输出。
+const safeHref = (value = '') => {
+  const raw = String(value).trim();
+
+  if (!raw) {
+    return '';
+  }
+
+  try {
+    const parsed = new URL(raw, 'https://example.invalid/');
+
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return '';
+    }
+
+    return escapeHtml(raw);
+  } catch {
+    return '';
+  }
+};
+
 const getInlineImageStyle = (value = '') => {
   const height = value.match(/height\s*=\s*([^,\s]+)/i)?.[1] ?? value.match(/\s(\d+px)\s*$/i)?.[1];
   return height ? ` style="height: ${escapeHtml(height)}; width: auto;"` : '';
@@ -81,26 +103,26 @@ export const shortcodeToHtml = (raw) => {
 
   if (normalized === 'cell') {
     const [label = '查看链接', url = '#'] = splitArgs(rest);
-    return `<a class="legacy-button" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`;
+    return `<a class="legacy-button" href="${safeHref(url) || '#'}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`;
   }
 
   if (normalized === 'link') {
     const [label = '查看链接', description = '', url = '#'] = splitArgs(rest);
-    return `<a class="legacy-link-card" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"><span>${escapeHtml(label)}</span><small>${escapeHtml(description)}</small></a>`;
+    return `<a class="legacy-link-card" href="${safeHref(url) || '#'}" target="_blank" rel="noopener noreferrer"><span>${escapeHtml(label)}</span><small>${escapeHtml(description)}</small></a>`;
   }
 
   if (normalized === 'site') {
     const args = splitArgs(rest);
     const title = args[0] ?? '查看链接';
     const values = parseKeyValues(args.slice(1));
-    const url = values.url ?? '#';
+    const href = safeHref(values.url ?? '#') || '#';
     const description = values.description ?? '';
-    const screenshot = values.screenshot ?? values.avatar;
+    const screenshot = safeHref(values.screenshot ?? values.avatar ?? '');
     const image = screenshot
-      ? `<img src="${escapeHtml(screenshot)}" alt="" loading="lazy" />`
+      ? `<img src="${screenshot}" alt="" loading="lazy" />`
       : '';
 
-    return `<a class="legacy-site-card" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${image}<span><strong>${escapeHtml(title)}</strong><small>${escapeHtml(description)}</small></span></a>`;
+    return `<a class="legacy-site-card" href="${href}" target="_blank" rel="noopener noreferrer">${image}<span><strong>${escapeHtml(title)}</strong><small>${escapeHtml(description)}</small></span></a>`;
   }
 
   return '';

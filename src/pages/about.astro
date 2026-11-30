@@ -29,7 +29,10 @@ import cachedRepos from '../data/github-projects.json';
 import siteConfig from '../data/site.config.json';
 import starFillIcon from '@phosphor-icons/core/assets/fill/star-fill.svg?raw';
 
-const GITHUB_USER = siteConfig.githubUser;
+const GITHUB_USER = String(siteConfig.githubUser ?? '').trim();
+// GitHub 用户名只允许字母数字和连字符，且不能以连字符开头/结尾（最长 39）。
+// 校验通不过就不发请求，直接用本地缓存，避免拼出畸形 URL。
+const hasValidGithubUser = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(GITHUB_USER);
 
 // 项目名 → 博客文章链接（site.config.json 的 projectOverrides.article）；
 // 没有对应文章的项目不显示「笔记」按钮。
@@ -47,11 +50,13 @@ const iconByRepo: Record<string, string> = Object.fromEntries(
 );
 
 const fetchGithubRepos = async (): Promise<GhRepo[]> => {
+  if (!hasValidGithubUser) return cachedRepos as GhRepo[];
+
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
     const res = await fetch(
-      `https://api.github.com/users/${GITHUB_USER}/repos?per_page=100&sort=pushed&type=source`,
+      `https://api.github.com/users/${encodeURIComponent(GITHUB_USER)}/repos?per_page=100&sort=pushed&type=source`,
       {
         headers: {
           'User-Agent': 'personal-blog/astro',

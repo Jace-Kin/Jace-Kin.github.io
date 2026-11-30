@@ -42,19 +42,11 @@ import siteConfig from '../data/site.config.json';
     const initialQuery = params.get('q') ?? '';
     let posts = [];
 
-    const escapeHtml = (value) =>
-      String(value)
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;')
-        .replaceAll('"', '&quot;')
-        .replaceAll("'", '&#039;');
-
     const normalize = (value) => value.trim().toLowerCase();
 
     const renderIdle = () => {
       status.textContent = `已索引 ${posts.length} 篇文章。`;
-      results.innerHTML = '';
+      results.replaceChildren();
     };
 
     const renderResults = (query) => {
@@ -84,30 +76,55 @@ import siteConfig from '../data/site.config.json';
         ? `找到 ${matches.length} 篇相关文章。`
         : '没有找到匹配文章。';
 
-      results.innerHTML = matches
-        .map(({ post }) => {
-          const tags = post.tags
-            .slice(0, 4)
-            .map((tag) => `<span>${escapeHtml(tag)}</span>`)
-            .join('');
+      // Build result rows with DOM APIs so every field is inserted as text.
+      // (No HTML string concatenation: a forgotten escape can no longer become XSS.)
+      results.replaceChildren();
+      matches.forEach(({ post }) => {
+        const article = document.createElement('article');
+        article.className = 'post-row post-row--plain is-revealed';
 
-          return `
-            <article class="post-row post-row--plain is-revealed">
-              <a href="${escapeHtml(post.url)}">
-                <div class="post-row__main">
-                  <div class="post-meta">
-                    ${post.category ? `<span>${escapeHtml(post.category)}</span>` : ''}
-                    ${post.date ? `<span>${escapeHtml(post.date)}</span>` : ''}
-                  </div>
-                  <h3>${escapeHtml(post.title)}</h3>
-                  ${post.description ? `<p>${escapeHtml(post.description)}</p>` : ''}
-                  ${tags ? `<div class="tag-list" aria-label="标签">${tags}</div>` : ''}
-                </div>
-              </a>
-            </article>
-          `;
-        })
-        .join('');
+        const link = document.createElement('a');
+        link.href = post.url;
+
+        const main = document.createElement('div');
+        main.className = 'post-row__main';
+
+        const meta = document.createElement('div');
+        meta.className = 'post-meta';
+        [post.category, post.date].filter(Boolean).forEach((value) => {
+          const span = document.createElement('span');
+          span.textContent = value;
+          meta.append(span);
+        });
+        main.append(meta);
+
+        const heading = document.createElement('h3');
+        heading.textContent = post.title;
+        main.append(heading);
+
+        if (post.description) {
+          const paragraph = document.createElement('p');
+          paragraph.textContent = post.description;
+          main.append(paragraph);
+        }
+
+        const tags = post.tags ?? [];
+        if (tags.length > 0) {
+          const tagList = document.createElement('div');
+          tagList.className = 'tag-list';
+          tagList.setAttribute('aria-label', '标签');
+          tags.slice(0, 4).forEach((tag) => {
+            const span = document.createElement('span');
+            span.textContent = tag;
+            tagList.append(span);
+          });
+          main.append(tagList);
+        }
+
+        link.append(main);
+        article.append(link);
+        results.append(article);
+      });
     };
 
     const syncUrl = (query) => {
