@@ -152,4 +152,4 @@ curl -s "https://api.github.com/users/<用户名>/repos?per_page=100" -o src/dat
 
 ## 许可证
 
-MIT License。原始项目 © laogou717，见 [LICENSE](LICENSE)。
+MIT License。原始项目 clay-blog © laogou717，本仓库的修改部分 © Jace-Kin，见 [LICENSE](LICENSE)。
