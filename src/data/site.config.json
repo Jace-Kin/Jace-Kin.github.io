@@ -1,0 +1,35 @@
+{
+  "siteName": "Jace 的博客",
+  "siteDescription": "个人开发者，易呈学业规划创始人。这里记录我的思考、实践与日常。",
+  "siteAuthor": "Jace Kin",
+  "githubUser": "archjasonchenz-design",
+  "githubRepo": "https://github.com/archjasonchenz-design/archjasonchenz-design.github.io",
+  "hero": {
+    "eyebrow": "Think · Build · Share",
+    "title": "你好，我是 Jace Kin",
+    "bio": "个人开发者，易呈学业规划创始人。这里记录我的思考、实践与日常。",
+    "tagline": "个人开发者 · 易呈学业规划创始人"
+  },
+  "about": {
+    "description": "关于 Jace Kin，以及这个博客会持续记录的内容。",
+    "lead": "把事情<em>想清楚</em>，再动手做。",
+    "sub": [
+      "个人开发者，易呈学业规划创始人。这里大多是亲手做过、踩过坑之后的实践笔记。",
+      "内容会围绕 AI、教育和工具展开 —— 偏实用，也保留个人判断。"
+    ]
+  },
+  "archiveDescription": "按时间、分类和标签浏览 Jace Kin 博客的全部文章。",
+  "searchDescription": "搜索 Jace Kin 博客中的文章、分类和标签。",
+  "latestSectionDescription": "持续更新思考、实践和相关笔记。",
+  "mediaAlbumName": "Jace 的博客 · 网易云歌单",
+  "music": {
+    "playlistId": "",
+    "apiBase": "https://meting.mikus.ink/api"
+  },
+  "social": [
+    { "name": "GitHub", "icon": "github", "href": "https://github.com/archjasonchenz-design" }
+  ],
+  "footerGroups": [],
+  "projectOverrides": {},
+  "projectGroups": []
+}

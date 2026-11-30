@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.astro/
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# Local tool/editor state
+.claude/
+.vscode/
+.idea/
+.mimosa/
+
+# Logs and OS caches
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.DS_Store
