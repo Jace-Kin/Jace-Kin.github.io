@@ -5,7 +5,7 @@ export type BlogPost = CollectionEntry<'posts'>;
 
 // 站点地址统一取自 astro.config.mjs 的 site（ Astro 通过 SITE 注入），
 // 避免这里和配置各读一次环境变量导致不一致。
-const siteUrl = (import.meta.env.SITE ?? 'https://archjasonchenz-design.github.io').replace(/\/$/, '');
+const siteUrl = (import.meta.env.SITE ?? 'https://JaceKin.github.io').replace(/\/$/, '');
 
 export const site = {
   name: siteConfig.siteName,
