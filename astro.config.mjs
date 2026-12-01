@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { unified } from '@astrojs/markdown-remark';
 import { defineConfig } from 'astro/config';
 import rehypeSanitize from 'rehype-sanitize';
 import {
@@ -76,15 +77,21 @@ export default defineConfig({
     },
   },
   markdown: {
-    remarkPlugins: [remarkLegacyShortcodes],
+    // 插件挂在 unified 处理器上（Astro 7 的新写法）。顶层的
+    // markdown.remarkPlugins / rehypePlugins 已废弃，会被自动折叠进
+    // unified()，这里显式写出来，避免弃用警告、也让管线一目了然。
+    //
     // 顺序很重要：短代码先重建成结构化节点，原始 HTML 先重解析成结构化节点，
     // 图片属性补齐，消毒器逐属性检查所有输出，最后给 target="_blank" 补 noopener。
-    rehypePlugins: [
-      rehypeLegacyShortcodes,
-      rehypeRawReparse,
-      rehypeImgAttrs,
-      [rehypeSanitize, sanitizeSchema],
-      rehypeFixBlankTargets,
-    ],
+    processor: unified({
+      remarkPlugins: [remarkLegacyShortcodes],
+      rehypePlugins: [
+        rehypeLegacyShortcodes,
+        rehypeRawReparse,
+        rehypeImgAttrs,
+        [rehypeSanitize, sanitizeSchema],
+        rehypeFixBlankTargets,
+      ],
+    }),
   },
 });
