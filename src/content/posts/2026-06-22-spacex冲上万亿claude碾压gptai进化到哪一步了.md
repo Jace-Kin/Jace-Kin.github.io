@@ -135,7 +135,3 @@ AI会逐渐融入你的生活，甚至
 ![](/wechat/2026-06-22-spacex冲上万亿claude碾压gptai进化到哪一步了/img-6.png)
 
 对AI感兴趣想谈论AI使用技巧的也随时欢迎来聊，下一篇我会讲讲在AI快速发展的时代我们选专业应该怎么选，我们的关注点应该在哪。
-
----
-
-> 本文原载于微信公众号「易呈学业规划」，首发于 2026-06-22。查看原文：[https://mp.weixin.qq.com/s/OJQq7blvlnXsc3GcpeU1WQ](https://mp.weixin.qq.com/s/OJQq7blvlnXsc3GcpeU1WQ)

@@ -687,14 +687,10 @@ for (const [i, row] of rows.entries()) {
     `---`,
   ].join('\n');
 
-  const tail = `
----
-
-> 本文原载于微信公众号「${row.meta.nickname || '未知公众号'}」，首发于 ${row.date}。查看原文：[${row.url}](${row.url})
-`;
-
   const file = join(postsDir, `${slug}.md`);
-  writeFileSync(file, `${front}\n\n${body}\n${tail}`, 'utf8');
+  // 不在正文末尾追加公众号溯源块：个人博客是这些文章的原始发布位置，
+  // 页面上不显示转载说明。原文链接仅作为 frontmatter 的 source 字段留存。
+  writeFileSync(file, `${front}\n\n${body}\n`, 'utf8');
 
   manifest.push({
     slug,
