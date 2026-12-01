@@ -218,6 +218,17 @@ const decodeEntities = (s) =>
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&');
 
+// 解码 JS 单引号字符串里的转义（\x22、\n、\'、\\ 等）。
+// 新版分享页的正文字段 content_noencode 用这套转义，与 HTML 实体无关。
+const decodeJsString = (s) =>
+  String(s)
+    .replace(/\\x([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/\\n/g, '\n')
+    .replace(/\\t/g, ' ')
+    .replace(/\\'/g, "'")
+    .replace(/\\\\/g, '\\');
+
 const isHttp = (u) => /^https?:\/\//i.test(u);
 
 // 在已解析树中按 id 查找节点（深度优先）
@@ -427,6 +438,55 @@ const pickMeta = (html, attr) => {
   return m ? decodeEntities(m[1]) : '';
 };
 
+// ---------- 新版分享页结构（图集文章） ----------
+// 正文不在 DOM 里（容器是脚本动态渲染），而是在页面内嵌的 JS 数据块中：
+//   desc          文章摘要
+//   content_noencode  正文纯文本（\x22 等转义，无 HTML）
+//   create_time   '2026-07-09 18:14'（日期字符串，非时间戳）
+//   cdn_url       图集图片（同一字段重复出现，需按序去重）
+const extractSharePageMeta = (html, url) => {
+  const ct = html.match(/create_time:\s*'(\d{4}-\d{2}-\d{2}[^']*)'/);
+  const content = html.match(/content_noencode:\s*'((?:[^'\\]|\\.)*)'/);
+  const title = html.match(/title:\s*'((?:[^'\\]|\\.)*)'/g);
+  const cdnUrls = [...html.matchAll(/cdn_url:\s*'([^']+)'/g)].map((x) => x[1]);
+  const ogDesc = html.match(/property="og:description" content="([^"]*)"/);
+
+  if (!ct || !content) return null;
+
+  // 摘要：优先 og:description（页面级元数据），其转义与正文一致
+  //（\x26quot;、\x0a）；数据块里的 desc 字段在该结构里可能指向无关
+  // 字面量，不采用。
+  const descRaw = ogDesc?.[1];
+  const desc = descRaw
+    ? decodeJsString(decodeEntities(descRaw)).replace(/\s+/g, ' ').trim()
+    : decodeJsString(content[1]).replace(/\s+/g, ' ').trim().slice(0, 120);
+
+  // 标题：优先取 og:title，其次数据块里的 title（取第一个非空的）
+  let titleText = pickMeta(html, 'og:title');
+  if (!titleText && title) {
+    for (const t of title) {
+      const val = decodeJsString(t.slice(/title:\s*'/.test(t) ? t.indexOf("'") + 1 : 0, -1));
+      if (val.trim() && !/^(action|js_)/.test(val)) {
+        titleText = val.trim();
+        break;
+      }
+    }
+  }
+
+  return {
+    title: titleText || '(无标题)',
+    nickname: '',
+    author: '',
+    desc,
+    cover: cdnUrls[0] ?? '',
+    date: ct[1].slice(0, 10),
+    url,
+    contentText: decodeJsString(content[1]),
+    images: cdnUrls,
+    isSharePage: true,
+  };
+};
+
 const extractMeta = (html, url) => {
   const title = pickMeta(html, 'og:title') || pickVar(html, ['msg_title', 'title']);
   // 公众号名：新版结构里是 var title（var msg_title 是文章标题），
@@ -492,26 +552,61 @@ for (const [i, url] of rawUrls.entries()) {
     if (CAPTCHA_MARKERS.some((m) => html.includes(m))) {
       throw new Error('命中验证码/失效页');
     }
-    const meta = extractMeta(html, url);
-    // 在已解析的树里定位 id="js_content"，直接取其子树转 Markdown。
-    // 公众号各篇的 div 闭合方式不统一（有的 </div> 后跟 script，有的跟其它标签），
-    // 正则截取不可靠；parse5 按文档结构处理没有这个问题。
+
+    let meta = extractMeta(html, url);
+    let markdown = '';
+    let imagesList = [];
+    let cover = meta.cover;
+    let isSharePage = false;
+
+    // 常规结构：正文在 DOM 的 id="js_content" 容器里
     const tree = fromHtml(html, { fragment: true });
     const contentNode = findById(tree.children ?? [], 'js_content');
-    if (!contentNode) throw new Error('未找到正文容器 js_content');
-    const converter = new Converter();
-    const markdown = converter.runFromNode(contentNode);
+    if (contentNode) {
+      const converter = new Converter();
+      markdown = converter.runFromNode(contentNode);
+      imagesList = converter.images;
+    } else {
+      // 新版分享页结构（图集文章）：正文在页面内嵌 JS 数据块的
+      // content_noencode 字段里，图片在 cdn_url 字段里
+      const share = extractSharePageMeta(html, url);
+      if (!share) throw new Error('未找到正文容器 js_content（也不支持此页面结构）');
+      meta = { ...meta, ...share };
+      // cdn_url 同一字段重复出现，按序去重
+      imagesList = [...new Map(share.images.map((u) => [u, u])).values()].map((src) => ({
+        src,
+        alt: '',
+      }));
+      // 正文是纯文本，但末尾可能夹带话题标签的原始 HTML（wx_topic_link）。
+      // 这些标签没有 href，渲染成不可点链接很丑：取出其中的文本，其余标签丢弃。
+      const contentText = share.contentText
+        .replace(/<a\s+class="wx_topic_link"[^>]*>([^<]*)<\/a>/g, '$1')
+        .replace(/<[^>]+>/g, '');
+      // 按段落切分，逐段输出；话题标签行（连续多个 #xxx）是平台元数据，
+      // 且行首 # 会被 Markdown 解析成一级标题，直接丢弃。
+      const textParts = contentText
+        .split(/\n+/)
+        .map((p) => p.replace(/\s+/g, ' ').trim())
+        .filter((p) => p && !/^#[^\s#]+(?:\s+#[^\s#]+)*$/.test(p));
+      markdown = textParts.join('\n\n');
+      if (imagesList.length > 0) {
+        markdown += '\n\n' + imagesList.map((img) => `![${img.alt || ''}](${img.src})`).join('\n\n');
+      }
+      cover = imagesList[0]?.src ?? cover;
+      isSharePage = true;
+    }
+
     const words = markdown.replace(/[#*>|\-\[\]()!]/g, '').length;
     rows.push({
       url,
       title: meta.title || '(无标题)',
       date: meta.date || '(无发表时间)',
       desc: (meta.desc || '').slice(0, 40),
-      images: converter.images.length,
+      images: imagesList.length,
       words,
       markdown,
-      cover: meta.cover,
-      imagesList: converter.images,
+      cover,
+      imagesList,
       meta,
     });
     console.log(
