@@ -1971,185 +1971,126 @@ p {
   scale: 1;
 }
 
-/* ---------- Gallery 图集（小红书式） ---------- */
+/* ---------- Gallery 图集（小红书/微信贴图号式） ---------- */
 /* 只作用于图集文章（gallery-img）。普通文章图片仍走原有样式与灯箱。 */
 /*
- * 小红书图集模式：正文里图片单列、全宽、自然比例一张接一张排列，
- * 每张图带序号徽标；点击进入全屏查看器，在查看器内左右切换。
+ * 展示标准（调研自小红书图文详情页与微信图集文章）：
+ * 图片不按列排布，而是收进一个轮播容器：容器内单张全尺寸展示，
+ * 在容器内左右切换，带页码与左右按钮。
  */
-.gallery-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin: 1.75rem 0;
-}
-
-.gallery-card {
+.gallery-slider {
   position: relative;
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
+  margin: 1.75rem 0;
   border-radius: var(--radius-sm);
-  overflow: hidden;
   background: var(--surface-muted);
   box-shadow: var(--shadow-sm);
-  cursor: zoom-in;
-  text-align: center;
-  transition: box-shadow var(--t-fast) var(--ease-out);
+  overflow: hidden;
 }
 
-.gallery-card:focus-visible {
+.gallery-slider:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-.gallery-card:hover {
-  box-shadow: var(--shadow);
-}
-
-.gallery-card__img {
-  display: block;
-  width: 100%;
-  height: auto;
-  object-fit: contain;
-  background: var(--surface-muted);
-}
-
-.gallery-card__index {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  min-width: 26px;
-  height: 26px;
-  padding: 0 8px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  background: rgba(8, 10, 14, 0.62);
-  color: #fff;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-}
-
-@media (max-width: 560px) {
-  .gallery-grid {
-    gap: 10px;
-  }
-}
-
-/* ---------- Gallery fullscreen viewer ---------- */
-.gallery-viewer {
-  position: fixed;
-  inset: 0;
-  z-index: 61;
-  display: grid;
-  place-items: center;
-  padding: clamp(1rem, 4vw, 3rem);
-  background: rgba(8, 10, 14, 0.9);
-  opacity: 0;
-  transition: opacity var(--t-base) var(--ease-out);
-}
-
-.gallery-viewer.is-open {
-  opacity: 1;
-}
-
-.gallery-viewer__stage {
+.gallery-slider__stage {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  max-width: 100%;
-  max-height: 100%;
+  width: 100%;
   touch-action: pan-y;
 }
 
-.gallery-viewer__img {
+.gallery-slider__img {
   display: block;
-  max-width: min(100%, 1100px);
-  max-height: 82vh;
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-lg);
+  width: 100%;
+  height: auto;
+  max-height: none;
+  object-fit: contain;
+  background: var(--surface-muted);
   transform: translateX(var(--drag-x, 0));
   transition: transform var(--t-fast) var(--ease-out),
     opacity var(--t-fast) var(--ease-out);
 }
 
-.gallery-viewer.is-changing .gallery-viewer__img {
+.gallery-slider.is-changing .gallery-slider__img {
   opacity: 0.35;
 }
 
-.gallery-viewer__stage.is-dragging .gallery-viewer__img {
+.gallery-slider__stage.is-dragging .gallery-slider__img {
   transition: none;
 }
 
-.gallery-viewer__count {
-  color: rgba(255, 255, 255, 0.72);
+.gallery-slider__count {
+  display: inline-flex;
+  align-items: center;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgba(8, 10, 14, 0.62);
+  color: #fff;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
-.gallery-viewer__nav {
+.gallery-slider__nav {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 0;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
+  background: rgba(255, 255, 255, 0.85);
+  color: #1a1a1a;
   cursor: pointer;
+  box-shadow: var(--shadow-sm);
   transition: background var(--t-fast) var(--ease-out),
     transform var(--t-fast) var(--ease-out);
 }
 
-.gallery-viewer__nav svg {
-  width: 22px;
-  height: 22px;
+.gallery-slider__nav svg {
+  width: 20px;
+  height: 20px;
 }
 
-.gallery-viewer__nav--prev {
-  left: clamp(0.5rem, 2vw, 2rem);
+.gallery-slider__nav--prev {
+  left: 10px;
 }
 
-.gallery-viewer__nav--next {
-  right: clamp(0.5rem, 2vw, 2rem);
+.gallery-slider__nav--next {
+  right: 10px;
 }
 
-.gallery-viewer__nav:hover {
-  background: rgba(255, 255, 255, 0.22);
+.gallery-slider__nav:hover {
+  background: #fff;
 }
 
-.gallery-viewer__nav--prev:hover {
+.gallery-slider__nav--prev:hover {
   transform: translateY(-50%) translateX(-2px);
 }
 
-.gallery-viewer__nav--next:hover {
+.gallery-slider__nav--next:hover {
   transform: translateY(-50%) translateX(2px);
 }
 
-.gallery-viewer__nav:focus-visible {
+.gallery-slider__nav:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
 @media (max-width: 560px) {
   /* 窄屏隐藏左右按钮：用滑动切换，避免遮挡图片 */
-  .gallery-viewer__nav {
+  .gallery-slider__nav {
     display: none;
-  }
-
-  .gallery-grid {
-    gap: 8px;
   }
 }
 
