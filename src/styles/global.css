@@ -1980,10 +1980,13 @@ p {
  */
 .gallery-slider {
   position: relative;
-  margin: 1.75rem 0;
-  border-radius: var(--radius-sm);
+  display: block;
+  width: 100%;
+  margin: 2rem 0 0;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
   background: var(--surface-muted);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 10px 26px rgba(20, 24, 32, 0.09);
   overflow: hidden;
 }
 

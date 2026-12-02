@@ -1,12 +1,15 @@
 // 图集文章的图片展示：小红书/微信贴图号式轮播容器。
 //
 // 展示标准（调研自小红书图文详情页与微信图集文章）：
-//   图片不按列排布，而是收进一个轮播容器（slider）：容器内单张
-//   全尺寸展示，在容器内左右切换，带页码。
+//   图片不按列排布，收进一个轮播容器：容器内单张全尺寸展示，
+//   在容器内左右切换，带页码。
 //
-// 只作用于带 gallery-img 类的图片（图集文章）。普通文章图片不受影响。
-// 轮播容器：左右按钮切换、键盘方向键、触摸滑动、页码显示；
-// 容器内单张展示，不排列多张。
+// 轮播容器放在文章封面图的位置（.article__cover 所在处），
+// 不是正文里另起一个容器。封面与正文第一张图是同一张（img-1），
+// 由封面位置的轮播统一展示，正文图片移除，避免重复。
+//
+// 只作用于带 gallery-img 类的图片（图集文章）。普通文章不受影响。
+// 轮播容器：左右按钮切换、键盘方向键、触摸滑动、页码显示。
 // 路由切换（ClientRouter 导航）时通过 AbortController 自动清理。
 window.__blogGalleryController?.abort();
 window.__blogGalleryController = new AbortController();
@@ -14,12 +17,12 @@ window.__blogGalleryController = new AbortController();
 (() => {
   const signal = window.__blogGalleryController.signal;
 
+  // 收集正文里的图集图片
   const sourceImgs = [...document.querySelectorAll('.post-content .gallery-img')];
   if (!sourceImgs.length) {
     return;
   }
 
-  // 移除原文里的图片节点，收集图片地址，统一交给轮播容器展示
   const items = sourceImgs.map((img) => ({
     src: img.currentSrc || img.src,
     alt: img.alt || '',
@@ -42,13 +45,9 @@ window.__blogGalleryController = new AbortController();
   img.setAttribute('loading', 'eager');
   img.setAttribute('decoding', 'async');
   img.setAttribute('referrerpolicy', 'no-referrer');
-  // CSS 里 .js .post-content img 默认隐藏，卡片/轮播图需补 is-loaded 标记
-  const markLoaded = () => img.classList.add('is-loaded');
-  if (img.complete) markLoaded();
-  else {
-    img.addEventListener('load', markLoaded, { once: true, signal });
-    img.addEventListener('error', markLoaded, { once: true, signal });
-  }
+  img.addEventListener('load', () => img.classList.add('is-loaded'), { once: true, signal });
+  img.addEventListener('error', () => img.classList.add('is-loaded'), { once: true, signal });
+  if (img.complete) img.classList.add('is-loaded');
 
   const counter = document.createElement('span');
   counter.className = 'gallery-slider__count';
@@ -136,16 +135,17 @@ window.__blogGalleryController = new AbortController();
   stage.addEventListener('pointerup', endDrag, { signal });
   stage.addEventListener('pointercancel', endDrag, { signal });
 
-  // 插入到正文图片原有位置（保留上下文，移除原图节点）
-  const content = document.querySelector('.post-content');
-  const firstImg = sourceImgs[0];
-  if (firstImg.parentElement) {
-    firstImg.parentElement.replaceChild(slider, firstImg);
-    // 移除其余原图节点
-    sourceImgs.slice(1).forEach((img2) => img2.remove());
-    // 清理因移除图片产生的空段落
-    document.querySelectorAll('.post-content > p:empty').forEach((p) => p.remove());
-  } else if (content) {
-    content.prepend(slider);
+  // ---------- 放置到封面图的位置 ----------
+  const cover = document.querySelector('.article__cover');
+  if (cover) {
+    cover.replaceWith(slider);
+  } else {
+    // 兜底：无封面图时，插到正文之前
+    const content = document.querySelector('.post-content');
+    content?.parentElement?.prepend(slider);
   }
+
+  // 移除正文里的图集图片（已收进封面位置的轮播），清理空段落
+  sourceImgs.forEach((img2) => img2.remove());
+  document.querySelectorAll('.post-content > p:empty').forEach((p) => p.remove());
 })();
