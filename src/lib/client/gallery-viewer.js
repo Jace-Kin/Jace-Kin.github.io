@@ -27,8 +27,12 @@ window.__blogGalleryController = new AbortController();
     return;
   }
 
+  // 收集正文里的图集图片。必须用 getAttribute('src') 直接读属性值：
+  // 图片是懒加载（loading="lazy"），未加载时 currentSrc 返回不可靠
+  // （实测全部返回同一张 img-1.jpg），会导致轮播切换时所有图片都
+  // 显示同一张。src 属性值在 DOM 中始终是原始地址，稳定可靠。
   const items = sourceImgs.map((img) => ({
-    src: img.currentSrc || img.src,
+    src: img.getAttribute('src') || img.src,
     alt: img.alt || '',
   }));
 
