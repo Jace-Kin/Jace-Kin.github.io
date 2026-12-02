@@ -186,8 +186,26 @@ window.__blogPageController = new AbortController();
 
 (() => {
   const signal = window.__blogPageController.signal;
+
+  // 文章封面加载失败时回退到默认封面。
+  // 不能用内联 onerror 属性：CSP 的 hash 对事件处理器无效，会被拦截并
+  // 报违规。绑定在脚本里，走已登记哈希的脚本通道。
+  document.querySelectorAll('.article__cover').forEach((img) => {
+    img.addEventListener(
+      'error',
+      () => {
+        img.onerror = null;
+        img.src = '/covers/default-cover.svg';
+      },
+      { signal, once: true },
+    );
+  });
+})();
+
+(() => {
+  const signal = window.__blogPageController.signal;
   const images = document.querySelectorAll(
-    '.post-content img:not(.legacy-inline-image)',
+    '.post-content img:not(.legacy-inline-image):not(.gallery-img)',
   );
 
   if (!images.length) {

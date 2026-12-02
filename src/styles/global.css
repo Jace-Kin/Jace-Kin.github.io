@@ -1971,6 +1971,188 @@ p {
   scale: 1;
 }
 
+/* ---------- Gallery cards (小红书式图集) ---------- */
+/* 只作用于图集文章（gallery-img）。普通文章图片仍走原有样式与灯箱。 */
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin: 1.75rem 0;
+}
+
+.gallery-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface-muted);
+  box-shadow: var(--shadow-sm);
+  cursor: zoom-in;
+  text-align: center;
+  transition: transform var(--t-fast) var(--ease-out),
+    box-shadow var(--t-fast) var(--ease-out);
+}
+
+.gallery-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.gallery-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+
+.gallery-card__img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+  aspect-ratio: 4 / 5;
+  background: var(--surface-muted);
+}
+
+/* 宽屏下还原图片原始比例（窄列用竖向裁切贴合小红书卡片比例） */
+@media (min-width: 900px) {
+  .gallery-card__img {
+    aspect-ratio: auto;
+  }
+}
+
+.gallery-card__index {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(8, 10, 14, 0.6);
+  color: #fff;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* ---------- Gallery fullscreen viewer ---------- */
+.gallery-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 61;
+  display: grid;
+  place-items: center;
+  padding: clamp(1rem, 4vw, 3rem);
+  background: rgba(8, 10, 14, 0.9);
+  opacity: 0;
+  transition: opacity var(--t-base) var(--ease-out);
+}
+
+.gallery-viewer.is-open {
+  opacity: 1;
+}
+
+.gallery-viewer__stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  max-height: 100%;
+  touch-action: pan-y;
+}
+
+.gallery-viewer__img {
+  display: block;
+  max-width: min(100%, 1100px);
+  max-height: 82vh;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  transform: translateX(var(--drag-x, 0));
+  transition: transform var(--t-fast) var(--ease-out),
+    opacity var(--t-fast) var(--ease-out);
+}
+
+.gallery-viewer.is-changing .gallery-viewer__img {
+  opacity: 0.35;
+}
+
+.gallery-viewer__stage.is-dragging .gallery-viewer__img {
+  transition: none;
+}
+
+.gallery-viewer__count {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.gallery-viewer__nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  cursor: pointer;
+  transition: background var(--t-fast) var(--ease-out),
+    transform var(--t-fast) var(--ease-out);
+}
+
+.gallery-viewer__nav svg {
+  width: 22px;
+  height: 22px;
+}
+
+.gallery-viewer__nav--prev {
+  left: clamp(0.5rem, 2vw, 2rem);
+}
+
+.gallery-viewer__nav--next {
+  right: clamp(0.5rem, 2vw, 2rem);
+}
+
+.gallery-viewer__nav:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.gallery-viewer__nav--prev:hover {
+  transform: translateY(-50%) translateX(-2px);
+}
+
+.gallery-viewer__nav--next:hover {
+  transform: translateY(-50%) translateX(2px);
+}
+
+.gallery-viewer__nav:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 560px) {
+  /* 窄屏隐藏左右按钮：用滑动切换，避免遮挡图片 */
+  .gallery-viewer__nav {
+    display: none;
+  }
+
+  .gallery-grid {
+    gap: 8px;
+  }
+}
+
 .post-content iframe {
   display: block;
   width: 100%;

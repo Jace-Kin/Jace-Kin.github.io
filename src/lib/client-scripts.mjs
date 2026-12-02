@@ -21,6 +21,7 @@ export const inlineScriptSources = [
   read('reveal.js'),
   read('image-mark.js'),
   read('page-controller.js'),
+  read('gallery-viewer.js'),
   read('sw-sweep.js'),
   read('search-hotkeys.js'),
   read('search-page.js'),

@@ -29,6 +29,8 @@ const CLASSES = [
   // 短代码插件输出
   'legacy-button', 'legacy-link-card', 'legacy-site-card', 'legacy-inline-image',
   'legacy-folding', 'legacy-secret',
+  // 图集文章（公众号导入）的图片卡片
+  'gallery-img',
   // GFM 任务列表
   'task-list-item', 'contains-task-list',
 ];
