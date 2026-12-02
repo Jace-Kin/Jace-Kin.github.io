@@ -1971,12 +1971,16 @@ p {
   scale: 1;
 }
 
-/* ---------- Gallery cards (小红书式图集) ---------- */
+/* ---------- Gallery 图集（小红书式） ---------- */
 /* 只作用于图集文章（gallery-img）。普通文章图片仍走原有样式与灯箱。 */
+/*
+ * 小红书图集模式：正文里图片单列、全宽、自然比例一张接一张排列，
+ * 每张图带序号徽标；点击进入全屏查看器，在查看器内左右切换。
+ */
 .gallery-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   margin: 1.75rem 0;
 }
 
@@ -1992,8 +1996,7 @@ p {
   box-shadow: var(--shadow-sm);
   cursor: zoom-in;
   text-align: center;
-  transition: transform var(--t-fast) var(--ease-out),
-    box-shadow var(--t-fast) var(--ease-out);
+  transition: box-shadow var(--t-fast) var(--ease-out);
 }
 
 .gallery-card:focus-visible {
@@ -2002,7 +2005,6 @@ p {
 }
 
 .gallery-card:hover {
-  transform: translateY(-2px);
   box-shadow: var(--shadow);
 }
 
@@ -2010,35 +2012,33 @@ p {
   display: block;
   width: 100%;
   height: auto;
-  object-fit: cover;
-  aspect-ratio: 4 / 5;
+  object-fit: contain;
   background: var(--surface-muted);
-}
-
-/* 宽屏下还原图片原始比例（窄列用竖向裁切贴合小红书卡片比例） */
-@media (min-width: 900px) {
-  .gallery-card__img {
-    aspect-ratio: auto;
-  }
 }
 
 .gallery-card__index {
   position: absolute;
-  left: 8px;
-  bottom: 8px;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
+  top: 10px;
+  right: 10px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  background: rgba(8, 10, 14, 0.6);
+  background: rgba(8, 10, 14, 0.62);
   color: #fff;
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+}
+
+@media (max-width: 560px) {
+  .gallery-grid {
+    gap: 10px;
+  }
 }
 
 /* ---------- Gallery fullscreen viewer ---------- */
