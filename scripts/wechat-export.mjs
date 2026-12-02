@@ -608,6 +608,7 @@ for (const [i, url] of rawUrls.entries()) {
       cover,
       imagesList,
       meta,
+      isSharePage,
     });
     console.log(
       `${rows[rows.length - 1].title.slice(0, 22)}｜${rows[rows.length - 1].date}｜${rows[rows.length - 1].images} 图｜${rows[rows.length - 1].words} 字`,
@@ -727,18 +728,25 @@ for (const [i, row] of rows.entries()) {
   mkdirSync(imgDir, { recursive: true });
 
   const localMap = new Map();
-  await withPool(row.imagesList, 6, async (img) => {
-    if (localMap.has(img.src)) return;
-    const result = await downloadImage(img.src);
-    if (result.ok) {
-      const file = `img-${localMap.size + 1}${result.ext}`;
-      writeFileSync(join(imgDir, file), result.buffer);
-      localMap.set(img.src, `/wechat/${slug}/${file}`);
-    } else {
-      console.warn(`    图片下载失败（保留远程）：${img.src} → ${result.error}`);
-      localMap.set(img.src, img.src);
-    }
-  });
+  // 按图片在列表中的固定索引分配文件名。此前用 localMap.size 计数，
+  // 6 个并发 worker 会读到相同 size，不同图片被算出同名文件
+  //（img-2.jpg 与 img-2.png 互相覆盖），导致照片丢失、同一张重复。
+  await withPool(
+    row.imagesList.map((img, idx) => ({ src: img.src, alt: img.alt, index: idx })),
+    6,
+    async ({ src, index }) => {
+      if (localMap.has(src)) return;
+      const result = await downloadImage(src);
+      if (result.ok) {
+        const file = `img-${index + 1}${result.ext}`;
+        writeFileSync(join(imgDir, file), result.buffer);
+        localMap.set(src, `/wechat/${slug}/${file}`);
+      } else {
+        console.warn(`    图片下载失败（保留远程）：${src} → ${result.error}`);
+        localMap.set(src, src);
+      }
+    },
+  );
 
   let body = row.markdown;
   for (const [src, local] of localMap) {
@@ -771,6 +779,12 @@ for (const [i, row] of rows.entries()) {
     row.markdown.replace(/[#*>\-\[\]()!]/g, '').replace(/\s+/g, ' ').slice(0, 120);
   const descLine = desc.length > 140 ? `${desc.slice(0, 139)}…` : desc;
 
+  // 图集文章（贴图文章，新版分享页结构）打 gallery 标记，页面脚本据此
+  // 把图片收进封面位置的轮播容器展示。只标记图集文章：普通文章（常规
+  // js_content 结构）即使带图也保持原单击灯箱。导出时统一标记，
+  // 不再依赖单独的修正脚本（此前重新导入会冲掉手工加的标记）。
+  const isGallery = row.isSharePage === true;
+
   const front = [
     `---`,
     `title: ${JSON.stringify(row.title)}`,
@@ -779,6 +793,7 @@ for (const [i, row] of rows.entries()) {
     ...(cover ? [`cover: ${JSON.stringify(cover)}`] : []),
     `source: ${JSON.stringify(row.url)}`,
     ...(row.meta.nickname ? [`author: ${JSON.stringify(row.meta.nickname)}`] : []),
+    ...(isGallery ? [`gallery: true`] : []),
     `---`,
   ].join('\n');
 
