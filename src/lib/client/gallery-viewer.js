@@ -17,6 +17,10 @@ window.__blogGalleryController = new AbortController();
 (() => {
   const signal = window.__blogGalleryController.signal;
 
+  // 幂等保护：清理页面上已有的轮播容器，避免脚本重跑时重复插入
+  // （直接访问、ClientRouter 导航、脚本重触发都可能产生多个实例）。
+  document.querySelectorAll('.gallery-slider').forEach((s) => s.remove());
+
   // 收集正文里的图集图片
   const sourceImgs = [...document.querySelectorAll('.post-content .gallery-img')];
   if (!sourceImgs.length) {
@@ -144,6 +148,13 @@ window.__blogGalleryController = new AbortController();
     const content = document.querySelector('.post-content');
     content?.parentElement?.prepend(slider);
   }
+
+  // 新建容器立即标记已揭示：reveal.js 的入场动画在页面加载时已跑完，
+  // 不会给运行时创建的容器加 is-revealed。不标记的话
+  // .article__header > *:not(.is-revealed) 的 blur(7px) 规则会把
+  // 轮播图模糊掉，看上去像没有照片。
+  slider.classList.add('is-revealed');
+  slider.dataset.revealed = '1';
 
   // 移除正文里的图集图片（已收进封面位置的轮播），清理空段落
   sourceImgs.forEach((img2) => img2.remove());
