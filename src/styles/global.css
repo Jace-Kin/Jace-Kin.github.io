@@ -2284,6 +2284,126 @@ p {
   border-bottom-color: var(--hairline);
 }
 
+
+/* ---------- Admin password panel (/admin/) ---------- */
+.pwd-panel {
+  margin: 1.75rem 0 2rem;
+  padding: 1.15rem 1.3rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+}
+
+.pwd-panel__head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+}
+
+.pwd-panel__title {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 600;
+}
+
+.pwd-panel__badge {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+
+.pwd-panel__hint {
+  margin: 0 0 0.8rem;
+  color: var(--text-muted);
+  font-size: 0.89rem;
+  line-height: 1.6;
+}
+
+.pwd-panel__hint code {
+  padding: 0.1rem 0.3rem;
+  border-radius: 4px;
+  background: var(--surface);
+  font-size: 0.85em;
+}
+
+.pwd-panel__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.pwd-panel__input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.93rem;
+}
+
+.pwd-panel__input:focus {
+  outline: none;
+  border-color: var(--accent-line);
+}
+
+.pwd-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 0.6rem;
+}
+
+.pwd-panel__btn {
+  padding: 0.48rem 1.1rem;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+
+.pwd-panel__btn--ghost {
+  background: var(--surface);
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+
+.pwd-panel__btn:hover {
+  opacity: 0.9;
+}
+
+.pwd-panel__link {
+  margin-top: 0.7rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.pwd-panel__status {
+  margin: 0.7rem 0 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.pwd-panel__status.is-error {
+  color: #c0392b;
+}
+
 /* ---------- Comments (Twikoo 后端 + 自定义 UI) ---------- */
 .cbox {
   margin-top: 3.5rem;
