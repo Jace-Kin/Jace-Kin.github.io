@@ -24,6 +24,10 @@ jobs:
         uses: withastro/action@a8b97df764791eb61fbf3338ef713b0e61ae05c5 # v6
         with:
           node-version: 24
+        env:
+          # 评论后端地址（仓库 Settings → Secrets and variables → Actions
+          # → Variables 里配置）。未配置时为空，评论框自动隐藏。
+          PUBLIC_TWIKOO_ENV_ID: ${{ vars.PUBLIC_TWIKOO_ENV_ID }}
 
   deploy:
     needs: build
