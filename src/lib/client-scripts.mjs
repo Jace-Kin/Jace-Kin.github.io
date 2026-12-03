@@ -23,6 +23,7 @@ export const inlineScriptSources = [
   read('page-controller.js'),
   read('gallery-viewer.js'),
   read('copy-link.js'),
+  read('share-post.js'),
   read('sw-sweep.js'),
   read('search-hotkeys.js'),
   read('search-page.js'),
