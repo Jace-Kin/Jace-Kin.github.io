@@ -25,6 +25,7 @@ export const inlineScriptSources = [
   read('copy-link.js'),
   read('share-post.js'),
   read('comments.js'),
+  read('admin-comments.js'),
   read('sw-sweep.js'),
   read('search-hotkeys.js'),
   read('search-page.js'),

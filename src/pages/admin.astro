@@ -1,0 +1,38 @@
+---
+// 评论管理页 —— 用 Twikoo 官方前端渲染完整评论区，自带管理面板（齿轮图标）。
+//
+// 为什么单独开一个页面：文章页的评论区是自定义 UI（贴合本站设计），
+// 但没有管理面板。官方 twikoo.init() 渲染的 UI 内置管理功能
+// （设置密码、删除、审核、封禁等），所以这里单独挂一个页面作为入口。
+//
+// 使用方式：打开 /admin/ → 点评论区的小齿轮 → 设置/输入管理员密码。
+// 脚本在 src/lib/client/admin-comments.js，经 client-scripts.mjs 登记 CSP 哈希。
+import BaseLayout from '../layouts/BaseLayout.astro';
+import adminCommentsSource from '../lib/client/admin-comments.js?raw';
+import '../styles/global.css';
+import '../../public/twikoo/twikoo.css';
+
+const envId = import.meta.env.PUBLIC_TWIKOO_ENV_ID ?? '';
+---
+
+<BaseLayout title="评论管理" description="评论管理面板" pageClass="admin-page">
+  <article class="article">
+    <header class="article__header">
+      <h1>评论管理</h1>
+      <p>
+        在下方评论区点击「小齿轮」图标登录管理面板。首次使用需设置管理员密码，
+        之后可删除、审核、封禁评论。
+      </p>
+    </header>
+
+    {envId ? (
+      <div class="tk-wrap" data-twikoo-admin data-env-id={envId}>
+        <p class="cbox__empty">评论区加载中…</p>
+      </div>
+    ) : (
+      <p class="cbox__empty">未配置评论后端（PUBLIC_TWIKOO_ENV_ID）。</p>
+    )}
+  </article>
+</BaseLayout>
+
+{envId && <script is:inline data-astro-rerun set:html={adminCommentsSource} />}
