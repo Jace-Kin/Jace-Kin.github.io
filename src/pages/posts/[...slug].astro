@@ -1,5 +1,6 @@
 ---
 import { getCollection, render } from 'astro:content';
+import CommentsBox from '../../components/CommentsBox.astro';
 import Icon from '../../components/Icon.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import {
@@ -100,6 +101,9 @@ const articleSchema = {
         <button type="button" class="copy-link-button" data-copy-link aria-label="复制文章链接">
           <span data-copy-link-label>复制链接</span>
         </button>
+        <button type="button" class="copy-link-button" data-share-post aria-label="分享这篇文章">
+          <span data-share-label>分享</span>
+        </button>
       </div>
       {tags.length > 0 && (
         <div class="tag-list" aria-label="标签">
@@ -153,6 +157,8 @@ const articleSchema = {
               )}
             </nav>
           )}
+
+          <CommentsBox />
 
           {relatedPosts.length > 0 && (
             <section class="related-posts" aria-labelledby="related-heading">

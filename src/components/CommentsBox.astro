@@ -1,0 +1,32 @@
+---
+// 文章评论框 —— 基于 Twikoo 后端的自定义 UI（移植自上游 clay-blog）。
+//
+// 需要配置 PUBLIC_TWIKOO_ENV_ID（.env 或构建环境变量）：
+//   PUBLIC_TWIKOO_ENV_ID=https://你的环境.vercel.app
+// 未配置时整个评论框隐藏，不影响页面其他部分。
+//
+// Twikoo 部署（免费，约 3 分钟）：
+//   1. 打开 https://twikoo.js.org/quick-start.html
+//   2. 点「Vercel 部署」，用 GitHub 账号登录授权
+//   3. 部署完成后拿到一个 https://xxx.vercel.app 地址
+//   4. 把该地址填到 .env 的 PUBLIC_TWIKOO_ENV_ID
+//   5. 首次访问该地址，设置管理员密码即可
+interface Props {
+  title?: string;
+}
+const { title = '评论' } = Astro.props;
+const envId = import.meta.env.PUBLIC_TWIKOO_ENV_ID ?? '';
+---
+
+{envId && (
+  <section class="cbox" data-cbox data-env-id={envId}>
+    <div class="cbox__head">
+      <h2 class="cbox__title">{title}</h2>
+      <span class="cbox__count" data-c-count></span>
+    </div>
+    <div data-c-mount></div>
+    <noscript>
+      <p class="cbox__empty">评论需要 JavaScript。</p>
+    </noscript>
+  </section>
+)}

@@ -2284,6 +2284,291 @@ p {
   border-bottom-color: var(--hairline);
 }
 
+/* ---------- Comments (Twikoo 后端 + 自定义 UI) ---------- */
+.cbox {
+  margin-top: 3.5rem;
+  padding-top: 2.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.cbox__head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.cbox__title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.cbox__count {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 表单 */
+.cform {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.cform__text {
+  width: 100%;
+  min-height: 4.5rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.98rem;
+  line-height: 1.6;
+  resize: vertical;
+  transition: border-color var(--t-fast) var(--ease-out);
+}
+
+.cform__text:focus {
+  outline: none;
+  border-color: var(--accent-line);
+}
+
+.cform__meta {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.cform__meta input {
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  transition: border-color var(--t-fast) var(--ease-out);
+}
+
+.cform__meta input:focus {
+  outline: none;
+  border-color: var(--accent-line);
+}
+
+.cform__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cform__hint {
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.cform__cancel {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.cform__send {
+  padding: 0.45rem 1.1rem;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-size: 0.92rem;
+  cursor: pointer;
+  transition: opacity var(--t-fast) var(--ease-out);
+}
+
+.cform__send:hover {
+  opacity: 0.88;
+}
+
+.cform__status {
+  margin: 0.6rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.cform__status.is-error {
+  color: #c0392b;
+}
+
+/* 评论列表 */
+.clist {
+  margin: 1.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+}
+
+.citem {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.citem__avatar {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--surface-muted);
+  object-fit: cover;
+}
+
+.citem__body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.citem__meta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.3rem;
+}
+
+.citem__nick {
+  font-weight: 600;
+  font-size: 0.94rem;
+}
+
+.citem__badge {
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
+.citem__re {
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.citem__time {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.citem__content {
+  font-size: 0.96rem;
+  line-height: 1.7;
+  overflow-wrap: break-word;
+}
+
+.citem__content p {
+  margin: 0 0 0.5rem;
+}
+
+.citem__content p:last-child {
+  margin-bottom: 0;
+}
+
+.citem__content a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.citem__content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+}
+
+.citem__content pre {
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius-sm);
+  background: var(--code-bg);
+  overflow-x: auto;
+}
+
+.citem__actions {
+  display: flex;
+  gap: 0.9rem;
+  margin-top: 0.45rem;
+}
+
+.citem__act {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+  transition: color var(--t-fast) var(--ease-out);
+}
+
+.citem__act:hover {
+  color: var(--accent);
+}
+
+.citem__act.is-liked {
+  color: #e74c3c;
+  cursor: default;
+}
+
+.citem__replies {
+  margin: 0.85rem 0 0;
+  padding: 0 0 0 0.9rem;
+  list-style: none;
+  border-left: 2px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.cbox__empty {
+  margin: 1.5rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  text-align: center;
+}
+
+.cbox__more {
+  display: block;
+  margin: 1.25rem auto 0;
+  padding: 0.42rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.cbox__more:hover {
+  color: var(--accent);
+  border-color: var(--accent-line);
+}
+
+@media (max-width: 560px) {
+  .cform__meta {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ---------- Article footer ---------- */
 .article__footer {
   margin-top: 3.5rem;

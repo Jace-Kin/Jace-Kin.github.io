@@ -8,6 +8,7 @@ import '../styles/global.css';
 
 // 内联脚本源码用 Vite 的 ?raw 导入：构建期原样读入字符串，运行时不再碰 fs。
 // 对应的 CSP 哈希在 astro.config.mjs 里对同一批文件计算。
+import commentsSource from '../lib/client/comments.js?raw';
 import copyLinkSource from '../lib/client/copy-link.js?raw';
 import sharePostSource from '../lib/client/share-post.js?raw';
 import galleryViewerSource from '../lib/client/gallery-viewer.js?raw';
@@ -162,6 +163,7 @@ const routeMotion = {
     <script is:inline data-astro-rerun set:html={galleryViewerSource} />
     <script is:inline data-astro-rerun set:html={copyLinkSource} />
     <script is:inline data-astro-rerun set:html={sharePostSource} />
+    <script is:inline data-astro-rerun set:html={commentsSource} />
     <script is:inline set:html={swSweepSource} />
     <script is:inline set:html={searchHotkeysSource} />
   </body>

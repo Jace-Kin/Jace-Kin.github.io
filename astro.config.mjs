@@ -42,6 +42,10 @@ const cspScriptHashes = inlineScriptSources.map(
   (source) => `sha256-${createHash('sha256').update(source, 'utf8').digest('base64')}`,
 );
 
+// 评论后端（Twikoo）地址。配置后需要放进 CSP 的 connect-src，
+// 否则浏览器会拦截评论区对它的请求。
+const TWIKOO_ENV_ID = process.env.PUBLIC_TWIKOO_ENV_ID ?? '';
+
 export default defineConfig({
   site: SITE_URL,
   integrations: [themeBootstrap()],
@@ -60,8 +64,9 @@ export default defineConfig({
       directives: [
         "default-src 'self'",
         "img-src 'self' https:",
-        // 音乐播放器在浏览器中请求的 Meting 兼容 API（网易云歌单封面是 https 图片）
-        "connect-src 'self' https://meting.mikus.ink",
+        // 音乐播放器在浏览器中请求的 Meting 兼容 API（网易云歌单封面是 https 图片）；
+        // 评论区请求 Twikoo 后端（envId 由 PUBLIC_TWIKOO_ENV_ID 提供）
+        `connect-src 'self' https://meting.mikus.ink${TWIKOO_ENV_ID ? ` ${TWIKOO_ENV_ID}` : ''}`,
         "media-src 'self' https:",
         "object-src 'none'",
         "base-uri 'self'",
