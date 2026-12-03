@@ -1,42 +1,37 @@
 ---
-// 评论管理页 —— 管理员面板 + Twikoo 官方评论区（含配置/评论管理）。
+// 评论管理页 —— 完全自建的管理界面。
 //
-// 页面分两部分：
-//   1. 本站自建的管理员面板（登录 / 改密码 / 忘记密码）
-//   2. Twikoo 官方 UI，用于删除、审核、封禁评论和调整评论配置
+// 为什么不用 Twikoo 官方 UI：
+// 官方 UI 是 Element UI 风格 + 浮层抽屉，与本博客的设计系统冲突严重，
+// 多次覆盖样式仍难以统一（position/visibility 被内部逻辑依赖）。
+// 所以这里直接调 Twikoo 的 HTTP 管理接口，用本站的设计语言重建界面：
+//   COMMENT_GET_FOR_ADMIN    读评论列表（per / page / keyword / type）
+//   COMMENT_SET_FOR_ADMIN    标记垃圾 / 置顶（id / set）
+//   COMMENT_DELETE_FOR_ADMIN 删除评论（id）
 //
-// 为什么自建登录：Twikoo 2.0.19 服务端的 accessToken 必须是明文密码
-// （isAdmin 用 md5(token) 与 ADMIN_PASS 比对），官方前端存的是
-// md5(明文)，导致官方登录框进来后仍不是管理员。自建面板按服务端
-// 期望的方式写入 token，官方 UI 随后就能识别为管理员。
+// 登录也由本站自己处理：Twikoo 服务端的 accessToken 是明文密码本身
+// （isAdmin 用 md5(token) 与 ADMIN_PASS 比对），官方前端存 md5 值导致
+// 登录后仍非管理员。脚本见 src/lib/client/admin-comments.js。
 //
-// 样式加载顺序（关键）：Twikoo 自带样式是写死颜色的 Element UI 风格，
-// 必须先用 link 加载 twikoo.css，再加载本站的主题覆盖 theme.css，
-// 后者才能盖住前者。用 import 会让打包器合并，顺序不可控。
+// 不再加载 twikoo.css / theme.css：官方 UI 已完全移除，
+// 避免它的浮层样式干扰页面。
 import BaseLayout from '../layouts/BaseLayout.astro';
 import adminCommentsSource from '../lib/client/admin-comments.js?raw';
 import '../styles/global.css';
+import '../styles/admin.css';
 
 const envId = import.meta.env.PUBLIC_TWIKOO_ENV_ID ?? '';
 ---
 
 <BaseLayout title="评论管理" description="评论管理面板" pageClass="admin-page">
-  <link rel="stylesheet" href="/twikoo/twikoo.css" />
-  <link rel="stylesheet" href="/twikoo/theme.css" />
-
   <article class="article">
     <header class="article__header">
       <h1>评论管理</h1>
-      <p>
-        先在上方登录管理员账号。登录后可在下方管理评论：删除、审核、封禁，
-        以及调整评论区的显示配置。
-      </p>
+      <p>登录后可查看、删除、审核全站评论。</p>
     </header>
 
     {envId ? (
-      <div class="tk-wrap" data-twikoo-admin data-env-id={envId}>
-        <p class="cbox__empty">评论区加载中…</p>
-      </div>
+      <div class="adm" data-admin data-env-id={envId}></div>
     ) : (
       <p class="cbox__empty">未配置评论后端（PUBLIC_TWIKOO_ENV_ID）。</p>
     )}
