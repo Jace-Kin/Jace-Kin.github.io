@@ -1665,6 +1665,47 @@ p {
   line-height: 1.6;
 }
 
+/* 文章操作行：复制链接等。放在标题/摘要下方、标签上方。 */
+.article__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.2rem;
+}
+
+.copy-link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.42rem 0.85rem;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: color var(--t-fast) var(--ease-out),
+    border-color var(--t-fast) var(--ease-out),
+    background var(--t-fast) var(--ease-out);
+}
+
+.copy-link-button:hover {
+  color: var(--brand);
+  border-color: var(--accent-line);
+  background: var(--surface-muted);
+}
+
+.copy-link-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.copy-link-button.is-copied {
+  color: var(--brand);
+  border-color: var(--accent-line);
+}
+
 .article__header .tag-list {
   margin-top: 1.2rem;
 }

@@ -96,6 +96,11 @@ const articleSchema = {
       </div>
       <h1>{post.data.title}</h1>
       <p>{description}</p>
+      <div class="article__actions">
+        <button type="button" class="copy-link-button" data-copy-link aria-label="复制文章链接">
+          <span data-copy-link-label>复制链接</span>
+        </button>
+      </div>
       {tags.length > 0 && (
         <div class="tag-list" aria-label="标签">
           {tags.map((tag) => <span>{tag}</span>)}

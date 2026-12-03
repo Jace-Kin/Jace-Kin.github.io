@@ -12,5 +12,8 @@
     "@phosphor-icons/core": "^2.1.1",
     "astro": "^7.4.13",
     "rehype-sanitize": "^6.0.0"
+  },
+  "devDependencies": {
+    "pinyin-pro": "^3.29.5"
   }
 }
