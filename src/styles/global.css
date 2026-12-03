@@ -2091,9 +2091,26 @@ p {
 }
 
 @media (max-width: 560px) {
-  /* 窄屏隐藏左右按钮：用滑动切换，避免遮挡图片 */
+  /* 窄屏保留左右切换按钮（缩小尺寸），同时仍支持滑动切换。
+   * 之前在这里 display:none 隐藏按钮，移动端用户无法主动翻页，
+   * 只能靠滑动——但滑动是隐式操作，用户不易发现。 */
   .gallery-slider__nav {
-    display: none;
+    display: inline-flex;
+    width: 34px;
+    height: 34px;
+  }
+
+  .gallery-slider__nav svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .gallery-slider__nav--prev {
+    left: 6px;
+  }
+
+  .gallery-slider__nav--next {
+    right: 6px;
   }
 }
 
@@ -2987,17 +3004,28 @@ p {
   }
 }
 
-/* Article images develop in as the bytes arrive */
+/* Article images fade in as they load.
+ *
+ * 不再用 JS 加 is-loaded 类来控制可见性：实测移动端上图片已经下载完成
+ * （naturalWidth > 0、有高度），但 image-mark.js 的 load 事件在脚本绑定
+ * 之前就已触发完毕，类没加上，图片停在 opacity 0.001 几乎全透明——
+ * 这就是「移动端看不到图片」的根因。
+ *
+ * 改为纯 CSS：图片默认完全可见，加载完成时做一次轻微淡入。这样即使
+ * JS 完全没执行、或懒加载在视口外延迟，图片也不会被隐藏。
+ */
 @media (prefers-reduced-motion: no-preference) {
   .js .post-content img:not(.legacy-inline-image) {
-    opacity: 0.001;
-    scale: 0.992;
-    transition: opacity 0.6s var(--ease-out), scale 0.8s var(--ease-out-soft);
+    animation: img-fade-in 0.5s var(--ease-out) both;
   }
+}
 
-  .js .post-content img.is-loaded {
+@keyframes img-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
     opacity: 1;
-    scale: 1;
   }
 }
 
