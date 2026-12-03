@@ -346,33 +346,48 @@ html[data-theme='dark'] .twikoo .tk-content code {
   color: var(--code-text);
 }
 /* ═══════════════════════════════════════════════════════════
-   管理面板：从浮层遮罩改成页面内区块
+   管理面板：保留浮层机制，改造为站点风格的居中抽屉
    ═══════════════════════════════════════════════════════════
-   Twikoo 的管理面板原本是 position:absolute 的遮罩弹窗
-   （background: rgba(0,0,0,.85)），在文章流里显得突兀。
-   这里把它摊平成普通块级元素，用站点的卡片样式。 */
+   为什么改回 fixed 而不是 static：
+   Twikoo 内部按 absolute/fixed 的尺寸计算布局（面板高度、内部滚动），
+   改成 static 后内容会被裁成一窄条。所以保留浮层定位，只重做视觉：
+
+   - 黑遮罩 → 站点半透明深色 + 背景模糊
+   - 贴近评论区的偏移 → 视口居中，最大宽度对齐正文列
+   - 无圆角的白块 → 站点卡片（--surface + --radius + --shadow-lg）
+   - 内部可滚动，高度上限 85vh */
 
 html .twikoo .tk-admin-container {
-  position: static !important;
-  inset: auto !important;
-  width: auto !important;
-  height: auto !important;
-  background: transparent !important;
-  margin: 1.5rem 0 0 !important;
-  padding: 0 !important;
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+  overflow-y: auto !important;
+  background: rgba(8, 10, 14, 0.42) !important;
+  backdrop-filter: blur(6px) saturate(120%) !important;
+  -webkit-backdrop-filter: blur(6px) saturate(120%) !important;
+  z-index: 70 !important;
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  padding: clamp(1.5rem, 6vh, 5rem) clamp(1rem, 4vw, 2rem) !important;
 }
 
 html .twikoo .tk-admin {
-  position: static !important;
+  position: relative !important;
   inset: auto !important;
-  width: auto !important;
-  max-width: 100% !important;
+  width: 100% !important;
+  max-width: 46rem !important;
   height: auto !important;
+  max-height: 85vh !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
   background: var(--surface) !important;
   border: 1px solid var(--border) !important;
   border-radius: var(--radius) !important;
-  box-shadow: var(--shadow) !important;
-  padding: 1.35rem 1.5rem 1.5rem !important;
+  box-shadow: var(--shadow-lg) !important;
+  padding: 1.5rem 1.6rem 1.75rem !important;
   margin: 0 !important;
   color: var(--text) !important;
 }
