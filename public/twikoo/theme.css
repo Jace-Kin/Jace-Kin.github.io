@@ -345,3 +345,208 @@ html[data-theme='dark'] .twikoo .tk-content code {
   background: var(--code-bg);
   color: var(--code-text);
 }
+/* ═══════════════════════════════════════════════════════════
+   管理面板：从浮层遮罩改成页面内区块
+   ═══════════════════════════════════════════════════════════
+   Twikoo 的管理面板原本是 position:absolute 的遮罩弹窗
+   （background: rgba(0,0,0,.85)），在文章流里显得突兀。
+   这里把它摊平成普通块级元素，用站点的卡片样式。 */
+
+html .twikoo .tk-admin-container {
+  position: static !important;
+  inset: auto !important;
+  width: auto !important;
+  height: auto !important;
+  background: transparent !important;
+  margin: 1.5rem 0 0 !important;
+  padding: 0 !important;
+}
+
+html .twikoo .tk-admin {
+  position: static !important;
+  inset: auto !important;
+  width: auto !important;
+  max-width: 100% !important;
+  height: auto !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius) !important;
+  box-shadow: var(--shadow) !important;
+  padding: 1.35rem 1.5rem 1.5rem !important;
+  margin: 0 !important;
+  color: var(--text) !important;
+}
+
+/* 关闭按钮：右上角，改成站点风格的小圆钮 */
+html .twikoo .tk-admin-close {
+  position: absolute !important;
+  top: 0.85rem !important;
+  right: 0.9rem !important;
+  width: 1.9rem !important;
+  height: 1.9rem !important;
+  padding: 0.4rem !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 999px !important;
+  background: var(--surface-muted) !important;
+  color: var(--text-muted) !important;
+  cursor: pointer !important;
+  transition: color var(--t-fast) var(--ease-out),
+    border-color var(--t-fast) var(--ease-out) !important;
+}
+
+html .twikoo .tk-admin-close:hover {
+  color: var(--text) !important;
+  border-color: var(--accent-line) !important;
+}
+
+/* 面板标题 */
+html .twikoo .tk-panel-title {
+  margin: 0 0 1rem !important;
+  padding: 0 2rem 0 0 !important;
+  font-size: 1.02rem !important;
+  font-weight: 600 !important;
+  color: var(--text) !important;
+}
+
+/* 标签页：去掉 Element 的下划线风格，改用站点胶囊 */
+html .twikoo .tk-tabs {
+  display: flex !important;
+  gap: 0.4rem !important;
+  margin-bottom: 1.1rem !important;
+  border-bottom: 1px solid var(--hairline) !important;
+  padding-bottom: 0.75rem !important;
+}
+
+html .twikoo .tk-tab {
+  padding: 0.34rem 0.85rem !important;
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  color: var(--text-muted) !important;
+  font-size: 0.92rem !important;
+  cursor: pointer !important;
+  transition: all var(--t-fast) var(--ease-out) !important;
+}
+
+html .twikoo .tk-tab:hover {
+  color: var(--text) !important;
+  background: var(--surface-muted) !important;
+}
+
+html .twikoo .tk-tab.is-active {
+  color: var(--button-text-on-accent) !important;
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+}
+
+/* 筛选与搜索行 */
+html .twikoo .tk-admin-comment-filter {
+  display: flex !important;
+  gap: 0.5rem !important;
+  justify-content: flex-start !important;
+  margin-bottom: 1rem !important;
+}
+
+html .twikoo .tk-admin-comment-filter-keyword {
+  flex: 1 1 auto !important;
+}
+
+html .twikoo .tk-admin-comment-filter-type {
+  flex: 0 0 7rem !important;
+}
+
+/* 评论管理列表 */
+html .twikoo .tk-admin-comment-list {
+  margin-top: 0.5rem !important;
+}
+
+html .twikoo .tk-admin-comment-item {
+  padding: 0.9rem 0 !important;
+  border-bottom: 1px solid var(--hairline) !important;
+}
+
+html .twikoo .tk-admin-comment-item:last-child {
+  border-bottom: 0 !important;
+}
+
+/* 空状态：去掉半透明遮罩背景 */
+html .twikoo .tk-loading-mask {
+  background: transparent !important;
+  backdrop-filter: none !important;
+}
+
+html .twikoo .tk-admin .tk-loading-mask {
+  position: static !important;
+  background: transparent !important;
+  min-height: 0 !important;
+  padding: 1.5rem 0 !important;
+}
+
+html .twikoo .tk-admin .tk-loading-spinner {
+  color: var(--text-muted) !important;
+}
+
+/* 配置表单 */
+html .twikoo .tk-admin-config-groups {
+  margin-top: 0.5rem !important;
+}
+
+html .twikoo .tk-admin-config-group {
+  margin-bottom: 1.75rem !important;
+}
+
+html .twikoo .tk-admin-config-group-title {
+  margin-bottom: 0.75rem !important;
+  padding-bottom: 0.4rem !important;
+  border-bottom: 1px solid var(--hairline) !important;
+  font-size: 0.95rem !important;
+}
+
+html .twikoo .tk-admin-config-item {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 0.5rem 1rem !important;
+  align-items: center !important;
+  padding: 0.5rem 0 !important;
+}
+
+html .twikoo .tk-admin-config-title {
+  flex: 0 0 12rem !important;
+  min-width: 0 !important;
+  color: var(--text) !important;
+  font-size: 0.9rem !important;
+}
+
+html .twikoo .tk-admin-config-input,
+html .twikoo .tk-admin-config-select {
+  flex: 1 1 16rem !important;
+  min-width: 0 !important;
+}
+
+html .twikoo .tk-admin-config-desc {
+  flex: 1 1 100% !important;
+  margin: 0.15rem 0 0 !important;
+  color: var(--text-faint) !important;
+  font-size: 0.83rem !important;
+  line-height: 1.55 !important;
+}
+
+html .twikoo .tk-admin-config-actions {
+  margin-top: 0.5rem !important;
+}
+
+/* 深色模式补充 */
+html[data-theme='dark'] .twikoo .tk-admin {
+  background: var(--surface) !important;
+  border-color: var(--border) !important;
+}
+
+html[data-theme='dark'] .twikoo .tk-tab.is-active {
+  background: var(--accent) !important;
+  color: var(--button-text-on-accent) !important;
+}
+
+html[data-theme='dark'] .twikoo .tk-admin-close {
+  background: var(--surface-muted) !important;
+  border-color: var(--border) !important;
+  color: var(--text-muted) !important;
+}
