@@ -438,20 +438,116 @@ const pickMeta = (html, attr) => {
   return m ? decodeEntities(m[1]) : '';
 };
 
+// 规范化 CDN 图片地址：
+// - 还原 JS 字符串里的 \x26amp; / \x26 / &amp; 等转义
+// - 统一协议为 https（部分字段是 http，浏览器在 https 页面会拦截）
+// - 去掉首尾空白
+const normalizeCdnUrl = (raw) => {
+  if (!raw) return '';
+  let u = String(raw)
+    .replace(/\\x26amp;/g, '&')
+    .replace(/\\x26/g, '&')
+    .replace(/&amp;/g, '&')
+    .trim();
+  if (u.startsWith('http://')) u = 'https://' + u.slice(7);
+  return u;
+};
+
 // ---------- 新版分享页结构（图集文章） ----------
 // 正文不在 DOM 里（容器是脚本动态渲染），而是在页面内嵌的 JS 数据块中：
-//   desc          文章摘要
+//   desc              文章摘要
 //   content_noencode  正文纯文本（\x22 等转义，无 HTML）
-//   create_time   '2026-07-09 18:14'（日期字符串，非时间戳）
-//   cdn_url       图集图片（同一字段重复出现，需按序去重）
+//   create_time       '2026-07-09 18:14'（日期字符串，非时间戳）
+//   picture_page_info_list  图集图片数组（正文图片的权威来源）
+//
+// 关键：不能直接用 /cdn_url:\s*'...'/ 全页正则抓图 —— 每张图片对象里
+// 除主图外还有 watermark_info.cdn_url（水印素材图，多张且同构）、
+// share_cover.cdn_url（分享封面）等。全页正则会把水印素材当成正文图，
+// 造成「数量虚高 + 大量重复」（水印素材长得一样）。
+// 正确做法：只解析 picture_page_info_list 数组里每个顶层对象的第一个
+// cdn_url（主图），并排除 is_qr_code=1 的二维码图。
+
+// 在文本中按括号配平提取以 startKey 引出的数组文本
+const extractBalancedArray = (text, startKey) => {
+  const kIdx = text.indexOf(startKey);
+  if (kIdx < 0) return null;
+  const arrStart = text.indexOf('[', kIdx);
+  if (arrStart < 0) return null;
+
+  let depth = 0;
+  let inStr = false;
+  let quote = '';
+  for (let i = arrStart; i < text.length; i++) {
+    const c = text[i];
+    if (inStr) {
+      if (c === '\\') { i++; continue; }
+      if (c === quote) inStr = false;
+      continue;
+    }
+    if (c === "'" || c === '"') { inStr = true; quote = c; continue; }
+    if (c === '[') depth++;
+    else if (c === ']') {
+      depth--;
+      if (depth === 0) return text.slice(arrStart, i + 1);
+    }
+  }
+  return null;
+};
+
+// 从数组文本中切出顶层对象文本（以 `{` 深度 1 为界）
+const splitTopLevelObjects = (arrText) => {
+  const objects = [];
+  let depth = 0;
+  let start = -1;
+  let inStr = false;
+  let quote = '';
+  for (let i = 0; i < arrText.length; i++) {
+    const c = arrText[i];
+    if (inStr) {
+      if (c === '\\') { i++; continue; }
+      if (c === quote) inStr = false;
+      continue;
+    }
+    if (c === "'" || c === '"') { inStr = true; quote = c; continue; }
+    if (c === '{') {
+      if (depth === 0) start = i;
+      depth++;
+    } else if (c === '}') {
+      depth--;
+      if (depth === 0 && start > -1) {
+        objects.push(arrText.slice(start, i + 1));
+        start = -1;
+      }
+    }
+  }
+  return objects;
+};
+
 const extractSharePageMeta = (html, url) => {
   const ct = html.match(/create_time:\s*'(\d{4}-\d{2}-\d{2}[^']*)'/);
   const content = html.match(/content_noencode:\s*'((?:[^'\\]|\\.)*)'/);
   const title = html.match(/title:\s*'((?:[^'\\]|\\.)*)'/g);
-  const cdnUrls = [...html.matchAll(/cdn_url:\s*'([^']+)'/g)].map((x) => x[1]);
   const ogDesc = html.match(/property="og:description" content="([^"]*)"/);
 
   if (!ct || !content) return null;
+
+  // 图集图片：只取 picture_page_info_list 每个顶层对象的主图 cdn_url
+  const images = [];
+  const arrText = extractBalancedArray(html, 'picture_page_info_list:');
+  if (arrText) {
+    const seen = new Set();
+    for (const obj of splitTopLevelObjects(arrText)) {
+      // 排除二维码图
+      if (/is_qr_code:\s*'?1'?/.test(obj)) continue;
+      // 顶层对象里第一个 cdn_url 即主图（watermark_info 在其内部，已嵌套）
+      const mainUrl = obj.match(/cdn_url:\s*'([^']+)'/)?.[1];
+      if (!mainUrl) continue;
+      const clean = normalizeCdnUrl(mainUrl);
+      if (!clean || seen.has(clean.split('?')[0])) continue;
+      seen.add(clean.split('?')[0]);
+      images.push(clean);
+    }
+  }
 
   // 摘要：优先 og:description（页面级元数据），其转义与正文一致
   //（\x26quot;、\x0a）；数据块里的 desc 字段在该结构里可能指向无关
@@ -478,11 +574,11 @@ const extractSharePageMeta = (html, url) => {
     nickname: '',
     author: '',
     desc,
-    cover: cdnUrls[0] ?? '',
+    cover: images[0] ?? '',
     date: ct[1].slice(0, 10),
     url,
     contentText: decodeJsString(content[1]),
-    images: cdnUrls,
+    images,
     isSharePage: true,
   };
 };
