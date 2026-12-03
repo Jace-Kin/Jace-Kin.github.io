@@ -5,12 +5,14 @@ import siteConfig from '../data/site.config.json';
 
 const year = new Date().getFullYear();
 
-// 页脚底部只有一行小图标，空间有限：只收有真实链接（href）的项。
-// 二维码类（如微信公众号）留给首页与关于页的 SocialLinks 组件。
+// 页脚链接：社交项 + RSS。
+// 有 href 的渲染成链接；只有 qr 的（如微信公众号）渲染成按钮，点击弹二维码。
 const channels = [
-  ...siteConfig.social.filter((item) => item.href),
+  ...siteConfig.social.filter((item) => item.href || item.qr),
   { name: 'RSS', icon: 'rss', href: '/rss.xml' },
 ];
+
+const hasQr = channels.some((item) => !item.href && item.qr);
 
 const groups = siteConfig.footerGroups ?? [];
 ---
@@ -32,16 +34,29 @@ const groups = siteConfig.footerGroups ?? [];
     </div>
 
     <nav class="site-footer__links" aria-label="页脚链接">
-      {channels.map(({ name, icon, href }) => (
-        <a
-          href={href}
-          target={href.startsWith('http') ? '_blank' : undefined}
-          rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
-        >
-          <Icon name={icon} size={15} />
-          {name}
-        </a>
-      ))}
+      {channels.map((item) =>
+        item.href ? (
+          <a
+            href={item.href}
+            target={item.href.startsWith('http') ? '_blank' : undefined}
+            rel={item.href.startsWith('http') ? 'noopener noreferrer' : undefined}
+          >
+            <Icon name={item.icon} size={15} />
+            {item.name}
+          </a>
+        ) : (
+          <button
+            type="button"
+            class="site-footer__qr"
+            data-qr={item.qr}
+            data-qr-name={item.name}
+            aria-label={item.name}
+          >
+            <Icon name={item.icon} size={15} />
+            {item.name}
+          </button>
+        ),
+      )}
       <span class="site-footer__sep" aria-hidden="true"></span>
       {groups.map(({ name, icon, href }) => (
         href ? (
@@ -71,3 +86,20 @@ const groups = siteConfig.footerGroups ?? [];
     <span>由 <a href="https://astro.build" target="_blank" rel="noopener noreferrer">Astro</a> 构建</span>
   </div>
 </footer>
+
+{
+  hasQr && (
+    <div class="qr-pop" data-qr-pop hidden>
+      <div class="qr-pop__panel" role="dialog" aria-modal="true" aria-label="二维码">
+        <button class="qr-pop__close" type="button" aria-label="关闭" data-qr-close>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+        <p class="qr-pop__name" data-qr-title></p>
+        <img class="qr-pop__img" data-qr-img alt="" />
+        <p class="qr-pop__hint">用对应的 App 扫码</p>
+      </div>
+    </div>
+  )
+}

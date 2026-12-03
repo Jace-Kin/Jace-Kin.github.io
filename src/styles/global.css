@@ -3235,6 +3235,7 @@ button.icon-button:focus-visible {
 }
 
 .site-footer__links a,
+.site-footer__qr,
 .site-footer__item {
   display: inline-flex;
   align-items: center;
@@ -3247,6 +3248,25 @@ button.icon-button:focus-visible {
   font-weight: 600;
   transition: border-color var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out),
     scale var(--t-fast) var(--ease-spring);
+}
+
+/* 页脚的二维码按钮（微信）：与链接胶囊同款外观，重置 button 默认样式 */
+.site-footer__qr {
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+  appearance: none;
+}
+
+.site-footer__links a:hover,
+.site-footer__qr:hover {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.site-footer__qr:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .site-footer__links a:active {

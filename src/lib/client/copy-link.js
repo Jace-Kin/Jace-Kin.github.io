@@ -3,8 +3,10 @@
 // 复制的内容是「标题 + 链接」的可读分享文本，而不是裸 URL：
 // 中文文章的文件名是拼音 slug，裸 URL 已经可读，但配上标题更友好。
 // 用 Clipboard API 的 writeText，失败时回退到 execCommand。
-window.__blogPageController?.abort?.();
-// 复制按钮不随页面控制器重置，单独用一次性的初始化（幂等）
+//
+// 注意：这里绝不能 abort window.__blogPageController —— 那是 page-controller.js
+// 的控制器，abort 会让主题切换、灯箱、阅读进度、目录高亮全部失效。
+// 本脚本用 dataset.bound 做幂等即可。
 (() => {
   const button = document.querySelector('[data-copy-link]');
   if (!button || button.dataset.bound === '1') {
