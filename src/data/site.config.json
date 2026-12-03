@@ -27,7 +27,13 @@
     "apiBase": "https://meting.mikus.ink/api"
   },
   "social": [
-    { "name": "GitHub", "icon": "github", "href": "https://github.com/Jace-Kin" }
+    { "name": "GitHub", "icon": "github", "href": "https://github.com/Jace-Kin" },
+    { "name": "微信公众号", "icon": "wechat", "qr": "/share/wechat-qr.jpg" },
+    {
+      "name": "小红书",
+      "icon": "xiaohongshu",
+      "href": "https://www.xiaohongshu.com/user/profile/5d69335200000000010066f8"
+    }
   ],
   "footerGroups": [],
   "projectOverrides": {},

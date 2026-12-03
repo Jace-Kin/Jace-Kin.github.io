@@ -5,9 +5,10 @@ import siteConfig from '../data/site.config.json';
 
 const year = new Date().getFullYear();
 
-// 社交链接来自 site.config.json 的 social，RSS 固定排在最后
+// 页脚底部只有一行小图标，空间有限：只收有真实链接（href）的项。
+// 二维码类（如微信公众号）留给首页与关于页的 SocialLinks 组件。
 const channels = [
-  ...siteConfig.social,
+  ...siteConfig.social.filter((item) => item.href),
   { name: 'RSS', icon: 'rss', href: '/rss.xml' },
 ];
 

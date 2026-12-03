@@ -1,0 +1,88 @@
+---
+// 社交链接按钮组。
+//
+// 两种模式：
+//   1. 普通链接（有 href）→ <a>，新标签打开
+//   2. 二维码（有 qr 无 href）→ <button>，点击弹层显示二维码图片
+//      适用于没有公开主页的平台（如微信公众号）
+//
+// 配置在 site.config.json 的 social 数组：
+//   { name: '微信', icon: 'wechat', qr: '/share/wechat-qr.png' }
+//   { name: '小红书', icon: 'xiaohongshu', href: 'https://...' }
+//
+// 传 compact 用于页脚这类空间小的地方（只渲染链接，不弹层）。
+import Icon from './Icon.astro';
+
+interface SocialItem {
+  name: string;
+  icon: string;
+  href?: string;
+  qr?: string;
+}
+
+interface Props {
+  items: SocialItem[];
+  rssHref?: string;
+  label?: string;
+  class?: string;
+}
+
+const { items, rssHref = '/rss.xml', label = '社交链接', class: className = '' } = Astro.props;
+
+// 只有配置完整的项才渲染：
+//   - 有 href → 普通链接
+//   - 有 qr 无 href → 二维码按钮
+//   - href 为空字符串且无 qr → 跳过（占位未填）
+const visible = items.filter((it) => it.href || it.qr);
+const hasQr = visible.some((it) => it.qr && !it.href);
+---
+
+<span class:list={['social-links', className]} aria-label={label} data-social>
+  {
+    visible.map(({ name, icon, href, qr }) =>
+      href ? (
+        <a
+          class="icon-button"
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={name}
+          title={name}
+        >
+          <Icon name={icon} />
+        </a>
+      ) : (
+        <button
+          class="icon-button"
+          type="button"
+          aria-label={name}
+          title={name}
+          data-qr={qr}
+          data-qr-name={name}
+        >
+          <Icon name={icon} />
+        </button>
+      ),
+    )
+  }
+  <a class="icon-button" href={rssHref} aria-label="RSS 订阅" title="RSS">
+    <Icon name="rss" />
+  </a>
+</span>
+
+{
+  hasQr && (
+    <div class="qr-pop" data-qr-pop hidden>
+      <div class="qr-pop__panel" role="dialog" aria-modal="true" aria-label="二维码">
+        <button class="qr-pop__close" type="button" aria-label="关闭" data-qr-close>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+        <p class="qr-pop__name" data-qr-title></p>
+        <img class="qr-pop__img" data-qr-img alt="" />
+        <p class="qr-pop__hint">用对应的 App 扫码</p>
+      </div>
+    </div>
+  )
+}

@@ -11,6 +11,7 @@ import '../styles/global.css';
 import commentsSource from '../lib/client/comments.js?raw';
 import copyLinkSource from '../lib/client/copy-link.js?raw';
 import sharePostSource from '../lib/client/share-post.js?raw';
+import socialQrSource from '../lib/client/social-qr.js?raw';
 import galleryViewerSource from '../lib/client/gallery-viewer.js?raw';
 import imageMarkSource from '../lib/client/image-mark.js?raw';
 import pageControllerSource from '../lib/client/page-controller.js?raw';
@@ -163,6 +164,7 @@ const routeMotion = {
     <script is:inline data-astro-rerun set:html={galleryViewerSource} />
     <script is:inline data-astro-rerun set:html={copyLinkSource} />
     <script is:inline data-astro-rerun set:html={sharePostSource} />
+    <script is:inline data-astro-rerun set:html={socialQrSource} />
     <script is:inline data-astro-rerun set:html={commentsSource} />
     <script is:inline set:html={swSweepSource} />
     <script is:inline set:html={searchHotkeysSource} />
