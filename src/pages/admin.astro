@@ -1,27 +1,35 @@
 ---
-// 评论管理页 —— 用 Twikoo 官方前端渲染完整评论区，自带管理面板（齿轮图标）。
+// 评论管理页 —— 管理员面板 + Twikoo 官方评论区（含配置/评论管理）。
 //
-// 为什么单独开一个页面：文章页的评论区是自定义 UI（贴合本站设计），
-// 但没有管理面板。官方 twikoo.init() 渲染的 UI 内置管理功能
-// （设置密码、删除、审核、封禁等），所以这里单独挂一个页面作为入口。
+// 页面分两部分：
+//   1. 本站自建的管理员面板（登录 / 改密码 / 忘记密码）
+//   2. Twikoo 官方 UI，用于删除、审核、封禁评论和调整评论配置
 //
-// 使用方式：打开 /admin/ → 点评论区的小齿轮 → 设置/输入管理员密码。
-// 脚本在 src/lib/client/admin-comments.js，经 client-scripts.mjs 登记 CSP 哈希。
+// 为什么自建登录：Twikoo 2.0.19 服务端的 accessToken 必须是明文密码
+// （isAdmin 用 md5(token) 与 ADMIN_PASS 比对），官方前端存的是
+// md5(明文)，导致官方登录框进来后仍不是管理员。自建面板按服务端
+// 期望的方式写入 token，官方 UI 随后就能识别为管理员。
+//
+// 样式加载顺序（关键）：Twikoo 自带样式是写死颜色的 Element UI 风格，
+// 必须先用 link 加载 twikoo.css，再加载本站的主题覆盖 theme.css，
+// 后者才能盖住前者。用 import 会让打包器合并，顺序不可控。
 import BaseLayout from '../layouts/BaseLayout.astro';
 import adminCommentsSource from '../lib/client/admin-comments.js?raw';
 import '../styles/global.css';
-import '../../public/twikoo/twikoo.css';
 
 const envId = import.meta.env.PUBLIC_TWIKOO_ENV_ID ?? '';
 ---
 
 <BaseLayout title="评论管理" description="评论管理面板" pageClass="admin-page">
+  <link rel="stylesheet" href="/twikoo/twikoo.css" />
+  <link rel="stylesheet" href="/twikoo/theme.css" />
+
   <article class="article">
     <header class="article__header">
       <h1>评论管理</h1>
       <p>
-        在下方评论区点击「小齿轮」图标登录管理面板。首次使用需设置管理员密码，
-        之后可删除、审核、封禁评论。
+        先在上方登录管理员账号。登录后可在下方管理评论：删除、审核、封禁，
+        以及调整评论区的显示配置。
       </p>
     </header>
 

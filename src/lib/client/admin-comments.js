@@ -219,9 +219,11 @@
 
     setStatus('重置中…');
     try {
+      // 走自定义重置事件（由 api/index.js 拦截处理），
+      // 校验部署密钥 TWIKOO_RESET_KEY 后直接写数据库。
       const res = await call({
-        event: 'SET_PASSWORD',
-        password: next,
+        event: 'RESET_PASSWORD',
+        newPassword: next,
         resetKey: key,
       });
       if (res.code === 0) {
@@ -229,10 +231,10 @@
         adminPassword = next;
         $('[data-reset-key]').value = '';
         $('[data-reset-new]').value = '';
-        setStatus('密码已重置');
+        setStatus('密码已重置并自动登录');
         await refresh();
       } else {
-        setStatus(res.message || '重置失败（需要后端支持重置密钥）', false);
+        setStatus(res.message || '重置失败', false);
       }
     } catch (e) {
       setStatus('重置失败：' + e.message, false);
