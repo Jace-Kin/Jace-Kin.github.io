@@ -346,16 +346,20 @@ html[data-theme='dark'] .twikoo .tk-content code {
   color: var(--code-text);
 }
 /* ═══════════════════════════════════════════════════════════
-   管理面板：保留浮层机制，改造为站点风格的居中抽屉
+   管理面板：保留 Twikoo 的浮层机制，只换视觉
    ═══════════════════════════════════════════════════════════
-   为什么改回 fixed 而不是 static：
-   Twikoo 内部按 absolute/fixed 的尺寸计算布局（面板高度、内部滚动），
-   改成 static 后内容会被裁成一窄条。所以保留浮层定位，只重做视觉：
+   Twikoo 的显隐机制（见 twikoo.css）：
+     .tk-admin            → visibility: hidden; left: 100%
+     .tk-admin.__show     → visibility: visible; left: 0
+   容器 .tk-admin-container 平时 pointer-events: none。
 
-   - 黑遮罩 → 站点半透明深色 + 背景模糊
-   - 贴近评论区的偏移 → 视口居中，最大宽度对齐正文列
-   - 无圆角的白块 → 站点卡片（--surface + --radius + --shadow-lg）
-   - 内部可滚动，高度上限 85vh */
+   所以这里严格遵循：
+   - 不动 visibility / left（那是它的开合动画）
+   - 用 left:100% 保持隐藏，只在 .__show 时改到 50% 居中
+   - 遮罩用 :has(.__show) 判断，未触发时完全透明不遮挡
+   - 容器 pointer-events 跟随 .__show 切换
+
+   视觉：黑遮罩 → 站点半透明深色 + 模糊；白块 → 站点卡片。 */
 
 html .twikoo .tk-admin-container {
   position: fixed !important;
@@ -363,21 +367,28 @@ html .twikoo .tk-admin-container {
   width: 100% !important;
   height: 100% !important;
   max-height: none !important;
-  overflow-y: auto !important;
+  z-index: 70 !important;
+  /* 默认不铺任何背景，避免未触发时遮挡页面 */
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* 面板打开时才铺遮罩并接管点击 */
+html .twikoo .tk-admin-container:has(.tk-admin.__show) {
   background: rgba(8, 10, 14, 0.42) !important;
   backdrop-filter: blur(6px) saturate(120%) !important;
   -webkit-backdrop-filter: blur(6px) saturate(120%) !important;
-  z-index: 70 !important;
-  display: flex !important;
-  align-items: flex-start !important;
-  justify-content: center !important;
-  padding: clamp(1.5rem, 6vh, 5rem) clamp(1rem, 4vw, 2rem) !important;
+  pointer-events: auto !important;
 }
 
+/* 面板本体：保持 Twikoo 的 left 过渡，只是在 __show 时改为居中 */
 html .twikoo .tk-admin {
-  position: relative !important;
-  inset: auto !important;
-  width: 100% !important;
+  position: absolute !important;
+  top: clamp(1.5rem, 6vh, 5rem) !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: min(46rem, calc(100vw - 2rem)) !important;
   max-width: 46rem !important;
   height: auto !important;
   max-height: 85vh !important;
@@ -390,6 +401,16 @@ html .twikoo .tk-admin {
   padding: 1.5rem 1.6rem 1.75rem !important;
   margin: 0 !important;
   color: var(--text) !important;
+  /* 隐藏态：留在视口右侧外（沿用 Twikoo 的初始值，防止未触发时露出） */
+  left: 100% !important;
+  visibility: hidden !important;
+}
+
+/* 打开态：从右侧滑入到居中位置 */
+html .twikoo .tk-admin.__show {
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  visibility: visible !important;
 }
 
 /* 关闭按钮：右上角，改成站点风格的小圆钮 */
