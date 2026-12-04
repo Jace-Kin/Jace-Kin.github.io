@@ -29,7 +29,8 @@ export async function GET() {
   const categories = getCategories(posts);
   const tags = getTags(posts);
 
-  const staticPaths = ['/', '/search/', '/archive/', '/notes/', '/about/'];
+  // 固定页面。/admin/ 是管理后台，故意不列入。
+  const staticPaths = ['/', '/search/', '/archive/', '/notes/', '/about/', '/works/'];
   const paths = [
     ...staticPaths.map((path) => urlEntry(path)),
     ...posts.map((post) => urlEntry(getPostPath(post), getPostUpdatedDate(post))),
