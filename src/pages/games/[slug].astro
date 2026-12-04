@@ -1,0 +1,136 @@
+---
+// 小游戏详情页 /games/<slug>/
+//
+// 游戏本体在 public/play/<slug>/index.html，用 iframe 嵌进来。
+//
+// 为什么不用 /games/<slug>/ 放本体：Astro 的页面路由 /games/<slug>/ 也
+// 输出到那个路径，静态文件会把详情页覆盖掉（实测：dist/games/example-memory/
+// index.html 变成了游戏本体，详情页消失）。本体固定放 /play/ 前缀，
+// 两层职责不再抢同一个目录。
+//
+// 沙箱配置说明：
+//   allow-scripts     游戏需要执行 JS
+//   allow-same-origin 排行榜要读写自己的 localStorage；注意它和
+//                     allow-scripts 组合会让 iframe 有能力访问同源资源，
+//                     所以本体限定在 /play/ 下，且是我们自己的代码
+//   不开放 top-navigation / popups / forms / modals
+//
+// 排行榜：数据结构在这里先定好，接口留给后端（见 LEADERBOARD_API_READY）。
+// 现在没有后端时，页面只渲染占位，不会发请求，也不会报错。
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Icon from '../../components/Icon.astro';
+import rawGames from '../../data/games.json';
+import { absoluteUrl, site } from '../../lib/posts';
+import '../../styles/global.css';
+
+export function getStaticPaths() {
+  return rawGames
+    .filter((game) => !game.draft)
+    .map((game) => ({ params: { slug: game.slug }, props: { game } }));
+}
+
+const { game } = Astro.props;
+
+// entry 只允许站内 /play/ 路径，避免被塞成外部地址或被路由页目录占用
+const entry = /^\/play\/[a-z0-9-]+\/$/i.test(game.entry ?? '') ? game.entry : '';
+const external = game.links ?? [];
+
+// 排行榜接口的约定（后端接好之前不发请求）：
+//   GET  /api/score?game=<slug>       → { entries: [{ name, score, at }] }
+//   POST /api/score                   ← { game, name, score }
+// 实现建议：Vercel 上复用已有的 Twikoo 项目加两个路由，写同一个 MongoDB。
+const LEADERBOARD_API_READY = false;
+const showLeaderboard = game.leaderboard === true;
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Game',
+  name: game.title,
+  description: game.summary,
+  inLanguage: 'zh-CN',
+  url: absoluteUrl(`/games/${game.slug}/`),
+  ...(game.cover ? { image: absoluteUrl(game.cover) } : {}),
+  ...(game.tags?.length ? { keywords: game.tags.join(', ') } : {}),
+};
+---
+
+<BaseLayout
+  title={game.title}
+  description={game.summary}
+  pageClass="game-page"
+  image={game.cover}
+  jsonLd={jsonLd}
+>
+  <section class="game-page__wrap">
+    <a class="back-link" href="/games/">
+      <Icon name="arrow-right" size={16} class="back-link__arrow" />
+      返回小游戏
+    </a>
+
+    <header class="page-header">
+      <p class="eyebrow">Play</p>
+      <h1>{game.title}</h1>
+      <p>{game.summary}</p>
+      {
+        game.tags?.length > 0 && (
+          <div class="tag-list" aria-label="标签">
+            {game.tags.map((tag) => <span>{tag}</span>)}
+          </div>
+        )
+      }
+    </header>
+
+    {
+      entry ? (
+        <div class="game-frame">
+          <iframe
+            src={entry}
+            title={game.title}
+            loading="lazy"
+            sandbox="allow-scripts allow-same-origin"
+            allow="autoplay; fullscreen"
+          />
+        </div>
+      ) : (
+        <p class="cbox__empty">
+          这个游戏还没有可用的入口。<a href="/games/">返回列表</a>
+        </p>
+      )
+    }
+
+    {
+      showLeaderboard && (
+        <section class="game-board" aria-labelledby="board-heading">
+          <h2 id="board-heading">排行榜</h2>
+          {LEADERBOARD_API_READY ? (
+            <ol class="game-board__list" data-leaderboard data-game={game.slug}>
+              <li class="game-board__empty">加载中…</li>
+            </ol>
+          ) : (
+            <p class="game-board__empty">
+              排行榜还没接通。成绩接口已经留好位置，等后端上线后这里会显示排名。
+            </p>
+          )}
+        </section>
+      )
+    }
+
+    {
+      external.length > 0 && (
+        <div class="work__links game-page__links">
+          {external.map((link) => (
+            <a
+              class="work__link"
+              href={link.href}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {link.icon && <Icon name={link.icon} size={15} />}
+              {link.label}
+            </a>
+          ))}
+        </div>
+      )
+    }
+  </section>
+</BaseLayout>

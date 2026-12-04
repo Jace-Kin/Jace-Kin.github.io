@@ -1,0 +1,13 @@
+[
+  {
+    "slug": "example-memory",
+    "title": "示例：记忆翻牌",
+    "summary": "一句话说明这个游戏怎么玩、训练什么。",
+    "type": "static",
+    "entry": "/play/example-memory/",
+    "tags": ["示例", "可删除"],
+    "cover": "",
+    "leaderboard": false,
+    "draft": true
+  }
+]

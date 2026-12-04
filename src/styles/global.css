@@ -3876,35 +3876,46 @@ html.theme-anim body {
 /* 与关于页的 .proj 卡片区分：作品集用大封面 + 详情区块，
    更适合展示有视觉成果的项目（产品截图、上线页面、小游戏）。 */
 
+/* ───────────── 作品集 (/works) ─────────────
+   列表骨架复用「关于」页的 .proj-section（分组抬头 + 分节线），
+   卡片沿用 .proj 的视觉语言：细边、圆角 surface、悬停描边 + 阴影、
+   标题箭头位移、标签用 .proj__tags 样式。这里只补作品特有部分：
+   16:10 封面、状态徽标、要点列表、外链按钮行。 */
+
+.works-page {
+  width: 100%;
+  margin: 0 auto;
+}
+
+.works-page__tags {
+  margin-top: 1.1rem;
+}
+
 .works {
   display: flex;
   flex-direction: column;
-  gap: 3rem;
-  margin-top: 2rem;
+  gap: 3.25rem;
 }
 
-.works__year {
-  display: block;
+/* 年份分组：与 .proj-section 一致（上边线 + 上边距），首个不重复加线 */
+.works .proj-section:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 
-.works__year-label {
-  margin: 0 0 1.25rem;
-  padding-bottom: 0.6rem;
-  border-bottom: 1px solid var(--hairline);
-  font-size: 0.82rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-faint);
-  font-variant-numeric: tabular-nums;
+.works .proj-section__label {
+  margin-bottom: 0;
 }
 
 .works__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.5rem;
+  margin-top: 1.4rem;
 }
 
+/* 卡片：与 .proj 同一套材质（surface + 1px border + var(--radius)） */
 .work {
   display: flex;
   flex-direction: column;
@@ -3950,22 +3961,25 @@ html.theme-anim body {
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
-  padding: 1.15rem 1.25rem 1.3rem;
+  padding: 1.2rem 1.3rem 1.35rem;
 }
 
 .work__meta {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
+  font-weight: 700;
 }
 
+/* 状态徽标：沿用 .eyebrow 的品牌色，但降为轻量胶囊 */
 .work__status {
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
   background: var(--brand-soft);
   color: var(--brand);
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .work__year {
@@ -3973,18 +3987,41 @@ html.theme-anim body {
   font-variant-numeric: tabular-nums;
 }
 
+/* 标题：字号与 .proj__title 对齐，悬停变品牌色、箭头位移 */
 .work__title {
-  margin: 0;
-  font-size: 1.08rem;
-  font-weight: 600;
-  line-height: 1.4;
+  margin: 0.1rem 0 0;
+  font-size: 1.14rem;
+  letter-spacing: -0.01em;
+}
+
+.work__title a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--text);
+  transition: color var(--t-fast) var(--ease-out);
+}
+
+.work:hover .work__title a {
+  color: var(--brand);
+}
+
+.work__go {
+  color: var(--text-faint);
+  transition: color var(--t-fast) var(--ease-out),
+    transform var(--t-fast) var(--ease-out);
+}
+
+.work:hover .work__go {
+  color: var(--brand);
+  transform: translate(2px, -2px);
 }
 
 .work__summary {
   margin: 0;
   color: var(--text-muted);
-  font-size: 0.93rem;
-  line-height: 1.65;
+  font-size: 0.94rem;
+  line-height: 1.6;
 }
 
 .work__highlights {
@@ -4002,43 +4039,42 @@ html.theme-anim body {
 .work__links {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem;
-  margin-top: 0.35rem;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
 }
 
+/* 外链按钮：与 .copy-link-button 同一套形状（胶囊 + edge 描边 + 悬停品牌色） */
 .work__link {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.35rem 0.8rem;
-  border: 1px solid var(--border);
+  gap: 0.32rem;
+  padding: 0.34rem 0.78rem;
+  border: 1px solid var(--edge);
   border-radius: 999px;
-  color: var(--text);
+  background: var(--surface);
+  color: var(--text-muted);
   font-size: 0.84rem;
-  font-weight: 500;
-  transition: border-color var(--t-fast) var(--ease-out),
-    background var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out);
+  line-height: 1.2;
+  transition: color var(--t-fast) var(--ease-out),
+    border-color var(--t-fast) var(--ease-out),
+    background var(--t-fast) var(--ease-out);
 }
 
 .work__link:hover {
-  color: var(--accent);
+  color: var(--brand);
   border-color: var(--accent-line);
-  background: var(--accent-soft);
-}
-
-.work__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-top: 0.3rem;
-}
-
-.work__tags small {
-  padding: 0.1rem 0.45rem;
-  border-radius: 4px;
   background: var(--surface-muted);
-  color: var(--text-faint);
-  font-size: 0.75rem;
+}
+
+/* 标签复用 .proj__tags 的字重与间距，只补上边距 */
+.work__tags {
+  margin-top: 0.45rem;
+}
+
+.works-page__foot {
+  margin-top: 3rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
 }
 
 .works__more {
@@ -4053,8 +4089,148 @@ html.theme-anim body {
   text-underline-offset: 0.2em;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 860px) {
   .works__grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ───────────── 作品详情页 (/works/<slug>) ─────────────
+   骨架复用 .article（和文章详情页同宽、同头部、同正文样式），这里只加
+   作品特有块：要点清单、演示视频、截图网格。 */
+
+.work-facts {
+  margin: 2rem 0;
+  padding: 1.25rem 1.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.work-facts h2 {
+  margin: 0 0 0.75rem;
+  color: var(--brand);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.work-facts ul {
+  margin: 0;
+  padding-left: 1.15rem;
+  color: var(--text-muted);
+  line-height: 1.75;
+}
+
+.work-facts li::marker {
+  color: var(--brand);
+}
+
+.work-video {
+  margin: 0 0 2rem;
+}
+
+.work-video video {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--code-bg);
+}
+
+.work-gallery {
+  margin-top: 2.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.work-gallery h2 {
+  margin: 0 0 1rem;
+  font-size: 1.05rem;
+}
+
+.work-gallery__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.75rem;
+}
+
+.work-gallery__grid a {
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+}
+
+.work-gallery__grid img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  transition: scale var(--t-base) var(--ease-out-soft);
+}
+
+.work-gallery__grid a:hover img {
+  scale: 1.04;
+}
+
+/* ───────────── 小游戏 (/games) ─────────────
+   列表复用作品卡的 .work 材质，详情页复用 .article 的抬头语言。 */
+
+.games-list {
+  margin-top: 1.4rem;
+}
+
+.game-page__wrap {
+  width: min(100%, 56rem);
+  margin: 0 auto;
+}
+
+.game-frame {
+  margin: 1.5rem 0 2.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.game-frame iframe {
+  display: block;
+  width: 100%;
+  /* 游戏画布需要足够的纵向空间；用视口高度并给下限，手机端也不会挤压 */
+  height: clamp(26rem, 68vh, 46rem);
+  border: 0;
+  background: var(--surface-muted);
+}
+
+.game-board {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.game-board h2 {
+  margin: 0 0 0.9rem;
+  font-size: 1.05rem;
+}
+
+.game-board__list {
+  margin: 0;
+  padding-left: 1.3rem;
+  color: var(--text-muted);
+  line-height: 1.9;
+}
+
+.game-board__empty {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 0.92rem;
+}
+
+.game-page__links {
+  margin-top: 2rem;
 }

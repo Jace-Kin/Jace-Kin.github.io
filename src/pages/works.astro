@@ -6,46 +6,66 @@
 //   /works   精选作品：人工筛选，可以是有展示页的私有项目、上线产品、
 //            设计稿、小游戏等。不要求开源，不要求有仓库。
 //
-// 数据在 src/data/works.json，字段见该文件。draft: true 的条目不显示，
-// 方便先占位后补齐。
+// 数据在 src/content/works/*.md（见该目录下的示例文件）。用内容集合
+// 而非 JSON，是为了让 /works/<slug>/ 详情页正文直接复用文章那套
+// Markdown 管线。draft: true 的条目不渲染。
+//
+// 布局与「关于」「归档」「随笔」一致：pageClass="content-page" +
+// .page-header 抬头，撑满 main 的 63rem。此前用 .article（44rem）
+// 自成一路，在导航里和同级别的列表页宽窄不一，是唯一的视觉不一致点。
+import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Icon from '../components/Icon.astro';
-import SocialLinks from '../components/SocialLinks.astro';
-import siteConfig from '../data/site.config.json';
-import rawWorks from '../data/works.json';
 import { site } from '../lib/posts';
 import '../styles/global.css';
 
-const works = rawWorks.filter((w) => !w.draft);
+const entries = (await getCollection('works')).filter((entry) => !entry.data.draft);
+
+// 排序：先按 order（大的在前），再按 year 倒序，最后按日期倒序。
+const yearOf = (entry) => String(entry.data.year ?? entry.data.date?.getFullYear() ?? '其他');
+const timeOf = (entry) => entry.data.date?.getTime() ?? 0;
+
+const works = [...entries].sort((a, b) => {
+  const orderDiff = (b.data.order ?? 0) - (a.data.order ?? 0);
+  if (orderDiff !== 0) return orderDiff;
+  const yearDiff = Number.parseInt(yearOf(b), 10) - Number.parseInt(yearOf(a), 10);
+  if (!Number.isNaN(yearDiff) && yearDiff !== 0) return yearDiff;
+  return timeOf(b) - timeOf(a);
+});
 
 // 按年份分组，新的在前
-const byYear = works.reduce((acc, w) => {
-  const year = w.year || '其他';
-  (acc[year] ??= []).push(w);
-  return acc;
-}, {});
+const groups = [];
+for (const work of works) {
+  const year = yearOf(work);
+  const last = groups[groups.length - 1];
+  if (last && last.year === year) last.items.push(work);
+  else groups.push({ year, items: [work] });
+}
 
-const years = Object.keys(byYear).sort((a, b) => b.localeCompare(a));
+// 全部标签，用于顶部概览
+const allTags = [...new Set(works.flatMap((w) => w.data.tags ?? []))];
 
-// 全部标签，用于顶部筛选
-const allTags = [...new Set(works.flatMap((w) => w.tags ?? []))];
+// 详情页固定存在（所有 entry 都会生成），所以卡片标题一律指向站内详情页。
+// 外链放在正文里的 links 行，避免卡片点击语义混乱。
+const workPath = (entry) => `/works/${entry.id}/`;
+const isExternal = (href) => /^https?:\/\//i.test(href);
 ---
 
 <BaseLayout
   title="作品集"
   description={`${site.author} 的精选项目与作品展示`}
-  pageClass="works-page"
+  pageClass="content-page"
 >
-  <article class="article">
-    <header class="article__header">
+  <section class="works-page">
+    <header class="page-header">
       <p class="eyebrow">Works</p>
       <h1>作品集</h1>
       <p>
-        这里是我亲手做过的东西：上线的产品、有展示页的私有项目，
-        以及一些自己折腾的小实验。
+        这里是我亲手做过的东西：上线的产品、有展示页的私有项目，以及一些自己折腾的小实验。
+        和<a href="/about/">关于页</a>的开源项目列表不同，这里不要求开源，也不一定有仓库。
       </p>
       {allTags.length > 0 && (
-        <div class="tag-list" aria-label="全部标签">
+        <div class="tag-list works-page__tags" aria-label="全部标签">
           {allTags.map((tag) => <span>{tag}</span>)}
         </div>
       )}
@@ -54,74 +74,82 @@ const allTags = [...new Set(works.flatMap((w) => w.tags ?? []))];
     {
       works.length > 0 ? (
         <div class="works">
-          {years.map((year) => (
-            <section class="works__year" aria-labelledby={`year-${year}`}>
-              <h2 class="works__year-label" id={`year-${year}`}>
-                {year}
-              </h2>
+          {groups.map((group) => (
+            <section class="proj-section" aria-labelledby={`year-${group.year}`}>
+              <div class="proj-section__head">
+                <h2 class="proj-section__label" id={`year-${group.year}`}>{group.year}</h2>
+              </div>
+
               <div class="works__grid">
-                {byYear[year].map((work) => (
-                  <article class="work" data-work={work.slug}>
-                    {work.cover ? (
-                      <a
-                        class="work__cover"
-                        href={work.links?.[0]?.href ?? '#'}
-                        target={work.links?.[0]?.href?.startsWith('http') ? '_blank' : undefined}
-                        rel={work.links?.[0]?.href?.startsWith('http') ? 'noopener noreferrer' : undefined}
-                        aria-label={work.title}
-                      >
-                        <img
-                          src={work.cover}
-                          alt=""
-                          loading="lazy"
-                          decoding="async"
-                          referrerpolicy="no-referrer"
-                        />
-                      </a>
-                    ) : (
-                      <div class="work__cover work__cover--empty" aria-hidden="true">
-                        <Icon name="layers" size={28} />
-                      </div>
-                    )}
-
-                    <div class="work__body">
-                      <div class="work__meta">
-                        {work.status && <span class="work__status">{work.status}</span>}
-                        {work.year && <span class="work__year">{work.year}</span>}
-                      </div>
-                      <h3 class="work__title">{work.title}</h3>
-                      <p class="work__summary">{work.summary}</p>
-
-                      {work.highlights?.length > 0 && (
-                        <ul class="work__highlights">
-                          {work.highlights.map((h) => <li>{h}</li>)}
-                        </ul>
-                      )}
-
-                      {work.links?.length > 0 && (
-                        <div class="work__links">
-                          {work.links.map((link) => (
-                            <a
-                              class="work__link"
-                              href={link.href}
-                              target={link.href.startsWith('http') ? '_blank' : undefined}
-                              rel={link.href.startsWith('http') ? 'noopener noreferrer' : undefined}
-                            >
-                              {link.icon && <Icon name={link.icon} size={15} />}
-                              {link.label}
-                            </a>
-                          ))}
+                {group.items.map((entry) => {
+                  const work = entry.data;
+                  const href = workPath(entry);
+                  return (
+                    <article class="work" data-work={entry.id}>
+                      {work.cover ? (
+                        <a class="work__cover" href={href} aria-label={work.title}>
+                          <img
+                            src={work.cover}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            referrerpolicy="no-referrer"
+                          />
+                        </a>
+                      ) : (
+                        <div class="work__cover work__cover--empty" aria-hidden="true">
+                          <Icon name="layers" size={28} />
                         </div>
                       )}
 
-                      {work.tags?.length > 0 && (
-                        <div class="work__tags">
-                          {work.tags.map((tag) => <small>{tag}</small>)}
+                      <div class="work__body">
+                        <div class="work__meta">
+                          {work.status && <span class="work__status">{work.status}</span>}
+                          {work.year && <span class="work__year">{work.year}</span>}
                         </div>
-                      )}
-                    </div>
-                  </article>
-                ))}
+
+                        <h3 class="work__title">
+                          <a href={href}>
+                            {work.title}
+                            <Icon name="arrow-right" size={16} class="work__go" />
+                          </a>
+                        </h3>
+
+                        <p class="work__summary">{work.summary}</p>
+
+                        {work.highlights?.length > 0 && (
+                          <ul class="work__highlights">
+                            {work.highlights.map((h) => <li>{h}</li>)}
+                          </ul>
+                        )}
+
+                        {
+                          work.links?.length > 0 && (
+                            <div class="work__links">
+                              {work.links.map((link) => (
+                                <a
+                                  class="work__link"
+                                  href={link.href}
+                                  target={isExternal(link.href) ? '_blank' : undefined}
+                                  rel={isExternal(link.href) ? 'noopener noreferrer' : undefined}
+                                >
+                                  {link.icon && <Icon name={link.icon} size={15} />}
+                                  {link.label}
+                                </a>
+                              ))}
+                            </div>
+                          )
+                        }
+
+                        {work.tags?.length > 0 && (
+                          <div class="proj__tags work__tags">
+                            {work.tags.map((tag) => <small>{tag}</small>)}
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             </section>
           ))}
@@ -134,11 +162,11 @@ const allTags = [...new Set(works.flatMap((w) => w.tags ?? []))];
       )
     }
 
-    <footer class="article__footer">
+    <footer class="works-page__foot">
       <p class="works__more">
         想了解我的开源项目？
         <a href="/about/">去关于页看 →</a>
       </p>
     </footer>
-  </article>
+  </section>
 </BaseLayout>

@@ -30,7 +30,7 @@ export async function GET() {
   const tags = getTags(posts);
 
   // 固定页面。/admin/ 是管理后台，故意不列入。
-  const staticPaths = ['/', '/search/', '/archive/', '/notes/', '/about/', '/works/'];
+  const staticPaths = ['/', '/search/', '/archive/', '/notes/', '/about/', '/works/', '/games/'];
   const paths = [
     ...staticPaths.map((path) => urlEntry(path)),
     ...posts.map((post) => urlEntry(getPostPath(post), getPostUpdatedDate(post))),

@@ -1,0 +1,102 @@
+---
+// 小游戏列表 /games/
+//
+// 这里只做目录：每个游戏是独立的静态页，放在 public/games/<slug>/index.html，
+// 用 iframe 沙箱嵌进 /games/<slug>/ 详情页。
+//
+// 为什么用 iframe 而不是把游戏打包进 Astro 产物：
+//   1. 游戏是自包含的 canvas/WebGL 应用，有自己的全局状态和渲染循环，
+//      和站点的 view transition、主题切换、AbortController 生命周期冲突
+//   2. 沙箱隔离后，游戏里的第三方库（比如排行榜 SDK）拿不到父页面的
+//      DOM 和 localStorage，安全边界清晰
+//   3. 加新游戏只需要丢一个文件夹，不用改构建配置
+//
+// 数据在 src/data/games.json。draft: true 的不显示。
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Icon from '../../components/Icon.astro';
+import rawGames from '../../data/games.json';
+import { site } from '../../lib/posts';
+import '../../styles/global.css';
+
+const games = rawGames.filter((g) => !g.draft);
+const allTags = [...new Set(games.flatMap((g) => g.tags ?? []))];
+const gamePath = (game) => `/games/${game.slug}/`;
+---
+
+<BaseLayout
+  title="小游戏"
+  description={`${site.author} 做的几个小游戏`}
+  pageClass="content-page"
+>
+  <section class="works-page">
+    <header class="page-header">
+      <p class="eyebrow">Games</p>
+      <h1>小游戏</h1>
+      <p>
+        寓教于乐的小实验。多数是纯前端，打开就能玩；个别带排行榜的会把成绩存到服务端。
+      </p>
+      {allTags.length > 0 && (
+        <div class="tag-list works-page__tags" aria-label="全部标签">
+          {allTags.map((tag) => <span>{tag}</span>)}
+        </div>
+      )}
+    </header>
+
+    {
+      games.length > 0 ? (
+        <div class="works__grid games-list">
+          {games.map((game) => (
+            <article class="work" data-game={game.slug}>
+              {game.cover ? (
+                <a class="work__cover" href={gamePath(game)} aria-label={game.title}>
+                  <img
+                    src={game.cover}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    referrerpolicy="no-referrer"
+                  />
+                </a>
+              ) : (
+                <div class="work__cover work__cover--empty" aria-hidden="true">
+                  <Icon name="spark" size={28} />
+                </div>
+              )}
+
+              <div class="work__body">
+                <div class="work__meta">
+                  {game.leaderboard && <span class="work__status">排行榜</span>}
+                  <span class="work__year">{game.type === 'static' ? '纯前端' : game.type}</span>
+                </div>
+
+                <h3 class="work__title">
+                  <a href={gamePath(game)}>
+                    {game.title}
+                    <Icon name="arrow-right" size={16} class="work__go" />
+                  </a>
+                </h3>
+
+                <p class="work__summary">{game.summary}</p>
+
+                {game.tags?.length > 0 && (
+                  <div class="proj__tags work__tags">
+                    {game.tags.map((tag) => <small>{tag}</small>)}
+                  </div>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <p class="cbox__empty">游戏还在做，先看看<a href="/works/">作品集</a>。</p>
+      )
+    }
+
+    <footer class="works-page__foot">
+      <p class="works__more">
+        想看正经项目？
+        <a href="/works/">去作品集 →</a>
+      </p>
+    </footer>
+  </section>
+</BaseLayout>

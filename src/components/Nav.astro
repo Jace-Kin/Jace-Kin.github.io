@@ -22,6 +22,7 @@ const isCurrent = (href: string) =>
     <a href="/notes/" class:list={[isCurrent('/notes/') && 'is-current']} data-nav-route>随笔</a>
     <a href="/archive/" class:list={[isCurrent('/archive/') && 'is-current']} data-nav-route>归档</a>
     <a href="/works/" class:list={[isCurrent('/works/') && 'is-current']} data-nav-route>作品</a>
+    <a href="/games/" class:list={[isCurrent('/games/') && 'is-current']} data-nav-route>游戏</a>
     <a href="/about/" class:list={[isCurrent('/about/') && 'is-current']} data-nav-route>关于</a>
     <span class="site-nav__sep" aria-hidden="true"></span>
     {siteConfig.githubRepo && (

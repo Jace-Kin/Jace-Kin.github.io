@@ -45,4 +45,45 @@ const notes = defineCollection({
     .passthrough(),
 });
 
-export const collections = { posts, notes };
+// 作品集。定位见 src/pages/works.astro 顶部注释：人工筛选的项目，
+// 不要求开源。走内容集合而不是 JSON，是为了让详情页正文直接复用文章
+// 那套 Markdown 管线（消毒、Shiki 高亮、图片属性、标题锚点、TOC），
+// 不必在页面里重拼一遍插件链，也不会随文章管线升级而漂移。
+//
+// 卡片需要的字段（title/summary/status/year/tags/cover/links/highlights）
+// 与详情页需要的字段（video/gallery）都在 frontmatter 里，一份数据两处用。
+const works = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/works' }),
+  schema: z
+    .object({
+      title: z.string(),
+      summary: z.string(),
+      status: z.string().optional(),
+      year: z.union([z.string(), z.number()]).optional(),
+      date: z.coerce.date().optional(),
+      cover: z.string().optional(),
+      tags: stringList,
+      // 卡片上的要点列表
+      highlights: stringList,
+      // 外链按钮：[{ label, href, icon }]
+      links: z
+        .array(
+          z.object({
+            label: z.string(),
+            href: z.string(),
+            icon: z.string().optional(),
+          }),
+        )
+        .optional(),
+      // 详情页：演示视频地址（页面里只放行 http/https）
+      video: z.string().optional(),
+      // 详情页：图集，复用文章页的全屏查看
+      gallery: z.array(z.string()).optional(),
+      // 卡片排序权重，大的在前；不填按 year 倒序
+      order: z.coerce.number().optional(),
+      draft: z.boolean().optional(),
+    })
+    .passthrough(),
+});
+
+export const collections = { posts, notes, works };
