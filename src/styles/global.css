@@ -3292,9 +3292,12 @@ button.icon-button:focus-visible {
    原始需求 371px，所以 390px 只差 9px —— 差得不多，但 flex 收缩
    会把中文压到逐字折行，观感很差。
 
-   这里按「先压内边距 → 再隐分隔线 → 最后收图标」的顺序渐进省空间，
-   共约 50px，到 360px 为止都是单行完整可点。320px 一档改用横向
-   滑动兜底，不为极窄屏牺牲主流的可读性。 */
+   这里按「先压内边距 → 再收图标」的顺序渐进省空间，共约 41px，
+   到 360px 为止都是单行完整可点。320px 一档改用横向滑动兜底，
+   不为极窄屏牺牲主流的可读性。
+
+   分隔线保留：实测恢复它之后 390px 仍余 20px、360px 余 5px，
+   都在单行范围内，此前为省那 9.3px 而隐藏它是过度保守。 */
 @media (max-width: 460px) {
   .site-nav__pill {
     width: 100%;
@@ -3305,11 +3308,6 @@ button.icon-button:focus-visible {
   .site-nav__pill a {
     /* 0.7rem → 0.5rem：6 个 chip 共省 21.6px */
     padding-inline: 0.5rem;
-  }
-
-  /* 分隔线只起视觉分组作用，窄屏下其价值不如那 9.3px 宽 */
-  .site-nav__sep {
-    display: none;
   }
 
   /* 2.2rem → 1.85rem：3 个图标共省约 19px，触控目标仍大于
