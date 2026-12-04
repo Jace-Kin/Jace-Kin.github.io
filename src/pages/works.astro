@@ -1,0 +1,144 @@
+---
+// 作品集 —— 精选项目展示（与「关于」页的 GitHub 开源列表区分）。
+//
+// 定位不同：
+//   /about   开源项目：从 GitHub API 自动拉取公开仓库，按 Star 排序
+//   /works   精选作品：人工筛选，可以是有展示页的私有项目、上线产品、
+//            设计稿、小游戏等。不要求开源，不要求有仓库。
+//
+// 数据在 src/data/works.json，字段见该文件。draft: true 的条目不显示，
+// 方便先占位后补齐。
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Icon from '../components/Icon.astro';
+import SocialLinks from '../components/SocialLinks.astro';
+import siteConfig from '../data/site.config.json';
+import rawWorks from '../data/works.json';
+import { site } from '../lib/posts';
+import '../styles/global.css';
+
+const works = rawWorks.filter((w) => !w.draft);
+
+// 按年份分组，新的在前
+const byYear = works.reduce((acc, w) => {
+  const year = w.year || '其他';
+  (acc[year] ??= []).push(w);
+  return acc;
+}, {});
+
+const years = Object.keys(byYear).sort((a, b) => b.localeCompare(a));
+
+// 全部标签，用于顶部筛选
+const allTags = [...new Set(works.flatMap((w) => w.tags ?? []))];
+---
+
+<BaseLayout
+  title="作品集"
+  description={`${site.author} 的精选项目与作品展示`}
+  pageClass="works-page"
+>
+  <article class="article">
+    <header class="article__header">
+      <p class="eyebrow">Works</p>
+      <h1>作品集</h1>
+      <p>
+        这里是我亲手做过的东西：上线的产品、有展示页的私有项目，
+        以及一些自己折腾的小实验。
+      </p>
+      {allTags.length > 0 && (
+        <div class="tag-list" aria-label="全部标签">
+          {allTags.map((tag) => <span>{tag}</span>)}
+        </div>
+      )}
+    </header>
+
+    {
+      works.length > 0 ? (
+        <div class="works">
+          {years.map((year) => (
+            <section class="works__year" aria-labelledby={`year-${year}`}>
+              <h2 class="works__year-label" id={`year-${year}`}>
+                {year}
+              </h2>
+              <div class="works__grid">
+                {byYear[year].map((work) => (
+                  <article class="work" data-work={work.slug}>
+                    {work.cover ? (
+                      <a
+                        class="work__cover"
+                        href={work.links?.[0]?.href ?? '#'}
+                        target={work.links?.[0]?.href?.startsWith('http') ? '_blank' : undefined}
+                        rel={work.links?.[0]?.href?.startsWith('http') ? 'noopener noreferrer' : undefined}
+                        aria-label={work.title}
+                      >
+                        <img
+                          src={work.cover}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          referrerpolicy="no-referrer"
+                        />
+                      </a>
+                    ) : (
+                      <div class="work__cover work__cover--empty" aria-hidden="true">
+                        <Icon name="layers" size={28} />
+                      </div>
+                    )}
+
+                    <div class="work__body">
+                      <div class="work__meta">
+                        {work.status && <span class="work__status">{work.status}</span>}
+                        {work.year && <span class="work__year">{work.year}</span>}
+                      </div>
+                      <h3 class="work__title">{work.title}</h3>
+                      <p class="work__summary">{work.summary}</p>
+
+                      {work.highlights?.length > 0 && (
+                        <ul class="work__highlights">
+                          {work.highlights.map((h) => <li>{h}</li>)}
+                        </ul>
+                      )}
+
+                      {work.links?.length > 0 && (
+                        <div class="work__links">
+                          {work.links.map((link) => (
+                            <a
+                              class="work__link"
+                              href={link.href}
+                              target={link.href.startsWith('http') ? '_blank' : undefined}
+                              rel={link.href.startsWith('http') ? 'noopener noreferrer' : undefined}
+                            >
+                              {link.icon && <Icon name={link.icon} size={15} />}
+                              {link.label}
+                            </a>
+                          ))}
+                        </div>
+                      )}
+
+                      {work.tags?.length > 0 && (
+                        <div class="work__tags">
+                          {work.tags.map((tag) => <small>{tag}</small>)}
+                        </div>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      ) : (
+        <p class="cbox__empty">
+          作品还在整理中。
+          <a href="/about/">先看看开源项目</a>
+        </p>
+      )
+    }
+
+    <footer class="article__footer">
+      <p class="works__more">
+        想了解我的开源项目？
+        <a href="/about/">去关于页看 →</a>
+      </p>
+    </footer>
+  </article>
+</BaseLayout>
