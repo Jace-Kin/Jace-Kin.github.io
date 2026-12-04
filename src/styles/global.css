@@ -2135,35 +2135,102 @@ button.icon-button:focus-visible {
 
 .gallery-slider__stage {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
+  display: block;
   width: 100%;
+  /* 由两层 img 撑开高度，故这里只做定位容器 */
+  overflow: hidden;
   touch-action: pan-y;
 }
 
-.gallery-slider__img {
+/* 双缓冲层：两张图叠放，加载完成后交叉淡入淡出。
+ * 第一层（默认显示）参与文档流撑开高度；第二层绝对定位覆盖其上。 */
+.gallery-slider__layer {
   display: block;
   width: 100%;
   height: auto;
-  max-height: none;
   object-fit: contain;
   background: var(--surface-muted);
+  opacity: 0;
+  transition: opacity 0.32s var(--ease-out);
   transform: translateX(var(--drag-x, 0));
-  transition: transform var(--t-fast) var(--ease-out),
-    opacity var(--t-fast) var(--ease-out);
 }
 
-.gallery-slider.is-changing .gallery-slider__img {
-  opacity: 0.35;
+.gallery-slider__layer:first-child {
+  position: relative;
+  /* 首层占位：即使未加载也保留最小高度，避免布局塌陷 */
+  min-height: 12rem;
 }
 
-.gallery-slider__stage.is-dragging .gallery-slider__img {
+.gallery-slider__layer:not(:first-child) {
+  position: absolute;
+  inset: 0;
+  /* 上层不参与文档流，高度跟随容器 */
+  height: 100%;
+  object-fit: contain;
+}
+
+.gallery-slider__layer.is-loaded {
+  opacity: 1;
+}
+
+.gallery-slider__stage.is-dragging .gallery-slider__layer {
   transition: none;
 }
 
+/* 加载指示：细线在容器底部流动，不遮挡图片主体 */
+.gallery-slider__loading {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease-out);
+  pointer-events: none;
+}
+
+.gallery-slider.is-loading .gallery-slider__loading {
+  opacity: 1;
+}
+
+.gallery-slider__loading::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--brand) 40%,
+    var(--brand) 60%,
+    transparent
+  );
+  transform: translateX(-100%);
+  animation: gallery-loading-slide 1.1s linear infinite;
+}
+
+@keyframes gallery-loading-slide {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gallery-slider__layer {
+    transition: none;
+  }
+
+  .gallery-slider__loading::after {
+    animation: none;
+    background: var(--brand);
+  }
+}
+
 .gallery-slider__count {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
   min-width: 28px;
@@ -2177,6 +2244,7 @@ button.icon-button:focus-visible {
   letter-spacing: 0.03em;
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+  pointer-events: none;
 }
 
 .gallery-slider__nav {

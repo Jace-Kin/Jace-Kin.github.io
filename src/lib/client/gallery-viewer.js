@@ -1,65 +1,77 @@
-// 图集文章的图片展示：小红书/微信贴图号式轮播容器。
+// 图集文章的图片轮播（小红书/微信贴图式）。
 //
-// 展示标准（调研自小红书图文详情页与微信图集文章）：
-//   图片不按列排布，收进一个轮播容器：容器内单张全尺寸展示，
-//   在容器内左右切换，带页码。
-//
-// 轮播容器放在文章封面图的位置（.article__cover 所在处），
-// 不是正文里另起一个容器。封面与正文第一张图是同一张（img-1），
-// 由封面位置的轮播统一展示，正文图片移除，避免重复。
+// 加载优化（移动端慢网下的核心体验）：
+//   1. 双缓冲：两张 <img> 叠放，新图加载完成后才淡入，旧图同时淡出。
+//      避免直接换 src 导致的「白屏等 2.4MB」。
+//   2. 预加载邻图：当前图就绪后，静默预取 前一张 / 后一张，
+//      点左右切换时通常已命中浏览器缓存，几乎瞬时。
+//   3. 首屏优先：首图用 eager + fetchpriority=high，尽快开始下载；
+//      其余图片保持 lazy，不抢占首屏带宽。
+//   4. 视频/解码提示：decoding="async" + 宽高占位，减少布局抖动。
+//   5. 切图防抖：加载中重复点击只更新目标索引，不叠加请求。
 //
 // 只作用于带 gallery-img 类的图片（图集文章）。普通文章不受影响。
-// 轮播容器：左右按钮切换、键盘方向键、触摸滑动、页码显示。
-// 路由切换（ClientRouter 导航）时通过 AbortController 自动清理。
 window.__blogGalleryController?.abort();
 window.__blogGalleryController = new AbortController();
 
 (() => {
   const signal = window.__blogGalleryController.signal;
 
-  // 幂等保护：清理页面上已有的轮播容器，避免脚本重跑时重复插入
-  // （直接访问、ClientRouter 导航、脚本重触发都可能产生多个实例）。
+  // 幂等：清理页面上已有的轮播容器，避免脚本重跑时重复插入
   document.querySelectorAll('.gallery-slider').forEach((s) => s.remove());
 
-  // 收集正文里的图集图片
   const sourceImgs = [...document.querySelectorAll('.post-content .gallery-img')];
   if (!sourceImgs.length) {
     return;
   }
 
-  // 收集正文里的图集图片。必须用 getAttribute('src') 直接读属性值：
-  // 图片是懒加载（loading="lazy"），未加载时 currentSrc 返回不可靠
-  // （实测全部返回同一张 img-1.jpg），会导致轮播切换时所有图片都
-  // 显示同一张。src 属性值在 DOM 中始终是原始地址，稳定可靠。
+  // 用 getAttribute('src') 读原始地址：图片是懒加载，currentSrc 不可靠。
   const items = sourceImgs.map((img) => ({
     src: img.getAttribute('src') || img.src,
     alt: img.alt || '',
   }));
 
-  // ---------- 轮播容器 ----------
+  // ---------- 容器 ----------
   const slider = document.createElement('div');
   slider.className = 'gallery-slider';
   slider.setAttribute('role', 'group');
   slider.setAttribute('aria-label', '图片轮播');
+  slider.setAttribute('tabindex', '0');
 
+  // 双缓冲舞台：两层 img 绝对定位叠放
   const stage = document.createElement('div');
   stage.className = 'gallery-slider__stage';
 
-  const img = document.createElement('img');
-  img.className = 'gallery-slider__img';
-  img.src = items[0].src;
-  img.alt = items[0].alt || '第 1 张图';
-  img.draggable = false;
-  img.setAttribute('loading', 'eager');
-  img.setAttribute('decoding', 'async');
-  img.setAttribute('referrerpolicy', 'no-referrer');
-  img.addEventListener('load', () => img.classList.add('is-loaded'), { once: true, signal });
-  img.addEventListener('error', () => img.classList.add('is-loaded'), { once: true, signal });
-  if (img.complete) img.classList.add('is-loaded');
+  const layerA = document.createElement('img');
+  const layerB = document.createElement('img');
+  for (const [i, layer] of [layerA, layerB].entries()) {
+    layer.className = 'gallery-slider__layer';
+    layer.draggable = false;
+    layer.setAttribute('decoding', 'async');
+    layer.setAttribute('referrerpolicy', 'no-referrer');
+    if (i === 0) {
+      // 首图立即加载，让首屏尽快出图
+      layer.setAttribute('loading', 'eager');
+      layer.setAttribute('fetchpriority', 'high');
+    } else {
+      layer.setAttribute('loading', 'lazy');
+      layer.setAttribute('aria-hidden', 'true');
+    }
+    stage.append(layer);
+  }
+
+  // 首图指向第一张
+  layerA.src = items[0].src;
+  layerA.alt = items[0].alt || '第 1 张图';
 
   const counter = document.createElement('span');
   counter.className = 'gallery-slider__count';
-  counter.textContent = `${1} / ${items.length}`;
+  counter.textContent = `1 / ${items.length}`;
+
+  // 加载中指示（细进度条，不遮挡图片）
+  const spinner = document.createElement('span');
+  spinner.className = 'gallery-slider__loading';
+  spinner.setAttribute('aria-hidden', 'true');
 
   const prev = document.createElement('button');
   prev.type = 'button';
@@ -75,55 +87,150 @@ window.__blogGalleryController = new AbortController();
   next.innerHTML =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
 
-  stage.append(img, counter);
+  stage.append(counter, spinner);
   slider.append(stage, prev, next);
 
+  // ---------- 状态 ----------
   let index = 0;
+  let front = layerA; // 当前显示层
+  let back = layerB; // 预加载层
+  let pendingIndex = null; // 加载中又点了别的图
+  let loading = false;
   let dragStartX = 0;
   let dragDeltaX = 0;
   let dragging = false;
 
+  const setLoaded = (layer) => layer.classList.add('is-loaded');
+  const clearLoaded = (layer) => layer.classList.remove('is-loaded');
+
+  // 首图就绪后淡入
+  if (layerA.complete && layerA.naturalWidth > 0) {
+    setLoaded(layerA);
+  } else {
+    layerA.addEventListener('load', () => setLoaded(layerA), { once: true, signal });
+    layerA.addEventListener('error', () => setLoaded(layerA), { once: true, signal });
+  }
+
+  /** 预取指定索引的图片（不改变显示）。 */
+  const preloadIndex = (i) => {
+    const src = items[i]?.src;
+    if (!src) return;
+    // 用 Image 预取，命中浏览器缓存后，切图时 <img> 会立即完成
+    const im = new Image();
+    im.decoding = 'async';
+    im.referrerPolicy = 'no-referrer';
+    im.src = src;
+  };
+
+  /** 预取前后各一张。 */
+  const schedulePreload = () => {
+    if (items.length < 2) return;
+    const n = items.length;
+    preloadIndex((index + 1) % n);
+    preloadIndex((index - 1 + n) % n);
+  };
+
+  // 首图加载完成后开始预取邻图（函数定义之后才能调用）
+  if (layerA.complete) schedulePreload();
+  else layerA.addEventListener('load', schedulePreload, { once: true, signal });
+
+  /** 切换到指定索引：先加载到 back 层，成功后才交换。 */
   const show = (nextIndex) => {
-    if (nextIndex === index) return;
-    index = (nextIndex + items.length) % items.length;
-    img.src = items[index].src;
-    img.alt = items[index].alt || `第 ${index + 1} 张图`;
-    counter.textContent = `${index + 1} / ${items.length}`;
-    slider.classList.add('is-changing');
-    window.setTimeout(() => slider?.classList.remove('is-changing'), 160);
+    const target = ((nextIndex % items.length) + items.length) % items.length;
+    if (target === index && !loading) return;
+
+    // 加载中又点了别的图：只记下目标，等当前这次完成后再继续
+    if (loading) {
+      pendingIndex = target;
+      return;
+    }
+
+    if (target === index) return;
+
+    loading = true;
+    index = target;
+    counter.textContent = `${target + 1} / ${items.length}`;
+    slider.classList.add('is-loading');
+
+    const targetItem = items[target];
+    back.src = targetItem.src;
+    back.alt = targetItem.alt || `第 ${target + 1} 张图`;
+
+    const finish = () => {
+      // 交换层：back 淡入，front 淡出
+      clearLoaded(front);
+      setLoaded(back);
+      [front, back] = [back, front];
+      loading = false;
+      slider.classList.remove('is-loading');
+      schedulePreload();
+
+      // 如果加载期间用户还点了别的，继续切
+      if (pendingIndex !== null && pendingIndex !== index) {
+        const queued = pendingIndex;
+        pendingIndex = null;
+        show(queued);
+      } else {
+        pendingIndex = null;
+      }
+    };
+
+    // 已经缓存（complete）则立即交换，否则等 load
+    if (back.complete && back.naturalWidth > 0) {
+      // 让浏览器有机会绘制一帧再交换，避免闪烁
+      window.requestAnimationFrame(finish);
+    } else {
+      const onDone = () => {
+        back.removeEventListener('load', onDone);
+        back.removeEventListener('error', onDone);
+        finish();
+      };
+      back.addEventListener('load', onDone, { once: true, signal });
+      back.addEventListener('error', onDone, { once: true, signal });
+    }
   };
 
   prev.addEventListener('click', () => show(index - 1), { signal });
   next.addEventListener('click', () => show(index + 1), { signal });
 
   // 键盘切换
-  const onKey = (event) => {
-    if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      show(index + 1);
-    } else if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      show(index - 1);
-    }
-  };
-  slider.addEventListener('keydown', onKey, { signal });
-  slider.setAttribute('tabindex', '0');
+  slider.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        show(index + 1);
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        show(index - 1);
+      }
+    },
+    { signal },
+  );
 
   // 触摸/指针滑动切换
-  stage.addEventListener('pointerdown', (event) => {
-    if (event.pointerType === 'mouse') return;
-    dragging = true;
-    dragStartX = event.clientX;
-    dragDeltaX = 0;
-    stage.classList.add('is-dragging');
-    stage.setPointerCapture(event.pointerId);
-  }, { signal });
+  stage.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (event.pointerType === 'mouse') return;
+      dragging = true;
+      dragStartX = event.clientX;
+      dragDeltaX = 0;
+      stage.classList.add('is-dragging');
+      stage.setPointerCapture(event.pointerId);
+    },
+    { signal },
+  );
 
-  stage.addEventListener('pointermove', (event) => {
-    if (!dragging) return;
-    dragDeltaX = event.clientX - dragStartX;
-    stage.style.setProperty('--drag-x', `${dragDeltaX}px`);
-  }, { signal });
+  stage.addEventListener(
+    'pointermove',
+    (event) => {
+      if (!dragging) return;
+      dragDeltaX = event.clientX - dragStartX;
+      stage.style.setProperty('--drag-x', `${dragDeltaX}px`);
+    },
+    { signal },
+  );
 
   const endDrag = (event) => {
     if (!dragging) return;
@@ -143,24 +250,21 @@ window.__blogGalleryController = new AbortController();
   stage.addEventListener('pointerup', endDrag, { signal });
   stage.addEventListener('pointercancel', endDrag, { signal });
 
-  // ---------- 放置到封面图的位置 ----------
+  // ---------- 放置到封面位置 ----------
   const cover = document.querySelector('.article__cover');
   if (cover) {
     cover.replaceWith(slider);
   } else {
-    // 兜底：无封面图时，插到正文之前
     const content = document.querySelector('.post-content');
     content?.parentElement?.prepend(slider);
   }
 
-  // 新建容器立即标记已揭示：reveal.js 的入场动画在页面加载时已跑完，
-  // 不会给运行时创建的容器加 is-revealed。不标记的话
-  // .article__header > *:not(.is-revealed) 的 blur(7px) 规则会把
-  // 轮播图模糊掉，看上去像没有照片。
+  // 新建容器立即标记已揭示：reveal.js 的入场动画已完成，不会给运行时
+  // 创建的容器加 is-revealed，不标记会被 blur(7px) 糊住。
   slider.classList.add('is-revealed');
   slider.dataset.revealed = '1';
 
-  // 移除正文里的图集图片（已收进封面位置的轮播），清理空段落
-  sourceImgs.forEach((img2) => img2.remove());
+  // 移除正文里的图集图片（已收进轮播），清理空段落
+  sourceImgs.forEach((img) => img.remove());
   document.querySelectorAll('.post-content > p:empty').forEach((p) => p.remove());
 })();
