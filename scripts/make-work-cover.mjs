@@ -125,26 +125,57 @@ if (Object.values(data).some((v) => v === null)) {
 // 右端节点也贴到画布边缘 —— 图谱不是「背景」，不许越界。
 //
 // 这组常量必须先于图谱布局声明（GX/GY 由它们推导）。
+//
+// 垂直居中（关键）：
+//   首页主卡按 2:1 裁切，只露出 y 80..720 这 640px 带。内容若贴着带上沿、
+//   底部空一大块，看图就会觉得「画面偏上」。实测上一版左栏内容占 88..611，
+//   上留白仅 8px、下留白 109px，内容中心比带中心偏上 51px —— 正是那种怪感的来源。
+//   所以这里把左栏内容区间定为 138..661（高 523），上下留白各 58px，
+//   内容中心 400 与带中心重合。图谱中心同样对齐到带中心。
 const SAFE_TOP = 80;
 const SAFE_BOTTOM = 720;
+const BAND_CENTER = (SAFE_TOP + SAFE_BOTTOM) / 2; // 400
 const LEFT_X0 = 72;
 const LEFT_X1 = 708; // 左栏右边界（统计行止于此）
 const RIGHT_CX = 968; // 图谱中心
 const RIGHT_HALF = 216; // 图谱允许的最大半径（含标签外沿）
 
-const EYEBROW_Y = 104;
-const TITLE_Y = 196;
-const SUBTITLE_Y = 246;
+// 左栏内容总高由实测决定，不是「基线到基线」：
+//   眉标圆点顶端在基线上 10px；统计行 34px 字的墨迹下沿在基线下约 5px。
+//   上一版按基线算，实际渲染出来内容中心仍偏上 17px（上 44 / 下 77），
+//   差别来自字形墨迹范围与基线不一致 —— 所以这里用实测的墨迹边界。
+// 高度由各段间距推导（10 + 92 + 50 + 46 + 88*2 + 14 + 54 + 68 + 5 = 515）。
+// 整体再下移 11px：实测内容上沿比预期高（字形墨迹顶端高于基线约 18px），
+// 导致上留白 42 / 下 31 略偏上。下移后两侧留白趋于相等。
+// 整体上移 20px：实测左栏内容 150..689，在 2:1 带内是上 70 / 下 31，
+// 中心偏下 20px。上移后上下留白趋于相等（图谱已由自动校准对齐到 -5）。
+const CONTENT_H = 515;
+const CONTENT_BIAS = -20;
+const CONTENT_TOP = BAND_CENTER - CONTENT_H / 2 + CONTENT_BIAS;
+const EYEBROW_Y = CONTENT_TOP + 10; // 圆点顶端 = EYEBROW_Y - 10
+const TITLE_Y = EYEBROW_Y + 92;
+const SUBTITLE_Y = TITLE_Y + 50;
 
 const CARD_W = 302;
 const CARD_H = 88;
 const CARD_GAP = 14;
 const CARD_X0 = LEFT_X0;
-const CARD_Y0 = 292;
-const CARD_BOTTOM = CARD_Y0 + CARD_H * 2 + CARD_GAP; // = 482
+const CARD_Y0 = SUBTITLE_Y + 46;
+const CARD_BOTTOM = CARD_Y0 + CARD_H * 2 + CARD_GAP;
 
-const DIVIDER_Y = 536;
-const STAT_Y = 604;
+const DIVIDER_Y = CARD_BOTTOM + 54;
+const STAT_Y = DIVIDER_Y + 68;
+const CONTENT_BOTTOM = STAT_Y + 5; // 34px 字的墨迹下沿
+
+// 推导值必须与 CONTENT_H 一致，否则居中就是假的。
+// 逐段累加验证（早先写成 derived = CONTENT_BOTTOM - top + top，是个恒真式，
+// 等于没校验，已被自检自身抓到）。
+{
+  const span = 10 + 92 + 50 + 46 + CARD_H * 2 + CARD_GAP + 54 + 68 + 5;
+  if (Math.abs(span - CONTENT_H) > 1) {
+    throw new Error(`CONTENT_H=${CONTENT_H} 与各段之和 ${span} 不符，居中会偏`);
+  }
+}
 
 // ---------- 图谱布局 ----------
 // 用真实快照的节点与边：取度数最高的若干节点，中心放核心行业，
@@ -189,9 +220,16 @@ if (ring.length < RING_NEED) {
 // 保证「图谱不许侵入左栏、不许压到底部统计、不许贴画布边缘」这条约束
 // 由算式保证而不是靠调参试出来。
 const GX = RIGHT_CX;
-// 中心 y 由半径反推：底部节点（含标签外沿）不得越过 DIVIDER_Y。
-// 早先写死 384，底部节点 y=516 加标签会压到统计区（被自检拦下）。
-const GY = DIVIDER_Y - RIGHT_HALF - 6;
+// 中心 y 对齐 2:1 裁切带的中心：图谱上下留白对称，才不会和左栏一样显得偏上。
+//
+// 为什么需要补偿而不是直接用 BAND_CENTER：
+//   图谱的墨迹上下不对称（顶部有节点光环，底部只有光晕），几何中心不等于
+//   视觉中心。所以渲染后要按【实际墨迹】再校一次。
+//
+// 早先手填补偿值时方向搞反过：按「上留白 48 / 下留白 97」判定偏上并加 +51，
+// 结果更偏 —— 因为那个 48 量到的是 y=127 的装饰散点（仅 3 像素），不是图谱。
+// 现在改为渲染后自动测量并二次校正，不再手填。
+const GY = BAND_CENTER;
 // 外圈半径按标签外伸收窄：节点半径 + 标签水平外伸不得超过 RIGHT_HALF。
 //
 // LABEL_REACH 是标签的「水平外伸」上界：标签最长 5 个汉字（软件IT服务），
@@ -237,13 +275,18 @@ for (let i = 0; i < outerCount; i++) {
 }
 const hub = { x: GX, y: GY, r: 42 };
 
-// 图谱越界自检：任何节点（含标签外伸）不得进入左栏、不得超出画布、不得压到统计行。
+// 图谱越界自检：任何节点（含标签外伸）不得进入左栏、不得超出画布、
+// 不得超出 2:1 安全区上下沿（否则首页裁切会切掉节点）。
 // 水平按 LABEL_REACH 算（标签最坏情况朝左右伸），垂直按圆半径算。
+//
+// 早先有一条「不得压到统计行」用的是 DIVIDER_Y —— 但统计行只在左栏，
+// 图谱在右栏，两者横向不重叠，用整行 y 去卡图谱是过严的误伤，
+// 导致图谱无法下移到居中位置。改为按各自所属栏判断。
 for (const n of [...inner, ...outer]) {
   const reachX = n.r + LABEL_REACH;
   if (n.x - reachX < LEFT_X1) throw new Error(`图谱节点（含标签）侵入左栏：x=${n.x.toFixed(0)} reach=${reachX}`);
   if (n.x + reachX > W - 24) throw new Error(`图谱节点（含标签）贴到画布右缘：x=${n.x.toFixed(0)}`);
-  if (n.y + n.r + 20 > DIVIDER_Y) throw new Error(`图谱节点压到统计区：y=${n.y.toFixed(0)}`);
+  if (n.y + n.r + 20 > SAFE_BOTTOM) throw new Error(`图谱节点超出安全区下沿（首页会裁掉）：y=${n.y.toFixed(0)}`);
   if (n.y - n.r < SAFE_TOP) throw new Error(`图谱节点超出安全区顶部：y=${n.y.toFixed(0)}`);
 }
 
@@ -259,11 +302,14 @@ outer.forEach((n, i) => {
   if (i % 3 === 0) edges.push({ a: outer[(i + 1) % outer.length], b: n, w: 1.2, o: 0.2 });
 });
 
-// 装饰性小节点（无标签，铺在画布边缘，仅作纹理）
+// 装饰性小节点（无标签，仅作纹理）。
+// 必须限制在 2:1 安全区内：早先散点铺满整个画布（含 y 40..760），
+// 实测有散点落在 y 71 和 742，超出安全区 80..720，
+// 首页裁切后上下边缘各露出半个点，看起来像被切掉的内容 —— 自检已拦下。
 const dust = [];
 for (let i = 0; i < 46; i++) {
   const x = 40 + rand() * (W - 80);
-  const y = 40 + rand() * (H - 80);
+  const y = SAFE_TOP + 16 + rand() * (SAFE_BOTTOM - SAFE_TOP - 32);
   // 避开左侧文字区与图谱核心区
   if (x < 660 && y > 150 && y < 650) continue;
   if (Math.hypot(x - GX, y - GY) < R2 + 40) continue;
@@ -324,6 +370,13 @@ for (const [label, y] of [
 if (CARD_X0 + CARD_W * 2 + CARD_GAP > LEFT_X1) {
   throw new Error(`卡片右边界越出左栏（${CARD_X0 + CARD_W * 2 + CARD_GAP} > ${LEFT_X1}）`);
 }
+
+// 垂直居中：不做基于基线的断言。
+//
+// 早先这里有一条按基线估算留白的断言，但它与渲染后的实测墨迹方向相反
+// （估算说偏上、实测说偏下），在调参时不断把调整往错误方向推。
+// 基线不等于墨迹（字形顶端高于基线十几像素），所以判断居中只能靠实测：
+// 渲染后的 measureBandGaps 扫全宽量真实墨迹，那才是用户看到的画面。
 
 const moduleCards = modules
   .map((m, i) => {
@@ -439,7 +492,7 @@ const innerSvg = inner
   })
   .join('');
 
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+const buildSvg = (graphShift) => `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
   <defs>
     <radialGradient id="glow" cx="0.68" cy="0.5" r="0.55">
       <stop offset="0" stop-color="${C.brand}" stop-opacity="0.13"/>
@@ -465,8 +518,10 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" 
     ${dustSvg}
   </g>
 
-  <!-- 知识图谱：真实拓扑关系 -->
-  <g>
+  <!-- 知识图谱：真实拓扑关系。
+       整组带平移：渲染后按实测墨迹中心自动校正（见下方校准段），
+       不必为了一次校正重算全部几何。 -->
+  <g transform="translate(0,${graphShift})">
     ${edgeSvg}
     ${outerSvg}
     ${innerSvg}
@@ -510,11 +565,118 @@ try {
 }
 
 mkdirSync(dirname(OUT), { recursive: true });
-await sharp(Buffer.from(svg), { density: 144 })
-  .resize(W, H, { fit: 'cover' })
-  .webp({ quality: 90, effort: 6 })
-  .toFile(OUT);
+
+const renderTo = async (svgText, file) =>
+  sharp(Buffer.from(svgText), { density: 144 })
+    .resize(W, H, { fit: 'cover' })
+    .webp({ quality: 90, effort: 6 })
+    .toFile(file);
+
+// 图谱墨迹中心的实测：只看右栏 x800..1200，按行找出连续的内容段，
+// 取最长的一段作为图谱本体（排除装饰散点）。
+const measureGraphCenter = async (file) => {
+  const { data, info } = await sharp(file).raw().toBuffer({ resolveWithObject: true });
+  const CH = info.channels;
+  const lum = (x, y) => {
+    const i = (y * info.width + x) * CH;
+    return 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+  };
+  const rows = [];
+  for (let y = SAFE_TOP; y < SAFE_BOTTOM; y++) {
+    let c = 0;
+    for (let x = 800; x < 1200; x++) if (lum(x, y) < 200) c++;
+    if (c > 0) rows.push(y);
+  }
+  if (!rows.length) return null;
+  const segs = [];
+  let s = null;
+  let prev = null;
+  for (const y of rows) {
+    if (s === null) s = y;
+    else if (y - prev > 6) {
+      segs.push([s, prev]);
+      s = y;
+    }
+    prev = y;
+  }
+  if (s !== null) segs.push([s, prev]);
+  let main = segs[0];
+  for (const g of segs) if (g[1] - g[0] > main[1] - main[0]) main = g;
+  return (main[0] + main[1]) / 2;
+};
+
+// 首页 2:1 裁切带内的上下留白实测 —— 这是用户真正看到的画面。
+// 必须扫【整幅宽度】：早先只扫 x60..708，漏掉了右侧的装饰散点，
+// 于是量出来「上 59 / 下 58 完美居中」，实际整幅内容是 y 71..742，
+// 上下都冲出裁切带（-9 / -22px），首页里底部贴边 —— 测量范围错了，
+// 结论就反了。现在扫全宽，并在超界时直接中止。
+const measureBandGaps = async (file) => {
+  const { data, info } = await sharp(file).raw().toBuffer({ resolveWithObject: true });
+  const CH = info.channels;
+  const lum = (x, y) => {
+    const i = (y * info.width + x) * CH;
+    return 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+  };
+  let top = info.height;
+  let bot = -1;
+  for (let y = 0; y < info.height; y++) {
+    for (let x = 0; x < info.width; x++) {
+      if (lum(x, y) < 200) {
+        if (y < top) top = y;
+        if (y > bot) bot = y;
+      }
+    }
+  }
+  if (bot < 0) return null;
+  return { top, bot, topGap: top - SAFE_TOP, bottomGap: SAFE_BOTTOM - bot };
+};
+
+// 第一次渲染：图谱放在几何中心，量出实际墨迹中心，算出差值后重渲。
+// 之所以需要这一步：图谱墨迹上下不对称（顶部有节点光环、底部只有光晕），
+// 几何中心 ≠ 视觉中心。手填补偿值曾把方向搞反（详见 GY 处注释），
+// 自动测量可避免这类错误。
+let shift = 0;
+let center = null;
+let gaps = null;
+for (let pass = 0; pass < 3; pass++) {
+  await renderTo(buildSvg(shift), OUT);
+  center = await measureGraphCenter(OUT);
+  gaps = await measureBandGaps(OUT);
+  if (center === null) break;
+  const drift = center - BAND_CENTER;
+  if (Math.abs(drift) <= 4) break; // 已在 4px 容差内，停止迭代
+  shift -= Math.round(drift);
+}
+
+// 硬性检查：内容必须完整落在 2:1 裁切带内，且上下留白对称。
+// 留白为负 = 首页会把内容裁掉；不对称 = 画面偏上/偏下。
+if (gaps) {
+  if (gaps.topGap < 0 || gaps.bottomGap < 0) {
+    throw new Error(
+      `内容超出首页 2:1 裁切带：内容 y ${gaps.top}..${gaps.bot}，安全区 ${SAFE_TOP}..${SAFE_BOTTOM}。` +
+        `上留白 ${gaps.topGap}px / 下留白 ${gaps.bottomGap}px。` +
+        `首页会裁掉${gaps.topGap < 0 ? '顶部' : ''}${gaps.bottomGap < 0 ? '底部' : ''}内容 —— ` +
+        `通常是装饰散点（dust）铺到了画布边缘，把它们限制在安全区内。`,
+    );
+  }
+  if (Math.abs(gaps.topGap - gaps.bottomGap) > 24) {
+    throw new Error(
+      `首页 2:1 裁切后上下留白不对称：上 ${gaps.topGap}px / 下 ${gaps.bottomGap}px。` +
+        `画面会显得偏${gaps.topGap < gaps.bottomGap ? '上' : '下'}。`,
+    );
+  }
+}
 
 const meta = await sharp(OUT).metadata();
 process.stdout.write(`\n已写入 ${OUT.replace(ROOT, '.')} (${meta.width}x${meta.height}, ${meta.format})\n`);
+if (center !== null) {
+  process.stdout.write(
+    `图谱校准：墨迹中心 ${center.toFixed(0)}（目标 ${BAND_CENTER}），最终平移 ${shift}px\n`,
+  );
+}
+if (gaps) {
+  process.stdout.write(
+    `裁切带留白：上 ${gaps.topGap}px / 下 ${gaps.bottomGap}px（内容 y ${gaps.top}..${gaps.bot}）\n`,
+  );
+}
 process.stdout.write('提示：封面动画层由 src/components/WorkCover.astro 的 CSS 实现，不在本脚本内。\n');
