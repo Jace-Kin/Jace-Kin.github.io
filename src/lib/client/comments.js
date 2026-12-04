@@ -47,7 +47,12 @@ window.__blogCommentsController = new AbortController();
     const walk = (node) => {
       for (const child of [...node.children]) {
         if (!SAFE_TAGS.has(child.tagName)) {
-          // 不认识的标签：保留文本，丢弃标签本身
+          // 不认识的标签：保留内容，丢弃标签本身。
+          // 必须先递归清洗它的子树再解包 —— 否则被解包出来的子节点
+          // 会被直接插入结果，永远走不到下面的属性过滤，其 onerror /
+          // javascript: 等危险属性原样留存（实测 <div><img onerror=…>
+          // 解包后 onerror 保留）。
+          walk(child);
           child.replaceWith(...child.childNodes);
           continue;
         }

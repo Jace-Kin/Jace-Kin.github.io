@@ -83,6 +83,10 @@
     const walk = (node) => {
       for (const child of [...node.children]) {
         if (!SAFE.has(child.tagName)) {
+          // 先清洗子树再解包。若直接 replaceWith，解包出来的子节点
+          // 不会再被访问，其 on* 事件属性与 javascript: 链接会原样
+          // 进入页面（实测 <div><img onerror=…> 解包后 onerror 保留）。
+          walk(child);
           child.replaceWith(...child.childNodes);
           continue;
         }
