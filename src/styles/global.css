@@ -3297,11 +3297,20 @@ button.icon-button:focus-visible {
    不为极窄屏牺牲主流的可读性。
 
    分隔线保留：实测恢复它之后 390px 仍余 20px、360px 余 5px，
-   都在单行范围内，此前为省那 9.3px 而隐藏它是过度保守。 */
+   都在单行范围内，此前为省那 9.3px 而隐藏它是过度保守。
+
+   侧边留白：pill 在窄屏撑满宽度，但内容只有约 322px，用 center 居中
+   会在两侧各留 20px 空白，导致「首页」离屏幕边 41px、主题按钮离边
+   38px，看起来松散。而且这种布局下改 nav / pill 的 padding 是无效的
+   —— 缩 padding 只让 pill 更宽，居中后空白反而更多（实测 navPad
+   1rem→0.75rem 时边缘距离从 41px 变成 41px，chipPad 减小时距离反而
+   增大）。改用 space-between 让内容铺满：边缘距离降到 26px / 23px，
+   同时 chip 之间从紧贴变成均匀 3px，观感更透气。 */
 @media (max-width: 460px) {
   .site-nav__pill {
     width: 100%;
-    justify-content: center;
+    /* 内容均分铺满，吃掉居中布局两侧浪费的空白 */
+    justify-content: space-between;
     gap: 0;
   }
 
