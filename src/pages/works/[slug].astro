@@ -87,19 +87,29 @@ const jsonLd = {
       <p>{work.summary}</p>
 
       {
+        /* href 为空或 '#' 的是占位（项目还没对外部署），
+           渲染成不可点击的徽标，不给出点了没反应的链接。 */
         work.links?.length > 0 && (
           <div class="article__actions">
-            {work.links.map((link) => (
-              <a
-                class="copy-link-button"
-                href={link.href}
-                target={isExternal(link.href) ? '_blank' : undefined}
-                rel={isExternal(link.href) ? 'noopener noreferrer' : undefined}
-              >
-                {link.icon && <Icon name={link.icon} size={15} />}
-                {link.label}
-              </a>
-            ))}
+            {work.links.map((link) => {
+              const live = link.href && link.href !== '#';
+              return live ? (
+                <a
+                  class="copy-link-button"
+                  href={link.href}
+                  target={isExternal(link.href) ? '_blank' : undefined}
+                  rel={isExternal(link.href) ? 'noopener noreferrer' : undefined}
+                >
+                  {link.icon && <Icon name={link.icon} size={15} />}
+                  {link.label}
+                </a>
+              ) : (
+                <span class="copy-link-button work__link--soon" aria-disabled="true">
+                  {link.icon && <Icon name={link.icon} size={15} />}
+                  {link.label}
+                </span>
+              );
+            })}
           </div>
         )
       }

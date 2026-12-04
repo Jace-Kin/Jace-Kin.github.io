@@ -92,6 +92,8 @@ const isExternal = (href) => /^https?:\/\//i.test(href);
                           <img
                             src={coverSrc(work.cover)}
                             alt=""
+                            width="1280"
+                            height="800"
                             loading="lazy"
                             decoding="async"
                             referrerpolicy="no-referrer"
@@ -125,19 +127,29 @@ const isExternal = (href) => /^https?:\/\//i.test(href);
                         )}
 
                         {
+                          /* href 为空或 '#' 的是占位（项目还没对外部署），
+                             渲染成不可点击的徽标，避免给出一个点了没反应的链接。 */
                           work.links?.length > 0 && (
                             <div class="work__links">
-                              {work.links.map((link) => (
-                                <a
-                                  class="work__link"
-                                  href={link.href}
-                                  target={isExternal(link.href) ? '_blank' : undefined}
-                                  rel={isExternal(link.href) ? 'noopener noreferrer' : undefined}
-                                >
-                                  {link.icon && <Icon name={link.icon} size={15} />}
-                                  {link.label}
-                                </a>
-                              ))}
+                              {work.links.map((link) => {
+                                const live = link.href && link.href !== '#';
+                                return live ? (
+                                  <a
+                                    class="work__link"
+                                    href={link.href}
+                                    target={isExternal(link.href) ? '_blank' : undefined}
+                                    rel={isExternal(link.href) ? 'noopener noreferrer' : undefined}
+                                  >
+                                    {link.icon && <Icon name={link.icon} size={15} />}
+                                    {link.label}
+                                  </a>
+                                ) : (
+                                  <span class="work__link work__link--soon" aria-disabled="true">
+                                    {link.icon && <Icon name={link.icon} size={15} />}
+                                    {link.label}
+                                  </span>
+                                );
+                              })}
                             </div>
                           )
                         }

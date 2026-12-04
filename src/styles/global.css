@@ -4146,6 +4146,16 @@ html.theme-anim body {
   background: var(--surface-muted);
 }
 
+/* 未开放的入口：不可点击，视觉上弱化但保持同一形状，避免看起来像坏链接 */
+.work__link--soon,
+.work__link--soon:hover {
+  border-style: dashed;
+  border-color: var(--border);
+  background: transparent;
+  color: var(--text-faint);
+  cursor: default;
+}
+
 /* 标签复用 .proj__tags 的字重与间距，只补上边距 */
 .work__tags {
   margin-top: 0.45rem;
