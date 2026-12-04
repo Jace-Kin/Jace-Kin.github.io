@@ -20,10 +20,71 @@ const posts = sortPosts(await getCollection('posts'));
 const featuredPosts = posts.filter((post) => (post.data.sticky ?? 0) > 0);
 const latestPosts = sortPostsByDate(posts).slice(0, 8);
 
-// Hero "精选" picks: sticky posts first, topped up with the latest, max 3.
-const heroPicks = [
-  ...featuredPosts,
-  ...latestPosts.filter((post) => !featuredPosts.some((f) => f.id === post.id)),
+// 首页「精选」：文章（sticky）与作品（featured）混排。
+//
+// 两边字段名不同、链接规则也不同（文章 /posts/<id>/，作品 /works/<id>/），
+// 模板里若逐处判断会很啰嗦且容易漏。这里统一归一成一个 pick 结构：
+//   { kind, href, title, desc, cover, meta, badge, weight }
+// 模板只认这个结构，不再关心来源是文章还是作品。
+type Pick = {
+  kind: 'post' | 'work';
+  href: string;
+  title: string;
+  desc: string;
+  cover?: string;
+  // 副信息：文章用分类，作品用状态（内测中 / 已上线）
+  meta?: string;
+  // 文章的发布日期，作品没有就留空
+  date?: Date;
+  badge?: string;
+  weight: number;
+};
+
+const postPicks: Pick[] = featuredPosts.map((post) => ({
+  kind: 'post',
+  href: `/posts/${post.id}/`,
+  title: post.data.title,
+  desc: getPostDescription(post) ?? '',
+  cover: getPostCover(post),
+  meta: getPostCategory(post) ?? undefined,
+  date: post.data.date,
+  weight: (post.data.sticky ?? 0) * 10,
+}));
+
+// 作品：featured > 0 才上首页。weight 乘以 10 与文章的 sticky 同量级 ——
+// sticky 是整数、featured 想排前面就给大数（示例用 100）。
+const workEntries = (await getCollection('works')).filter(
+  (entry) => !entry.data.draft && (entry.data.featured ?? 0) > 0,
+);
+const workPicks: Pick[] = workEntries.map((entry) => ({
+  kind: 'work',
+  href: `/works/${entry.id}/`,
+  title: entry.data.title,
+  desc: entry.data.summary,
+  cover: entry.data.cover,
+  meta: entry.data.status ?? undefined,
+  badge: '作品',
+  weight: (entry.data.featured ?? 0) * 10,
+}));
+
+// Hero "精选" picks: 先按权重降序（作品可压过置顶文章），
+// 再补最新文章填满 5 个位置。
+const mergedPicks = [...workPicks, ...postPicks].sort((a, b) => b.weight - a.weight);
+
+const heroPicks: Pick[] = [
+  ...mergedPicks,
+  ...latestPosts
+    .filter((post) => !featuredPosts.some((f) => f.id === post.id))
+    .map((post) => ({
+      kind: 'post' as const,
+      href: `/posts/${post.id}/`,
+      title: post.data.title,
+      desc: getPostDescription(post) ?? '',
+      cover: getPostCover(post),
+      meta: getPostCategory(post) ?? undefined,
+      date: post.data.date,
+      weight: 0,
+    })),
 ].slice(0, 5);
 
 // Warm clay/amber band for cover-less featured items, on palette.
@@ -62,14 +123,14 @@ const coverHue = (value: string) => {
     </div>
 
     {heroPicks.length > 0 && (
-      <aside class="hero__picks" aria-label="精选文章">
+      <aside class="hero__picks" aria-label="精选">
         <p class="hero__picks-label">精选</p>
         <div class="picks">
-          <a class="pick-hero" href={`/posts/${heroPicks[0].id}/`}>
-            {getPostCover(heroPicks[0]) ? (
+          <a class="pick-hero" href={heroPicks[0].href}>
+            {heroPicks[0].cover ? (
               <span class="pick-hero__thumb">
                 <img
-                  src={coverSrc(getPostCover(heroPicks[0]))}
+                  src={coverSrc(heroPicks[0].cover)}
                   alt=""
                   width="1280"
                   height="800"
@@ -82,30 +143,33 @@ const coverHue = (value: string) => {
             ) : (
               <span
                 class="pick-hero__thumb pick__thumb--fallback"
-                style={`--h:${coverHue(heroPicks[0].data.title)}`}
+                style={`--h:${coverHue(heroPicks[0].title)}`}
               />
             )}
             <span class="post-meta">
-              {getPostCategory(heroPicks[0]) && <span>{getPostCategory(heroPicks[0])}</span>}
-              {heroPicks[0].data.date && (
-                <time datetime={heroPicks[0].data.date.toISOString()}>
-                  {formatDate(heroPicks[0].data.date)}
+              {heroPicks[0].badge && (
+                <span class="pick__badge">{heroPicks[0].badge}</span>
+              )}
+              {heroPicks[0].meta && <span>{heroPicks[0].meta}</span>}
+              {heroPicks[0].date && (
+                <time datetime={heroPicks[0].date.toISOString()}>
+                  {formatDate(heroPicks[0].date)}
                 </time>
               )}
             </span>
-            <span class="pick-hero__title">{heroPicks[0].data.title}</span>
-            <span class="pick-hero__desc">{getPostDescription(heroPicks[0])}</span>
+            <span class="pick-hero__title">{heroPicks[0].title}</span>
+            <span class="pick-hero__desc">{heroPicks[0].desc}</span>
           </a>
 
           {heroPicks.length > 1 && (
             <ul class="pick-side">
-              {heroPicks.slice(1, 5).map((post) => (
+              {heroPicks.slice(1, 5).map((pick) => (
                 <li>
-                  <a class="pick-side__item" href={`/posts/${post.id}/`}>
-                    {getPostCover(post) ? (
+                  <a class="pick-side__item" href={pick.href}>
+                    {pick.cover ? (
                       <span class="pick-side__thumb">
                         <img
-                          src={coverSrc(getPostCover(post))}
+                          src={coverSrc(pick.cover)}
                           alt=""
                           width="1280"
                           height="800"
@@ -117,14 +181,15 @@ const coverHue = (value: string) => {
                     ) : (
                       <span
                         class="pick-side__thumb pick__thumb--fallback"
-                        style={`--h:${coverHue(post.data.title)}`}
+                        style={`--h:${coverHue(pick.title)}`}
                       />
                     )}
                     <span class="pick-side__text">
-                      <span class="pick-side__title">{post.data.title}</span>
-                      {post.data.date && (
-                        <time class="pick-side__date" datetime={post.data.date.toISOString()}>
-                          {formatDate(post.data.date)}
+                      {pick.badge && <span class="pick__badge">{pick.badge}</span>}
+                      <span class="pick-side__title">{pick.title}</span>
+                      {pick.date && (
+                        <time class="pick-side__date" datetime={pick.date.toISOString()}>
+                          {formatDate(pick.date)}
                         </time>
                       )}
                     </span>

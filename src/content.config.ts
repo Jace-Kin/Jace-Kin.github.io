@@ -81,6 +81,10 @@ const works = defineCollection({
       gallery: z.array(z.string()).optional(),
       // 卡片排序权重，大的在前；不填按 year 倒序
       order: z.coerce.number().optional(),
+      // 首页「精选」权重：填正数就会出现在首页 hero 右侧的精选区，
+      // 数值越大越靠前（和文章的 sticky 同一套排序思路）。
+      // 不填 = 不上首页，只在 /works 列表里。
+      featured: z.coerce.number().optional(),
       draft: z.boolean().optional(),
     })
     .passthrough(),

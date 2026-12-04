@@ -946,6 +946,27 @@ button.icon-button:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* 精选区里的内容类型标记（目前只有「作品」）。
+   文章是首页的默认内容，不需要额外标注；作品混在里面时给个品牌色
+   小胶囊，让读者知道点进去不是一篇博文。字号/字重贴着 .post-meta
+   的节奏，不抢标题。 */
+.pick__badge {
+  padding: 0.05rem 0.36rem;
+  border-radius: 4px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+}
+
+/* 侧栏条目的标记独立成行，避免和标题挤在一条基线上 */
+.pick-side__text .pick__badge {
+  align-self: flex-start;
+  margin-bottom: 0.15rem;
+}
+
 .pick__thumb--fallback {
   background: linear-gradient(
     140deg,

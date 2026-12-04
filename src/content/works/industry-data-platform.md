@@ -18,6 +18,8 @@ highlights:
 links:
   - label: 暂未开放
     href: '#'
+# 上首页「精选」。数值越大越靠前；想排第一给个较大的数。
+featured: 100
 # 项目部署上线后，把上面这条 links 换成真实地址，例如：
 #   - label: 访问平台
 #     href: https://your-domain.com
