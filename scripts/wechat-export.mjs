@@ -49,6 +49,20 @@ const isPrivateIpv6 = (ip) => {
   if (v6 === '::' || v6 === '::1') return true;
   if (v6.startsWith('fe80') || v6.startsWith('fc') || v6.startsWith('fd')) return true;
   if (/^f[cd]/.test(v6)) return true;
+  // IPv4-mapped（::ffff:127.0.0.1 / ::ffff:7f00:1）与 IPv4-compatible（::127.0.0.1）
+  // 会绕过上面的前缀判断，但连接时会落到对应的 IPv4 地址。这里还原成
+  // 点分格式再走一遍 IPv4 规则，否则 ::ffff:127.0.0.1 这类地址可直接
+  // 访问 127.0.0.1 / 10.x / 192.168.x（实测旧实现返回 ALLOWED）。
+  const mapped = v6.match(/^::(?:ffff:)?(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
+  if (mapped) return isPrivateIpv4(mapped[1]);
+  // 十六进制写法的 IPv4-mapped：::ffff:7f00:1
+  const hexMapped = v6.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (hexMapped) {
+    const hi = parseInt(hexMapped[1], 16);
+    const lo = parseInt(hexMapped[2], 16);
+    const ipv4 = `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+    return isPrivateIpv4(ipv4);
+  }
   return false;
 };
 
