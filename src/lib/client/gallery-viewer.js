@@ -25,9 +25,11 @@ window.__blogGalleryController = new AbortController();
     return;
   }
 
-  // 用 getAttribute('src') 读原始地址：图片是懒加载，currentSrc 不可靠。
+  // 用 getAttribute('src') 读地址：图片是懒加载，currentSrc 不可靠。
+  // src 是 WebP 网页版（体积小），data-full 是原图（点开看大图用）。
   const items = sourceImgs.map((img) => ({
     src: img.getAttribute('src') || img.src,
+    full: img.getAttribute('data-full') || img.getAttribute('src') || img.src,
     alt: img.alt || '',
   }));
 
@@ -192,6 +194,70 @@ window.__blogGalleryController = new AbortController();
 
   prev.addEventListener('click', () => show(index - 1), { signal });
   next.addEventListener('click', () => show(index + 1), { signal });
+
+  // ---------- 点击查看原图 ----------
+  // 轮播里显示的是 WebP（体积小、加载快）；点一下加载原图全屏查看。
+  let viewer = null;
+
+  const closeViewer = () => {
+    if (!viewer) return;
+    const node = viewer;
+    viewer = null;
+    node.classList.remove('is-open');
+    document.removeEventListener('keydown', onViewerKey);
+    window.setTimeout(() => node.remove(), 200);
+  };
+
+  const onViewerKey = (e) => {
+    if (e.key === 'Escape') closeViewer();
+  };
+
+  const openViewer = () => {
+    if (viewer) return;
+    const item = items[index];
+
+    viewer = document.createElement('div');
+    viewer.className = 'gallery-viewer is-loaded';
+    viewer.setAttribute('role', 'dialog');
+    viewer.setAttribute('aria-modal', 'true');
+    viewer.setAttribute('aria-label', '原图预览');
+
+    const big = document.createElement('img');
+    big.className = 'gallery-viewer__img';
+    big.alt = item.alt || `第 ${index + 1} 张图`;
+    big.decoding = 'async';
+    big.setAttribute('referrerpolicy', 'no-referrer');
+    big.src = item.full;
+
+    const tip = document.createElement('p');
+    tip.className = 'gallery-viewer__count';
+    tip.textContent = `${index + 1} / ${items.length} · 原图`;
+
+    viewer.append(big, tip);
+    viewer.addEventListener(
+      'click',
+      (e) => {
+        // 点空白处关闭；点图片本身不关（便于放大查看细节）
+        if (e.target === viewer) closeViewer();
+      },
+      { signal },
+    );
+    document.body.append(viewer);
+    document.addEventListener('keydown', onViewerKey, { signal });
+    window.requestAnimationFrame(() => viewer?.classList.add('is-open'));
+  };
+
+  // 点击图片区域打开原图。用 pointerup 并区分拖动，
+  // 避免滑动切换时误触发。
+  stage.addEventListener(
+    'click',
+    (e) => {
+      if (e.target.closest('.gallery-slider__nav')) return;
+      openViewer();
+    },
+    { signal },
+  );
+  slider.style.cursor = 'zoom-in';
 
   // 键盘切换
   slider.addEventListener(

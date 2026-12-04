@@ -99,7 +99,7 @@ export default {
     code: [camelClassRule, lowercaseClassRule, ['dataLanguage', /^[a-z0-9+-]{1,30}$/i], ['data-language', /^[a-z0-9+-]{1,30}$/i]],
     del: [],
     h1: [idRule], h2: [idRule], h3: [idRule], h4: [idRule], h5: [idRule], h6: [idRule],
-    img: ['src', 'alt', 'title', imgStyleRule, camelClassRule, lowercaseClassRule, ['loading', 'lazy', 'eager'], ['referrerPolicy', 'no-referrer'], ['decoding', 'async', 'sync']],
+    img: ['src', 'alt', 'title', imgStyleRule, camelClassRule, lowercaseClassRule, ['loading', 'lazy', 'eager'], ['referrerPolicy', 'no-referrer'], ['decoding', 'async', 'sync'], ['data-full', /^\/wechat\/[\p{L}\p{N}\-_./%]+$/u], ['dataFull', /^\/wechat\/[\p{L}\p{N}\-_./%]+$/u]],
     ins: [],
     li: [camelClassRule, lowercaseClassRule],
     ol: [camelClassRule, lowercaseClassRule, ['start', /^[0-9]+$/]],

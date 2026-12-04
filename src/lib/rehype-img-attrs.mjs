@@ -4,7 +4,21 @@
 //
 // 图集文章（frontmatter 带 gallery: true，如从公众号导入的贴图文章）：
 // 给图片加 gallery-img 类。页面脚本据此把它们渲染成卡片，并提供
-// 全屏轮播查看器（小红书式展示）。非图集文章不受影响。
+// 全屏轮播（小红书式展示）。非图集文章不受影响。
+//
+// WebP 优化：公众号导入的原图是 PNG（单张可达 2.4MB），网页直接加载在
+// 移动端很慢。scripts/make-webp.mjs 会为每张图生成同分辨率 WebP（约 1/7
+// 体积），这里把 <img> 的 src 指向 WebP，原图地址存进 data-full 供
+// 「点击查看原图」使用。
+//
+// 为什么不在这里用 fs 探测 WebP 是否存在：插件会被打包进
+// dist/.prerender/chunks，import.meta.url 指向产物目录，existsSync
+// 全部失效。所以改为读取 scripts/gen-webp-manifest.mjs 预先生成的
+// 静态清单（src/data/webp-manifest.json）。
+import webpManifest from '../data/webp-manifest.json' with { type: 'json' };
+
+const WEBP_SET = new Set(webpManifest);
+
 const visit = (node, fn) => {
   if (!node) {
     return;
@@ -38,6 +52,16 @@ export default function rehypeImgAttrs() {
       node.properties.referrerPolicy = 'no-referrer';
       node.properties.loading ??= 'lazy';
       node.properties.decoding ??= 'async';
+
+      // 有 WebP 副本就把它作为 src，原图存进 data-full
+      const src = String(node.properties.src ?? '');
+      if (src.startsWith('/wechat/') && /\.(png|jpe?g)$/i.test(src)) {
+        const webpPath = src.replace(/\.(png|jpe?g)$/i, '.webp');
+        if (WEBP_SET.has(webpPath)) {
+          node.properties.dataFull = src;
+          node.properties.src = webpPath;
+        }
+      }
 
       if (isGallery) {
         const classes = Array.isArray(node.properties.className)

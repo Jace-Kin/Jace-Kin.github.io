@@ -4,8 +4,9 @@
   "version": "0.0.1",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
-    "preview": "astro preview"
+    "build": "node scripts/gen-webp-manifest.mjs && astro build",
+    "preview": "astro preview",
+    "webp": "node scripts/make-webp.mjs && node scripts/gen-webp-manifest.mjs"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.3.10",
