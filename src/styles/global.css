@@ -827,21 +827,11 @@ button.icon-button:focus-visible {
     box-shadow var(--t-base) var(--ease-out);
 }
 
-.pick-hero__thumb img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: scale var(--t-slow) var(--ease-out-soft);
-}
+/* 图片尺寸与 hover 缩放由 .wc 组件负责，这里不再重复 img 规则。 */
 
 .pick-hero:hover .pick-hero__thumb {
   translate: 0 -0.25rem;
   box-shadow: 0 16px 34px rgba(20, 24, 32, 0.13);
-}
-
-.pick-hero:hover .pick-hero__thumb img {
-  scale: 1.03;
 }
 
 .pick-hero__title {
@@ -904,17 +894,7 @@ button.icon-button:focus-visible {
   background: var(--surface-muted);
 }
 
-.pick-side__thumb img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: scale var(--t-slow) var(--ease-out-soft);
-}
-
-.pick-side__item:hover .pick-side__thumb img {
-  scale: 1.05;
-}
+/* 图片尺寸与 hover 缩放由 .wc 组件负责，这里不再重复 img 规则。 */
 
 .pick-side__text {
   display: flex;
@@ -1838,8 +1818,12 @@ button.icon-button:focus-visible {
 .article__cover {
   display: block;
   width: 100%;
-  height: auto;
+  /* 原本这里直接是 <img>，height:auto 靠图片自然尺寸撑高。
+     改用 .wc 组件后外层是 div，需要显式给比例，
+     否则图片加载前容器高度为 0，会塌陷再撑开。 */
+  aspect-ratio: 16 / 10;
   margin-top: 2rem;
+  overflow: hidden;
   border: 1px solid var(--edge);
   border-radius: var(--radius);
   background: var(--surface-muted);
@@ -4044,17 +4028,8 @@ html.theme-anim body {
   overflow: hidden;
 }
 
-.work__cover img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: scale var(--t-slow) var(--ease-out-soft);
-}
-
-.work:hover .work__cover img {
-  scale: 1.03;
-}
+/* 图片尺寸与 hover 缩放由 .wc 组件（src/components/WorkCover.astro）负责，
+   这里不再重复 img 规则 —— 两处都写会互相覆盖，改动时容易只改一处。 */
 
 .work__cover--empty {
   display: grid;

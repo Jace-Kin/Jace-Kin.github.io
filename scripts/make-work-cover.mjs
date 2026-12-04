@@ -1,40 +1,37 @@
 #!/usr/bin/env node
-// 生成「产业数据平台」的作品封面（public/works/industry-data-platform/cover.webp）。
+// 生成作品封面（public/works/<slug>/cover.webp）。
 //
-// 为什么单独一个脚本，而不是手画一张图放进去：
-//   这张封面上的每个数字和文案都来自产品仓库的真实数据（行业数、论文数、
-//   政策数、图谱关系数）。手画图会随产品演进而失真，重跑本脚本即可刷新。
+// 设计定位（改之前先读这段）：
+//   封面是「站点设计语言的一个切片」，不是产品截图，也不是抽象插画。
+//   它要同时满足两件事：
+//     1) 放回博客的暖色纸感界面里不突兀（复用站点的 --bg / --brand / 圆角 / 玻璃材质）
+//     2) 一眼能认出这是个产业数据平台（知识图谱 + 四模块 + 真实数字）
 //
-// 设计依据（不在本仓库，取自姊妹项目 industry-data-platform）：
-//   - 配色/网格/圆角等设计令牌 → src/styles/global.css（「情报终端」主题）
-//   - 主标题写法（描边黑箱 + 渐变透视台 + 终端光标）→ src/pages/HomePage.tsx
-//   - 四个模块名 → src/components/NavRail.tsx 与 src/i18n/locales/zh-CN.json
-//   - 行业数 → server/src/config/industryTaxonomy.ts
-//   - 论文/政策数 → SQLite（articles / policy_articles 表，需 better-sqlite3）
-//   - 图谱节点/关系数 → data/knowledge_graph_snapshot.json
+// 为什么不用 Playwright 渲染 HTML：
+//   早先版本用浏览器截图，是为了中文排版。但 sharp 的 librsvg 直接栅格化
+//   SVG 时系统字体可用（已实测中文字形正常），换成 SVG 可以去掉对
+//   playwright 的依赖 —— 静态博客不该为了生成一张图装一个浏览器。
 //
-// 取不到真实数据时的策略：绝不编造数字。对应统计项显示 --，并在 stderr 说明，
-// 让「数据是旧的/缺失的」这件事在命令行就能看见，不至于悄悄上线一个假数字。
+// 为什么用 SVG 而不是 PNG 画布：
+//   知识图谱的节点/边由脚本按真实拓扑算出来再写进 SVG，改数据即可重跑，
+//   不用手摆坐标。
 //
-// 渲染约束（重要，改样式前先读）：
-//   首页主卡按 aspect-ratio 2/1 显示、实际宽度约 364px，源图 1280 宽会被
-//   缩到约 0.284 倍。因此可读内容全部控制在中央 2:1 安全区，且字号按该
-//   缩放比反推（源图 40px → 缩略图约 11px，是下限）。
+// 缩略图约束（关键）：
+//   首页主卡 aspect-ratio 2/1、实际宽度约 364px → 源图 1280 宽被缩到 0.284 倍。
+//   因此：所有需要读懂的内容必须落在中央 2:1 安全区（y 80..720），
+//   且源图字号 ≥ 40px（缩略图上约 11px）。装饰性元素可以铺满画布。
 //
 // 用法：
-//   node scripts/make-work-cover.mjs                    # 读数据 → 渲染 → 写 WebP
-//   node scripts/make-work-cover.mjs --out /tmp/x.webp  # 换输出路径
-//   node scripts/make-work-cover.mjs --data-dir <path>  # 指定产品仓库位置
-//   node scripts/make-work-cover.mjs --keep-html        # 保留中间 HTML 供调试
-import { existsSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+//   node scripts/make-work-cover.mjs                     # 生成产业数据平台封面
+//   node scripts/make-work-cover.mjs --out <path>        # 换输出路径（先试跑）
+//   node scripts/make-work-cover.mjs --data-dir <path>   # 指定产品仓库位置
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
 
 const ROOT = join(fileURLToPath(import.meta.url), '..', '..');
 const DEFAULT_OUT = join(ROOT, 'public/works/industry-data-platform/cover.webp');
-// 产品仓库默认位置：与本仓库同级。可用 --data-dir 覆盖。
 const DEFAULT_DATA_DIR = join(ROOT, '..', 'industry-data-platform');
 
 const argv = process.argv.slice(2);
@@ -44,37 +41,10 @@ const argOf = (name, fallback) => {
 };
 const OUT = resolve(argOf('--out', DEFAULT_OUT));
 const DATA_DIR = resolve(argOf('--data-dir', DEFAULT_DATA_DIR));
-const KEEP_HTML = argv.includes('--keep-html');
 
-// ---------- 依赖：playwright / sharp ----------
-// 两者都不是本仓库的直接依赖（静态博客不需要浏览器和图像库）。
-// 依次尝试：本仓库 → 产品仓库 → 报错并给出可操作的提示。
-const loadDep = (name) => {
-  const roots = [
-    join(ROOT, 'package.json'),
-    join(DATA_DIR, 'package.json'),
-  ];
-  for (const from of roots) {
-    if (!existsSync(from)) continue;
-    try {
-      return createRequire(from)(name);
-    } catch {
-      /* 试下一个 */
-    }
-  }
-  // 直接退出而不是抛异常：这里失败是环境问题，不是脚本 bug，
-  // 打印一屏调用栈只会盖住真正该看的那两行安装提示。
-  process.stderr.write(
-    `\n无法加载依赖 ${name}。它是生成封面所需的运行时依赖，静态博客本身不需要它。\n` +
-      `请任选其一安装后重跑：\n` +
-      `  cd "${ROOT}" && npm i -D ${name}\n` +
-      `  cd "${DATA_DIR}" && npm i -D ${name}\n` +
-      `（若 ${name} 已装在别处，用 --data-dir 指向那个项目）\n`,
-  );
-  process.exit(1);
-};
+const requireFrom = (pkgJson) => createRequire(pkgJson);
 
-// ---------- 取真实数据 ----------
+// ---------- 读取真实数据（缺失则用 -- 占位，绝不编造） ----------
 const readJson = (p) => {
   try {
     return JSON.parse(readFileSync(p, 'utf8'));
@@ -83,29 +53,25 @@ const readJson = (p) => {
   }
 };
 
-// 行业数：taxonomy 里的 id 条数（这是「监测哪些行业」的唯一来源）
 const readIndustryCount = () => {
   const p = join(DATA_DIR, 'server/src/config/industryTaxonomy.ts');
   if (!existsSync(p)) return null;
-  const src = readFileSync(p, 'utf8');
-  const ids = [...src.matchAll(/^\s+id:\s*'([^']+)'/gm)].map((m) => m[1]);
+  const ids = [...readFileSync(p, 'utf8').matchAll(/^\s+id:\s*'([^']+)'/gm)];
   return ids.length || null;
 };
 
-// 论文/政策数：只读打开 SQLite。数据库可能有几个 GB，且可能被产品进程占用，
-// 因此：readonly + fileMustExist，失败就返回 null（不阻塞封面生成）。
 const readDbCounts = () => {
   const dbPath = join(DATA_DIR, 'data/industry_data.db');
   if (!existsSync(dbPath)) return null;
-  let BetterSqlite3;
+  let Database;
   try {
-    BetterSqlite3 = createRequire(join(DATA_DIR, 'server/package.json'))('better-sqlite3');
+    Database = requireFrom(join(DATA_DIR, 'server/package.json'))('better-sqlite3');
   } catch {
     process.stderr.write('  提示：未找到 better-sqlite3，跳过论文/政策计数\n');
     return null;
   }
   try {
-    const db = new BetterSqlite3(dbPath, { readonly: true, fileMustExist: true });
+    const db = new Database(dbPath, { readonly: true, fileMustExist: true });
     const one = (sql) => {
       try {
         return db.prepare(sql).get()?.c ?? null;
@@ -113,296 +79,442 @@ const readDbCounts = () => {
         return null;
       }
     };
-    const counts = {
+    const out = {
       articles: one('select count(*) c from articles'),
       policies: one('select count(*) c from policy_articles'),
     };
     db.close();
-    return counts;
+    return out;
   } catch (e) {
-    process.stderr.write(`  提示：读取数据库失败（${e.message}），跳过论文/政策计数\n`);
+    process.stderr.write(`  提示：读取数据库失败（${e.message}）\n`);
     return null;
   }
 };
 
-// 图谱规模：节点数与边数
-const readGraphStats = () => {
-  const j = readJson(join(DATA_DIR, 'data/knowledge_graph_snapshot.json'));
-  if (!j) return null;
-  return {
-    nodes: j.stats?.nodeCount ?? j.nodes?.length ?? null,
-    edges: j.stats?.edgeCount ?? j.edges?.length ?? null,
-  };
-};
-
-const fmt = (n) => (typeof n === 'number' ? n.toLocaleString('en-US') : '--');
-
-const industryCount = readIndustryCount();
+const graphSnapshot = readJson(join(DATA_DIR, 'data/knowledge_graph_snapshot.json'));
 const dbCounts = readDbCounts();
-const graph = readGraphStats();
 
 const data = {
-  industries: industryCount,
+  industries: readIndustryCount(),
   articles: dbCounts?.articles ?? null,
   policies: dbCounts?.policies ?? null,
-  nodes: graph?.nodes ?? null,
-  edges: graph?.edges ?? null,
+  nodes: graphSnapshot?.stats?.nodeCount ?? graphSnapshot?.nodes?.length ?? null,
+  edges: graphSnapshot?.stats?.edgeCount ?? graphSnapshot?.edges?.length ?? null,
 };
+const fmt = (n) => (typeof n === 'number' ? n.toLocaleString('en-US') : '--');
 
 process.stdout.write('数据来源检查：\n');
-process.stdout.write(`  行业数        ${fmt(data.industries)}  (industryTaxonomy.ts)\n`);
-process.stdout.write(`  论文数        ${fmt(data.articles)}  (SQLite articles)\n`);
-process.stdout.write(`  政策数        ${fmt(data.policies)}  (SQLite policy_articles)\n`);
-process.stdout.write(`  图谱节点/关系  ${fmt(data.nodes)} / ${fmt(data.edges)}  (knowledge_graph_snapshot.json)\n`);
+process.stdout.write(`  行业数        ${fmt(data.industries)}\n`);
+process.stdout.write(`  论文数        ${fmt(data.articles)}\n`);
+process.stdout.write(`  政策数        ${fmt(data.policies)}\n`);
+process.stdout.write(`  图谱节点/关系  ${fmt(data.nodes)} / ${fmt(data.edges)}\n`);
 if (Object.values(data).some((v) => v === null)) {
-  process.stderr.write('  警告：有统计项取不到真实值，封面将显示 -- 而不是编造数字\n');
+  process.stderr.write('  警告：有统计项取不到真实值，封面显示 -- 而不是编造数字\n');
 }
 
-// ---------- 构建封面 HTML ----------
-// 说明：HTML 内联而不拆模板文件，是因为它只服务于这一个封面，
-// 且需要与数据紧邻以便对照修改。设计令牌的注释标注了产品侧出处。
-const html = `<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8" />
-<style>
-/* 设计令牌逐条取自 industry-data-platform/src/styles/global.css（「情报终端」主题）
-   缩略图约束：首页主卡实际约 364px 宽（1280 * 0.284），
-   源图 <40px 的元素缩下去会糊，所以可读层只放 ≥40px 的内容。 */
-:root{
-  --brand:#00E5A0; --accent:#2CC9EE; --warn:#FFB224;
-  --bg:#0A0E14; --panel:#10161F;
-  --t1:#E2E8F0; --t2:#94A3B3; --t3:#5E6E7E;
-  --bd:#1C2632; --bd2:#263442;
-  --grid:rgba(0,229,160,.045);
-  --aur1:rgba(0,229,160,.07); --aur2:rgba(44,201,238,.06);
-  --mono:'JetBrains Mono','Cascadia Mono',Consolas,monospace;
-  --sans:'IBM Plex Sans','Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;
+// ---------- 左右分栏与垂直预算（唯一事实来源）----------
+// 画布 800 高，但首页主卡按 2:1 裁切，实际只露出 y 80..720 这 640px。
+// 所以：所有要读懂的内容必须排在这 640px 里；超出部分只在详情页可见，
+// 属装饰性留白。
+//
+// 早先没有这张预算表，卡片与统计行在 y 620..728 相撞（被视觉检查抓到），
+// 且统计行基线 728 已在安全区外，首页会被裁掉 —— 靠估坐标必然出错。
+//
+// 左右必须硬隔离：图谱整体限定在右栏，统计行只走左栏宽度。
+// 早先图谱半径过大，底部节点连同标签压到了「1,073 条政策」上，
+// 右端节点也贴到画布边缘 —— 图谱不是「背景」，不许越界。
+//
+// 这组常量必须先于图谱布局声明（GX/GY 由它们推导）。
+const SAFE_TOP = 80;
+const SAFE_BOTTOM = 720;
+const LEFT_X0 = 72;
+const LEFT_X1 = 708; // 左栏右边界（统计行止于此）
+const RIGHT_CX = 968; // 图谱中心
+const RIGHT_HALF = 216; // 图谱允许的最大半径（含标签外沿）
+
+const EYEBROW_Y = 104;
+const TITLE_Y = 196;
+const SUBTITLE_Y = 246;
+
+const CARD_W = 302;
+const CARD_H = 88;
+const CARD_GAP = 14;
+const CARD_X0 = LEFT_X0;
+const CARD_Y0 = 292;
+const CARD_BOTTOM = CARD_Y0 + CARD_H * 2 + CARD_GAP; // = 482
+
+const DIVIDER_Y = 536;
+const STAT_Y = 604;
+
+// ---------- 图谱布局 ----------
+// 用真实快照的节点与边：取度数最高的若干节点，中心放核心行业，
+// 其余按环形分层。目的不是复刻产品里的力导向图（那在缩略图上是一团糊），
+// 而是让「实体与关系」这件事一眼可辨。
+const W = 1280;
+const H = 800;
+
+const seedNodes = (() => {
+  const nodes = graphSnapshot?.nodes ?? [];
+  const edges = graphSnapshot?.edges ?? [];
+  const deg = new Map();
+  for (const e of edges) {
+    deg.set(e.source, (deg.get(e.source) || 0) + 1);
+    deg.set(e.target, (deg.get(e.target) || 0) + 1);
+  }
+  return nodes
+    .filter((n) => n.type === 'industry')
+    .map((n) => ({ id: n.id, label: n.label, deg: deg.get(n.id) || 0 }))
+    .sort((a, b) => b.deg - a.deg)
+    .slice(0, 9);
+})();
+
+const FALLBACK_LABELS = ['人工智能', '新能源', '高端装备', '半导体', '化工新材料', '软件IT服务', '医疗健康', '汽车', '建筑基建'];
+const rawRing = seedNodes.length ? seedNodes.map((n) => n.label) : FALLBACK_LABELS;
+// 去重：快照里 industry 类型含「其他领域」这类聚合项，且度数排序后可能出现
+// 同名节点；标签重复在同一张图上会被读成冗余（视觉检查抓到「汽车」出现两次）。
+const ring = [...new Set(rawRing)];
+// 去重后不足内外圈所需数量（5 + 9 = 14）时，用快照里其余 industry 补足
+const RING_NEED = 14;
+if (ring.length < RING_NEED) {
+  const extra = (graphSnapshot?.nodes ?? [])
+    .filter((n) => n.type === 'industry' && !ring.includes(n.label))
+    .map((n) => n.label);
+  for (const label of extra) {
+    if (ring.length >= RING_NEED) break;
+    if (!ring.includes(label)) ring.push(label);
+  }
 }
-*{box-sizing:border-box;margin:0;padding:0;}
-html,body{width:1280px;height:800px;overflow:hidden;}
-body{font-family:var(--sans);color:var(--t1);-webkit-font-smoothing:antialiased;}
 
-/* .deck-root 背景：极光 + 28px 网格，原样搬运 */
-.stage{
-  position:relative;width:1280px;height:800px;display:flex;flex-direction:column;
-  background-color:var(--bg);
-  background-image:
-    radial-gradient(52% 42% at 10% 0%, var(--aur1) 0%, transparent 62%),
-    radial-gradient(46% 38% at 90% 100%, var(--aur2) 0%, transparent 62%),
-    linear-gradient(var(--grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size:auto,auto,28px 28px,28px 28px;
+// 图谱区域：右栏。中心与半径都由分栏常量推导，不单独硬编码，
+// 保证「图谱不许侵入左栏、不许压到底部统计、不许贴画布边缘」这条约束
+// 由算式保证而不是靠调参试出来。
+const GX = RIGHT_CX;
+// 中心 y 由半径反推：底部节点（含标签外沿）不得越过 DIVIDER_Y。
+// 早先写死 384，底部节点 y=516 加标签会压到统计区（被自检拦下）。
+const GY = DIVIDER_Y - RIGHT_HALF - 6;
+// 外圈半径按标签外伸收窄：节点半径 + 标签水平外伸不得超过 RIGHT_HALF。
+//
+// LABEL_REACH 是标签的「水平外伸」上界：标签最长 5 个汉字（软件IT服务），
+// 14px 字宽下约 70px，加上偏移 14px。左边最坏情况标签右对齐、文字向左伸，
+// 所以要按文字宽度算进半径预算 —— 早先的自检只算了节点半径，漏了标签宽度，
+// 导致图谱左侧节点实际侵入了左栏（被视觉检查抓到）。
+const LABEL_REACH = 84;
+const OUTER_R = 11;
+// 内圈标签也外置，所以内圈半径同样要按标签外伸收窄，
+// 否则内圈标签会伸到外圈节点上、或越过左栏。
+const INNER_R = 22;
+const R2 = RIGHT_HALF - LABEL_REACH;
+const R1 = Math.max(INNER_R + 8, Math.round(R2 * 0.5));
+
+// 固定伪随机，保证每次生成同一张图（可复现、可 diff）
+const mulberry32 = (a) => () => {
+  let t = (a += 0x6d2b79f5);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const rand = mulberry32(20261204);
+
+const polar = (cx, cy, r, deg) => {
+  const t = (deg * Math.PI) / 180;
+  return [cx + r * Math.cos(t), cy + r * Math.sin(t)];
+};
+
+// 内圈 5 个节点（核心行业），外圈 9 个（其余行业 + 关联实体）
+const innerCount = 5;
+const outerCount = 9;
+const inner = [];
+const outer = [];
+
+for (let i = 0; i < innerCount; i++) {
+  const [x, y] = polar(GX, GY, R1, -90 + (360 / innerCount) * i);
+  inner.push({ x, y, label: ring[i] ?? '', r: INNER_R });
+}
+for (let i = 0; i < outerCount; i++) {
+  const jitter = (rand() - 0.5) * 8;
+  const [x, y] = polar(GX, GY, R2 + jitter, -90 + (360 / outerCount) * i + 20);
+  outer.push({ x, y, label: ring[(i + innerCount) % ring.length] ?? '', r: OUTER_R });
+}
+const hub = { x: GX, y: GY, r: 42 };
+
+// 图谱越界自检：任何节点（含标签外伸）不得进入左栏、不得超出画布、不得压到统计行。
+// 水平按 LABEL_REACH 算（标签最坏情况朝左右伸），垂直按圆半径算。
+for (const n of [...inner, ...outer]) {
+  const reachX = n.r + LABEL_REACH;
+  if (n.x - reachX < LEFT_X1) throw new Error(`图谱节点（含标签）侵入左栏：x=${n.x.toFixed(0)} reach=${reachX}`);
+  if (n.x + reachX > W - 24) throw new Error(`图谱节点（含标签）贴到画布右缘：x=${n.x.toFixed(0)}`);
+  if (n.y + n.r + 20 > DIVIDER_Y) throw new Error(`图谱节点压到统计区：y=${n.y.toFixed(0)}`);
+  if (n.y - n.r < SAFE_TOP) throw new Error(`图谱节点超出安全区顶部：y=${n.y.toFixed(0)}`);
 }
 
-/* 顶栏：纯氛围层，缩略图上看不清属预期 */
-.statusbar{
-  flex-shrink:0;height:54px;display:flex;align-items:center;gap:14px;padding:0 56px;
-  border-bottom:1px solid var(--bd);
-  font-family:var(--mono);font-size:19px;letter-spacing:.05em;color:var(--t3);
+// 边：中心→内圈，内圈相邻，内圈→外圈
+const edges = [];
+inner.forEach((n, i) => {
+  edges.push({ a: hub, b: n, w: 2.6, o: 0.55 });
+  edges.push({ a: n, b: inner[(i + 1) % inner.length], w: 1.8, o: 0.34 });
+});
+outer.forEach((n, i) => {
+  const src = inner[i % inner.length];
+  edges.push({ a: src, b: n, w: 1.6, o: 0.28 });
+  if (i % 3 === 0) edges.push({ a: outer[(i + 1) % outer.length], b: n, w: 1.2, o: 0.2 });
+});
+
+// 装饰性小节点（无标签，铺在画布边缘，仅作纹理）
+const dust = [];
+for (let i = 0; i < 46; i++) {
+  const x = 40 + rand() * (W - 80);
+  const y = 40 + rand() * (H - 80);
+  // 避开左侧文字区与图谱核心区
+  if (x < 660 && y > 150 && y < 650) continue;
+  if (Math.hypot(x - GX, y - GY) < R2 + 40) continue;
+  dust.push({ x, y, r: 1.4 + rand() * 1.8, o: 0.16 + rand() * 0.22 });
 }
-.dot{width:8px;height:8px;border-radius:50%;background:var(--brand);
-  box-shadow:0 0 10px var(--brand);flex-shrink:0;}
-.statusbar b{color:var(--t1);font-weight:600;}
-.statusbar .sep{color:var(--bd2);}
-.statusbar .ok b{color:var(--brand);}
-.statusbar .warn b{color:var(--warn);}
 
-.main{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 56px;}
+// ---------- 组装 SVG ----------
+// 配色取自站点 global.css：暖纸底 #f8f7f4、赤陶橙 #b0532b、
+// 墨色 #1b1c1e、细线 #e6e3da。深浅两套都靠 CSS 变量适配。
+const C = {
+  bg: '#f8f7f4',
+  bgTint: '#f1efe9',
+  surface: '#ffffff',
+  ink: '#1b1c1e',
+  muted: '#5f6166',
+  faint: '#7f8187',
+  line: '#e6e3da',
+  brand: '#b0532b',
+  brandSoft: 'rgba(176,83,43,0.12)',
+  brandMid: 'rgba(176,83,43,0.28)',
+  amber: '#c98a3d',
+  teal: '#3f7d76',
+};
 
-.eyebrow{
-  display:inline-flex;align-items:center;gap:12px;width:fit-content;
-  font-family:var(--mono);font-size:22px;letter-spacing:.18em;
-  text-transform:uppercase;color:var(--brand);margin-bottom:24px;
+const FONT_SANS = "'PingFang SC','Microsoft YaHei','Segoe UI',sans-serif";
+const FONT_MONO = "'JetBrains Mono','Cascadia Mono',Consolas,monospace";
+
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+const modules = [
+  { idx: '01', name: '实时监测', sub: '七维模型', color: C.brand },
+  { idx: '02', name: '知识图谱', sub: `${fmt(data.nodes)} 节点`, color: C.teal },
+  { idx: '03', name: '产业洞察', sub: '四维分析', color: C.amber },
+  { idx: '04', name: '小易 AI', sub: '知识库问答', color: C.brand },
+];
+
+// 统计行单位用单字，早先「个行业/篇论文/条政策/条关系」四项加起来
+// 实测溢出左栏 44px（自检拦下）。单字后数字仍自解释：
+// 33 行业 / 70,349 论文 / 1,073 政策 / 1,384 关系。
+const stats = [
+  { v: fmt(data.industries), u: '行业' },
+  { v: fmt(data.articles), u: '论文' },
+  { v: fmt(data.policies), u: '政策' },
+  { v: fmt(data.edges), u: '关系', brand: true },
+];
+
+// 预算自检：越界就中止，不产出会被裁掉或相撞的图
+for (const [label, y] of [
+  ['副标题', SUBTITLE_Y],
+  ['卡片底边', CARD_BOTTOM],
+  ['分隔线', DIVIDER_Y],
+  ['统计基线', STAT_Y],
+]) {
+  if (y < SAFE_TOP || y > SAFE_BOTTOM) {
+    throw new Error(`布局预算越界：${label} y=${y} 不在安全区 ${SAFE_TOP}..${SAFE_BOTTOM}`);
+  }
 }
-.eyebrow::before{content:'';width:10px;height:10px;border-radius:50%;
-  background:var(--brand);box-shadow:0 0 16px var(--brand);}
-
-/* 主标题：复刻 HomePage.tsx 的写法（描边「黑箱」+ 渐变「透视台」+ 终端光标） */
-.title{
-  font-size:126px;font-weight:700;line-height:1;letter-spacing:-.045em;
-  color:var(--t1);margin-bottom:38px;
+if (CARD_X0 + CARD_W * 2 + CARD_GAP > LEFT_X1) {
+  throw new Error(`卡片右边界越出左栏（${CARD_X0 + CARD_W * 2 + CARD_GAP} > ${LEFT_X1}）`);
 }
-.title .outline{color:transparent;-webkit-text-stroke:3px var(--brand);
-  position:relative;margin:0 .04em;}
-.title .outline::before,.title .outline::after{
-  content:'';position:absolute;width:.26em;height:.26em;
-  border-style:solid;border-color:var(--accent);opacity:.95;}
-.title .outline::before{top:-.1em;left:-.12em;border-width:3.5px 0 0 3.5px;}
-.title .outline::after{bottom:-.08em;right:-.12em;border-width:0 3.5px 3.5px 0;}
-.title .grad{
-  background:linear-gradient(115deg,var(--brand) 15%,var(--accent) 90%);
-  -webkit-background-clip:text;background-clip:text;
-  -webkit-text-fill-color:transparent;}
-/* 产品里光标是闪动实心块；静态图里实心块会被误读成遮挡/色块瑕疵，
-   故收窄成插入符竖线，保留终端语义。 */
-.title .cursor{
-  display:inline-block;width:.07em;height:.74em;margin-left:.09em;
-  background:var(--brand);box-shadow:0 0 22px rgba(0,229,160,.75);
-  transform:translateY(.05em);}
 
-/* 四模块：真实模块名，52px → 缩略图约 14.8px */
-.modules{display:flex;gap:16px;margin-bottom:38px;}
-.mod{
-  flex:1;display:flex;flex-direction:column;gap:8px;
-  padding:22px 24px 24px;
-  background:var(--panel);border:1px solid var(--bd);
-  border-radius:8px;position:relative;overflow:hidden;
+const moduleCards = modules
+  .map((m, i) => {
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const x = CARD_X0 + col * (CARD_W + CARD_GAP);
+    const y = CARD_Y0 + row * (CARD_H + CARD_GAP);
+    return `
+  <g transform="translate(${x},${y})">
+    <rect width="${CARD_W}" height="${CARD_H}" rx="16" fill="${C.surface}" stroke="${C.line}" stroke-width="1.5"/>
+    <rect x="0" y="0" width="${CARD_W}" height="4" rx="2" fill="${m.color}"/>
+    <text x="22" y="36" font-family="${FONT_MONO}" font-size="18" font-weight="600" fill="${C.faint}" letter-spacing="1.5">${m.idx}</text>
+    <text x="${CARD_W - 22}" y="36" font-family="${FONT_MONO}" font-size="17" fill="${C.faint}" text-anchor="end">${esc(m.sub)}</text>
+    <text x="22" y="70" font-family="${FONT_SANS}" font-size="29" font-weight="700" fill="${C.ink}">${esc(m.name)}</text>
+  </g>`;
+  })
+  .join('');
+
+// 统计行：数字 34px（缩略图约 9.7px，仍可读）。
+// 关键：按各项「估算宽度」累加排布，不固定步长。
+// 早先用固定步长 159px，但实测「70,349 篇论文」实际宽 230px，
+// 导致后两项 gap 只剩 10px、几乎贴在一起（渲染后像素测量证实）。
+const STAT_NUM_SIZE = 34;
+const STAT_UNIT_SIZE = 20;
+const STAT_GAP_MIN = 26; // 项与项之间的最小留白
+
+// 估算宽度：等宽数字每字约 0.6em，中文每字 1em，逗号 0.3em
+const measureStat = (s) => {
+  let w = 0;
+  for (const ch of s.v) w += ch === ',' ? 0.3 : 0.6;
+  w *= STAT_NUM_SIZE;
+  w += 6; // dx
+  w += s.u.length * STAT_UNIT_SIZE;
+  return Math.ceil(w);
+};
+
+let statX = LEFT_X0;
+const statItems = stats
+  .map((s) => {
+    const w = measureStat(s);
+    const x = statX;
+    statX += w + STAT_GAP_MIN;
+    return `
+  <text x="${x}" y="${STAT_Y}" font-family="${FONT_MONO}" font-size="${STAT_NUM_SIZE}" font-weight="700" fill="${s.brand ? C.brand : C.ink}">${s.v}<tspan font-family="${FONT_SANS}" font-size="${STAT_UNIT_SIZE}" font-weight="400" fill="${C.muted}" dx="6">${s.u}</tspan></text>`;
+  })
+  .join('');
+
+// 统计行右端不得越过左栏（否则会与图谱相撞）
+const statRight = statX - STAT_GAP_MIN;
+if (statRight > LEFT_X1) {
+  throw new Error(`统计行溢出左栏：右端 ${statRight} > ${LEFT_X1}（需缩小字号或减少项数）`);
 }
-.mod::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;background:var(--c);}
-.mod__top{display:flex;align-items:center;margin-bottom:4px;}
-.mod__idx{font-family:var(--mono);font-size:22px;letter-spacing:.1em;color:var(--t3);}
-.mod__icon{color:var(--c);display:flex;margin-left:auto;}
-.mod__name{font-size:52px;font-weight:700;letter-spacing:-.025em;color:var(--t1);line-height:1.08;}
 
-/* 底部数据：数字与单位同字号同基线，单位用 --t2，
-   避免「白数字 + 灰小字」的割裂，缩略图上能整句连读。 */
-.stats{
-  display:flex;align-items:baseline;flex-wrap:nowrap;gap:0;
-  border-top:1px solid var(--bd);padding-top:24px;
-  font-family:var(--mono);
-}
-.stat{display:flex;align-items:baseline;gap:6px;white-space:nowrap;font-size:40px;}
-/* 显式竖线分隔：比空格稳，缩略图上不会连成一串 */
-.stat + .stat{padding-left:30px;margin-left:30px;border-left:1px solid var(--bd2);}
-.stat__val{font-weight:700;color:var(--t1);font-variant-numeric:tabular-nums;line-height:1;}
-.stat__val--brand{color:var(--brand);}
-.stat__unit{color:var(--t2);font-weight:400;}
-</style>
-</head>
-<body>
-<div class="stage">
+const edgeSvg = edges
+  .map(
+    (e) =>
+      `<line x1="${e.a.x.toFixed(1)}" y1="${e.a.y.toFixed(1)}" x2="${e.b.x.toFixed(1)}" y2="${e.b.y.toFixed(1)}" stroke="${C.brand}" stroke-width="${e.w}" opacity="${e.o}" stroke-linecap="round"/>`,
+  )
+  .join('\n    ');
 
-  <div class="statusbar">
-    <span class="dot"></span>
-    <span class="ok"><b>SYS.ONLINE</b></span>
-    <span class="sep">///</span>
-    <span>行业监测 <b>${fmt(data.industries)}</b></span>
-    <span class="sep">///</span>
-    <span>七维模型 <b>POL·IND·TEC·CAP·POP·GEO·CST</b></span>
-    <span class="sep">///</span>
-    <span class="warn">内测中</span>
-  </div>
+const dustSvg = dust
+  .map((d) => `<circle cx="${d.x.toFixed(1)}" cy="${d.y.toFixed(1)}" r="${d.r.toFixed(1)}" fill="${C.brand}" opacity="${d.o.toFixed(2)}"/>`)
+  .join('\n    ');
 
-  <div class="main">
-    <span class="eyebrow">Industry Intelligence // 2026</span>
+// 外圈标签沿径向朝外放置（而不是一律在节点下方），
+// 这样标签的外沿始终落在以中心为圆心、半径 R2+LABEL_REACH 的圆内，
+// 不会在下方突破预算压到统计行。
+// （LABEL_REACH 在上方半径计算处声明，半径已按它收窄。）
+const outerSvg = outer
+  .map((n) => {
+    const dx = n.x - GX;
+    const dy = n.y - GY;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len;
+    const uy = dy / len;
+    const lx = n.x + ux * (n.r + 14);
+    const ly = n.y + uy * (n.r + 14);
+    // 文字锚点按方位决定：左半边右对齐、右半边左对齐，避免文字压到节点
+    const anchor = ux > 0.3 ? 'start' : ux < -0.3 ? 'end' : 'middle';
+    const dyText = Math.abs(uy) > 0.75 ? (uy > 0 ? 14 : -6) : 5;
+    return `
+    <g>
+      <circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${n.r + 6}" fill="${C.brand}" opacity="0.07"/>
+      <circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${n.r}" fill="${C.surface}" stroke="${C.brand}" stroke-width="2.5" opacity="0.92"/>
+      <text x="${lx.toFixed(1)}" y="${(ly + dyText).toFixed(1)}" font-family="${FONT_SANS}" font-size="14" fill="${C.muted}" text-anchor="${anchor}" paint-order="stroke" stroke="${C.bg}" stroke-width="5" stroke-linejoin="round">${esc(n.label)}</text>
+    </g>`;
+  })
+  .join('');
 
-    <h1 class="title">行业<span class="outline">黑箱</span><span class="grad">透视台</span><span class="cursor"></span></h1>
+// 内圈标签：放在圆外（沿径向朝外），不写在圆内。
+// 早先把标签写在圆心里，「其他领域」这类四字标签比圆直径还宽，
+// 直接压在圆圈描边上（视觉检查抓到）。圆内只留一个短标记。
+const innerSvg = inner
+  .map((n, i) => {
+    const dx = n.x - GX;
+    const dy = n.y - GY;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len;
+    const uy = dy / len;
+    // 内圈标签偏移比外圈更大：内圈半径小，标签离圆太近会贴住描边
+    // （视觉检查两次抓到「其他领域」「软件IT服务」压圆圈）。
+    const lx = n.x + ux * (n.r + 20);
+    const ly = n.y + uy * (n.r + 20);
+    const anchor = ux > 0.3 ? 'start' : ux < -0.3 ? 'end' : 'middle';
+    const dyText = Math.abs(uy) > 0.75 ? (uy > 0 ? 14 : -6) : 5;
+    return `
+    <g>
+      <circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${n.r + 11}" fill="${C.brand}" opacity="0.10"/>
+      <circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${n.r}" fill="${C.surface}" stroke="${C.brand}" stroke-width="3"/>
+      <text x="${n.x.toFixed(1)}" y="${(n.y + 5).toFixed(1)}" font-family="${FONT_MONO}" font-size="13" font-weight="700" fill="${C.brand}" text-anchor="middle">0${i + 1}</text>
+      <text x="${lx.toFixed(1)}" y="${(ly + dyText).toFixed(1)}" font-family="${FONT_SANS}" font-size="15" font-weight="600" fill="${C.ink}" text-anchor="${anchor}" paint-order="stroke" stroke="${C.bg}" stroke-width="5" stroke-linejoin="round">${esc(n.label)}</text>
+    </g>`;
+  })
+  .join('');
 
-    <div class="modules">
-      <div class="mod" style="--c:#00E5A0">
-        <div class="mod__top">
-          <span class="mod__idx">01</span>
-          <span class="mod__icon">
-            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M2 12.5h4l2.5-6 3.5 12 2.5-7 2 4h5.5"/>
-            </svg>
-          </span>
-        </div>
-        <div class="mod__name">实时监测</div>
-      </div>
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+  <defs>
+    <radialGradient id="glow" cx="0.68" cy="0.5" r="0.55">
+      <stop offset="0" stop-color="${C.brand}" stop-opacity="0.13"/>
+      <stop offset="1" stop-color="${C.brand}" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.72"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.46"/>
+    </linearGradient>
+  </defs>
 
-      <div class="mod" style="--c:#2CC9EE">
-        <div class="mod__top">
-          <span class="mod__idx">02</span>
-          <span class="mod__icon">
-            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <circle cx="12" cy="5" r="2.4"/><circle cx="5" cy="17" r="2.4"/><circle cx="19" cy="17" r="2.4"/>
-              <path d="M10.6 7L6.4 14.9M13.4 7l4.2 7.9M7.4 17h9.2"/>
-            </svg>
-          </span>
-        </div>
-        <div class="mod__name">知识图谱</div>
-      </div>
+  <!-- 底：站点暖纸色 + 细网格 + 右侧赤陶橙辉光 -->
+  <rect width="${W}" height="${H}" fill="${C.bg}"/>
+  <rect width="${W}" height="${H}" fill="url(#glow)"/>
+  <g stroke="${C.line}" stroke-width="1" opacity="0.55">
+    ${Array.from({ length: 24 }, (_, i) => `<line x1="${(i + 1) * 52}" y1="0" x2="${(i + 1) * 52}" y2="${H}"/>`).join('')}
+    ${Array.from({ length: 15 }, (_, i) => `<line x1="0" y1="${(i + 1) * 52}" x2="${W}" y2="${(i + 1) * 52}"/>`).join('')}
+  </g>
 
-      <div class="mod" style="--c:#7C8FFF">
-        <div class="mod__top">
-          <span class="mod__idx">03</span>
-          <span class="mod__icon">
-            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5 5-2z"/>
-            </svg>
-          </span>
-        </div>
-        <div class="mod__name">产业洞察</div>
-      </div>
+  <!-- 纹理层：散点（不承载信息） -->
+  <g>
+    ${dustSvg}
+  </g>
 
-      <div class="mod" style="--c:#4DEBB8">
-        <div class="mod__top">
-          <span class="mod__idx">04</span>
-          <span class="mod__icon">
-            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3l1.7 4.6L18 9.3l-4.3 1.7L12 15.6l-1.7-4.6L6 9.3l4.3-1.7L12 3z"/>
-              <path d="M17.5 15l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9.9-2.4z"/>
-            </svg>
-          </span>
-        </div>
-        <div class="mod__name">小易 AI</div>
-      </div>
-    </div>
+  <!-- 知识图谱：真实拓扑关系 -->
+  <g>
+    ${edgeSvg}
+    ${outerSvg}
+    ${innerSvg}
+    <circle cx="${hub.x}" cy="${hub.y}" r="${hub.r + 22}" fill="${C.brand}" opacity="0.10"/>
+    <circle cx="${hub.x}" cy="${hub.y}" r="${hub.r + 9}" fill="${C.brand}" opacity="0.16"/>
+    <circle cx="${hub.x}" cy="${hub.y}" r="${hub.r}" fill="${C.brand}"/>
+    <text x="${hub.x}" y="${hub.y + 9}" font-family="${FONT_SANS}" font-size="25" font-weight="700" fill="#ffffff" text-anchor="middle">产业</text>
+  </g>
 
-    <div class="stats">
-      <div class="stat"><span class="stat__val">${fmt(data.industries)}</span><span class="stat__unit">个行业</span></div>
-      <div class="stat"><span class="stat__val">${fmt(data.articles)}</span><span class="stat__unit">篇论文</span></div>
-      <div class="stat"><span class="stat__val">${fmt(data.policies)}</span><span class="stat__unit">条政策</span></div>
-      <div class="stat"><span class="stat__val stat__val--brand">${fmt(data.edges)}</span><span class="stat__unit">条图谱关系</span></div>
-    </div>
-  </div>
+  <!-- 左上：标题区 -->
+  <g>
+    <rect x="72" y="${EYEBROW_Y - 13}" width="10" height="10" rx="5" fill="${C.brand}"/>
+    <text x="94" y="${EYEBROW_Y}" font-family="${FONT_MONO}" font-size="21" font-weight="600" fill="${C.brand}" letter-spacing="3.2">INDUSTRY INTELLIGENCE</text>
 
-</div>
-</body>
-</html>
+    <text x="72" y="${TITLE_Y}" font-family="${FONT_SANS}" font-size="84" font-weight="700" fill="${C.ink}" letter-spacing="-2">产业数据平台</text>
+    <text x="72" y="${SUBTITLE_Y}" font-family="${FONT_SANS}" font-size="29" fill="${C.muted}">洞察产业脉搏，预见未来趋势</text>
+  </g>
+
+  <!-- 中部：四模块卡片 -->
+  <g>
+    ${moduleCards}
+  </g>
+
+  <!-- 底部：真实数据（分隔线只画到图谱区左侧，不横穿节点） -->
+  <g>
+    <line x1="${LEFT_X0}" y1="${DIVIDER_Y}" x2="${LEFT_X1}" y2="${DIVIDER_Y}" stroke="${C.line}" stroke-width="1.5"/>
+    ${statItems}
+  </g>
+</svg>
 `;
 
 // ---------- 渲染 ----------
-const { chromium } = loadDep('playwright');
-const sharp = loadDep('sharp');
-
-// 中间产物（HTML、PNG）一律落临时目录：
-// 早先的写法在 --keep-html 时把工作目录设成仓库根，结果中间 PNG 也漏到
-// 仓库根，被 git 当成未跟踪文件。渲染产物只该有一个落点，就是 OUT。
-const work = mkdtempSync(join(tmpdir(), 'work-cover-'));
-// --keep-html 时文件名带 preview，方便在文件管理器里认出来
-const htmlPath = join(work, KEEP_HTML ? 'cover.preview.html' : 'cover.html');
-writeFileSync(htmlPath, html, 'utf8');
-
-const browser = await chromium.launch();
+let sharp;
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
-  await page.goto('file:///' + htmlPath.replace(/\\/g, '/'));
-
-  // 布局自检：任何元素溢出画布就报错，避免悄悄产出一张被裁切的图
-  const overflow = await page.evaluate(() => {
-    const bad = [];
-    for (const el of document.querySelectorAll('body *')) {
-      const r = el.getBoundingClientRect();
-      if (r.right > 1281 || r.bottom > 801 || r.left < -1 || r.top < -1) {
-        bad.push((el.className || el.tagName) + ' @' + [r.left, r.top, r.right, r.bottom].map(Math.round).join(','));
-      }
-    }
-    const clipped = [];
-    for (const el of document.querySelectorAll('.title,.mod__name,.stat')) {
-      if (el.scrollWidth > Math.ceil(el.clientWidth) + 1) clipped.push(el.className);
-    }
-    return { bad, clipped };
-  });
-  if (overflow.bad.length || overflow.clipped.length) {
-    throw new Error(
-      '布局溢出，已中止（封面会被裁切）：\n' +
-        [...overflow.bad, ...overflow.clipped].map((s) => '  ' + s).join('\n'),
-    );
-  }
-
-  const png = join(work, 'cover.png');
-  await page.screenshot({ path: png });
-  await sharp(png).resize(1280, 800).webp({ quality: 90, effort: 6 }).toFile(OUT);
-} finally {
-  await browser.close();
-  // --keep-html 时保留 HTML 供调样式，中间 PNG 始终清掉
-  if (!KEEP_HTML) rmSync(work, { recursive: true, force: true });
-  else rmSync(join(work, 'cover.png'), { force: true });
+  sharp = requireFrom(join(ROOT, 'package.json'))('sharp');
+} catch {
+  process.stderr.write(
+    `\n无法加载 sharp。请先安装：\n  cd "${ROOT}" && npm i -D sharp\n`,
+  );
+  process.exit(1);
 }
+
+mkdirSync(dirname(OUT), { recursive: true });
+await sharp(Buffer.from(svg), { density: 144 })
+  .resize(W, H, { fit: 'cover' })
+  .webp({ quality: 90, effort: 6 })
+  .toFile(OUT);
 
 const meta = await sharp(OUT).metadata();
 process.stdout.write(`\n已写入 ${OUT.replace(ROOT, '.')} (${meta.width}x${meta.height}, ${meta.format})\n`);
-if (KEEP_HTML) process.stdout.write(`调试用 HTML 保留在 ${htmlPath}\n`);
+process.stdout.write('提示：封面动画层由 src/components/WorkCover.astro 的 CSS 实现，不在本脚本内。\n');

@@ -1,0 +1,214 @@
+---
+/**
+ * 作品封面的动画层。
+ *
+ * 为什么是「图片 + CSS 动画层」而不是 <video> 或 iframe：
+ *   - CSP 里 frame-src 'none'，iframe 直接不可用
+ *   - 封面同时出现在首页主卡、首页侧栏、作品列表三处，多个 <video> 自动播放
+ *     会持续占用解码器与流量；且视频无法响应 prefers-reduced-motion，
+ *     要另写 JS 做降级
+ *   - 纯 CSS 动画零 JS、零额外请求，且由浏览器原生响应「减弱动态效果」——
+ *     用户在系统里关掉动效时自动静止，不需要任何脚本介入
+ *
+ * 视觉上做什么（都只做「轻」的事，不抢静态图的阅读）：
+ *   1. 图谱节点处有呼吸光点：暗示「实体是活的」
+ *   2. 一条扫描光带缓慢掠过：暗示「实时监测」
+ *   3. 悬停卡片时整层轻微推进，回应「可点击进入」
+ *
+ * 不做什么：不做逐帧数字滚动、不做闪烁——封面是缩略图，
+ * 动得太满会让人没法看清标题。
+ *
+ * 降级顺序：prefers-reduced-motion → 全部静止（只剩静态图）；
+ * 打印 → 静止；图片加载失败 → 卡片仍显示底色，不塌陷。
+ */
+import { coverSrc } from '../lib/images';
+
+interface Props {
+  /** frontmatter 里的 cover 路径 */
+  cover: string;
+  /** 图片替代文本；装饰性图片传空串 */
+  alt?: string;
+  /** 是否作为首屏主图（决定 eager/lazy 与 fetchpriority） */
+  priority?: boolean;
+  /**
+   * 是否叠加动画层。
+   * 只对「作品」开启：动画层是按这张封面的图谱几何定位的，
+   * 套到文章封面上光点会落在莫名其妙的位置。默认关闭，
+   * 由调用方显式传 true。
+   */
+  animated?: boolean;
+  class?: string;
+}
+
+const { cover, alt = '', priority = false, animated = false, class: className = '' } = Astro.props;
+const src = coverSrc(cover);
+---
+
+<div class:list={['wc', className]}>
+  <img
+    class="wc__img"
+    src={src}
+    alt={alt}
+    width="1280"
+    height="800"
+    loading={priority ? 'eager' : 'lazy'}
+    fetchpriority={priority ? 'high' : undefined}
+    decoding="async"
+    referrerpolicy="no-referrer"
+  />
+
+  {/* 动画层：纯 CSS，无脚本。aria-hidden —— 它不传达任何信息 */}
+  {
+    animated && (
+      <span class="wc__fx" aria-hidden="true">
+        <span class="wc__scan"></span>
+        <span class="wc__pulse wc__pulse--a"></span>
+        <span class="wc__pulse wc__pulse--b"></span>
+        <span class="wc__pulse wc__pulse--c"></span>
+      </span>
+    )
+  }
+</div>
+
+<style>
+  .wc {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    /* 图片没加载出来时的底色，避免塌成一块空白 */
+    background: var(--surface-muted);
+  }
+
+  .wc__img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: scale var(--t-slow) var(--ease-out-soft);
+  }
+
+  .wc__fx {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  /* 扫描光带：自左向右缓慢掠过，暗示「实时监测」 */
+  .wc__scan {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 34%;
+    background: linear-gradient(
+      100deg,
+      transparent 0%,
+      color-mix(in srgb, var(--brand) 16%, transparent) 46%,
+      color-mix(in srgb, var(--brand) 26%, transparent) 50%,
+      color-mix(in srgb, var(--brand) 16%, transparent) 54%,
+      transparent 100%
+    );
+    opacity: 0;
+    translate: -120% 0;
+  }
+
+  /* 呼吸光点：落在图谱区域，暗示「实体是活的」 */
+  .wc__pulse {
+    position: absolute;
+    width: 9%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--brand) 55%, transparent) 0%,
+      transparent 68%
+    );
+    opacity: 0;
+  }
+  /* 位置按封面右栏图谱的真实节点换算（百分比，相对整图）。
+     数值来自 scripts/make-work-cover.mjs 的几何：中心 (968,314)、内圈半径 66，
+     五个内圈节点在 -90° 起每 72° 一个。光点元素宽 9%，所以 left/top 要减 4.5%
+     才能让圆心落在节点上 —— 靠目测填会偏。
+     改封面几何时这两处要一起改。 */
+  .wc__pulse--a {
+    left: 71.1%;
+    top: 26.5%;
+  }
+  .wc__pulse--b {
+    left: 76%;
+    top: 32.2%;
+  }
+  .wc__pulse--c {
+    left: 74.2%;
+    top: 41.4%;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .wc__scan {
+      animation: wc-scan 7.5s var(--ease-in-out) infinite;
+    }
+    .wc__pulse--a {
+      animation: wc-pulse 4.2s var(--ease-in-out) infinite;
+    }
+    .wc__pulse--b {
+      animation: wc-pulse 5.1s var(--ease-in-out) 1.4s infinite;
+    }
+    .wc__pulse--c {
+      animation: wc-pulse 4.7s var(--ease-in-out) 2.6s infinite;
+    }
+  }
+
+  /* 悬停：整层轻微推进。放在 no-preference 里，
+     减弱动态的用户连 hover 位移都不该有。
+     三处卡片（.work / .pick-hero / .pick-side__item）原先各有一套
+     hover 缩放数值（1.03 / 1.03 / 1.05），现在统一在这里。 */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.work:hover) .wc__img,
+    :global(.pick-hero:hover) .wc__img,
+    :global(.pick-side__item:hover) .wc__img {
+      scale: 1.04;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wc__img {
+      transition: none;
+    }
+  }
+
+  @media print {
+    .wc__fx {
+      display: none;
+    }
+  }
+
+  @keyframes wc-scan {
+    0% {
+      translate: -120% 0;
+      opacity: 0;
+    }
+    12% {
+      opacity: 1;
+    }
+    62% {
+      opacity: 1;
+    }
+    78%,
+    100% {
+      translate: 340% 0;
+      opacity: 0;
+    }
+  }
+
+  @keyframes wc-pulse {
+    0%,
+    100% {
+      opacity: 0;
+      scale: 0.7;
+    }
+    40% {
+      opacity: 0.9;
+      scale: 1.25;
+    }
+  }
+</style>

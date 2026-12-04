@@ -14,7 +14,7 @@ import {
   sortPostsByDate,
 } from '../lib/posts';
 import siteConfig from '../data/site.config.json';
-import { coverSrc } from '../lib/images';
+import WorkCover from '../components/WorkCover.astro';
 
 const posts = sortPosts(await getCollection('posts'));
 const featuredPosts = posts.filter((post) => (post.data.sticky ?? 0) > 0);
@@ -129,16 +129,7 @@ const coverHue = (value: string) => {
           <a class="pick-hero" href={heroPicks[0].href}>
             {heroPicks[0].cover ? (
               <span class="pick-hero__thumb">
-                <img
-                  src={coverSrc(heroPicks[0].cover)}
-                  alt=""
-                  width="1280"
-                  height="800"
-                  loading="eager"
-                  fetchpriority="high"
-                  decoding="async"
-                  referrerpolicy="no-referrer"
-                />
+                <WorkCover cover={heroPicks[0].cover} priority animated={heroPicks[0].kind === 'work'} />
               </span>
             ) : (
               <span
@@ -168,15 +159,7 @@ const coverHue = (value: string) => {
                   <a class="pick-side__item" href={pick.href}>
                     {pick.cover ? (
                       <span class="pick-side__thumb">
-                        <img
-                          src={coverSrc(pick.cover)}
-                          alt=""
-                          width="1280"
-                          height="800"
-                          loading="lazy"
-                          decoding="async"
-                          referrerpolicy="no-referrer"
-                        />
+                        <WorkCover cover={pick.cover} animated={pick.kind === 'work'} />
                       </span>
                     ) : (
                       <span

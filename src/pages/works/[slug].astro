@@ -15,6 +15,7 @@
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Icon from '../../components/Icon.astro';
+import WorkCover from '../../components/WorkCover.astro';
 import { absoluteUrl, site } from '../../lib/posts';
 import '../../styles/global.css';
 
@@ -115,28 +116,18 @@ const jsonLd = {
       }
 
       {work.cover && tableOfContents.length < 2 && (
-        <img
-          class="article__cover"
-          src={work.cover}
-          alt=""
-          loading="eager"
-          fetchpriority="high"
-          referrerpolicy="no-referrer"
-        />
+        <div class="article__cover">
+          <WorkCover cover={work.cover} priority animated />
+        </div>
       )}
     </header>
 
     <div class="article__body">
       <div class="article__main">
         {work.cover && tableOfContents.length >= 2 && (
-          <img
-            class="article__cover"
-            src={work.cover}
-            alt=""
-            loading="eager"
-            fetchpriority="high"
-            referrerpolicy="no-referrer"
-          />
+          <div class="article__cover">
+            <WorkCover cover={work.cover} priority animated />
+          </div>
         )}
 
         {

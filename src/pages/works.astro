@@ -16,8 +16,8 @@
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Icon from '../components/Icon.astro';
+import WorkCover from '../components/WorkCover.astro';
 import { site } from '../lib/posts';
-import { coverSrc } from '../lib/images';
 import '../styles/global.css';
 
 const entries = (await getCollection('works')).filter((entry) => !entry.data.draft);
@@ -89,15 +89,7 @@ const isExternal = (href) => /^https?:\/\//i.test(href);
                     <article class="work" data-work={entry.id}>
                       {work.cover ? (
                         <a class="work__cover" href={href} aria-label={work.title}>
-                          <img
-                            src={coverSrc(work.cover)}
-                            alt=""
-                            width="1280"
-                            height="800"
-                            loading="lazy"
-                            decoding="async"
-                            referrerpolicy="no-referrer"
-                          />
+                          <WorkCover cover={work.cover} animated />
                         </a>
                       ) : (
                         <div class="work__cover work__cover--empty" aria-hidden="true">
