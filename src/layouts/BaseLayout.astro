@@ -26,6 +26,11 @@ interface Props {
   image?: string;
   type?: 'website' | 'article';
   jsonLd?: unknown;
+  // 页面实际用到哪些客户端脚本。此前 BaseLayout 无条件内联全部 10 个，
+  // 每页 43KB、占 HTML 一半 —— 列表页里的评论框（10KB）和图集轮播
+  // （11KB）是纯死代码。这些脚本每个都以 querySelector 守卫开头，
+  // 找不到目标就 return，所以按需加载不会引入任何报错风险。
+  uses?: Array<'article' | 'comments' | 'gallery' | 'share' | 'qr' | 'search'>;
 }
 
 const {
@@ -35,7 +40,15 @@ const {
   image = '/share/og-default.jpg',
   type = 'website',
   jsonLd,
+  uses = [],
 } = Astro.props;
+
+// 脚本按需内联：只有标记了对应能力才输出，其余不进入 HTML。
+// 基础脚本（主题、reveal、图片标记、页面控制器、SW 清理）全站都要，
+// 始终加载；'search' 覆盖搜索页的热键与列表渲染。
+const need = new Set(uses);
+const withArticle = need.has('article');
+const withSearch = need.has('search');
 
 const pageTitle = title === site.name ? title : `${title} - ${site.name}`;
 const canonicalUrl = absoluteUrl(Astro.url.pathname);
@@ -157,16 +170,22 @@ const routeMotion = {
       </svg>
     </button>
     {/* 以下脚本的源码在 src/lib/client/*.js，由 src/lib/client-scripts.mjs 统一读取。
-        Astro 会按原样内联；对应的 CSP 哈希在 astro.config.mjs 里对同一份字符串计算。 */}
+        Astro 会按原样内联；对应的 CSP 哈希在 astro.config.mjs 里对同一份字符串计算。
+
+        基础脚本（全站）：主题恢复、滚动显现、图片淡入、页面控制器、
+        搜索热键、Service Worker 清理、社交二维码弹层（Footer/关于页都有）。
+        文章相关脚本（文章页才注入）：评论框 10KB、图集轮播 11KB、
+        复制链接、分享。列表页此前也全量加载这四个，属于纯死代码 ——
+        每个脚本都有 querySelector 守卫，按需注入不会带来额外风险。 */}
     <script is:inline data-astro-rerun set:html={revealSource} />
     <script is:inline data-astro-rerun set:html={imageMarkSource} />
     <script is:inline data-astro-rerun set:html={pageControllerSource} />
-    <script is:inline data-astro-rerun set:html={galleryViewerSource} />
-    <script is:inline data-astro-rerun set:html={copyLinkSource} />
-    <script is:inline data-astro-rerun set:html={sharePostSource} />
     <script is:inline data-astro-rerun set:html={socialQrSource} />
-    <script is:inline data-astro-rerun set:html={commentsSource} />
     <script is:inline set:html={swSweepSource} />
     <script is:inline set:html={searchHotkeysSource} />
+    {withArticle && <script is:inline data-astro-rerun set:html={galleryViewerSource} />}
+    {withArticle && <script is:inline data-astro-rerun set:html={copyLinkSource} />}
+    {withArticle && <script is:inline data-astro-rerun set:html={sharePostSource} />}
+    {withArticle && <script is:inline data-astro-rerun set:html={commentsSource} />}
   </body>
 </html>

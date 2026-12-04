@@ -16,6 +16,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import Icon from '../../components/Icon.astro';
 import rawGames from '../../data/games.json';
 import { site } from '../../lib/posts';
+import { coverSrc } from '../../lib/images';
 import '../../styles/global.css';
 
 const games = rawGames.filter((g) => !g.draft);
@@ -50,7 +51,7 @@ const gamePath = (game) => `/games/${game.slug}/`;
               {game.cover ? (
                 <a class="work__cover" href={gamePath(game)} aria-label={game.title}>
                   <img
-                    src={game.cover}
+                    src={coverSrc(game.cover)}
                     alt=""
                     loading="lazy"
                     decoding="async"

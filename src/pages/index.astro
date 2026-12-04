@@ -14,6 +14,7 @@ import {
   sortPostsByDate,
 } from '../lib/posts';
 import siteConfig from '../data/site.config.json';
+import { coverSrc } from '../lib/images';
 
 const posts = sortPosts(await getCollection('posts'));
 const featuredPosts = posts.filter((post) => (post.data.sticky ?? 0) > 0);
@@ -68,10 +69,13 @@ const coverHue = (value: string) => {
             {getPostCover(heroPicks[0]) ? (
               <span class="pick-hero__thumb">
                 <img
-                  src={getPostCover(heroPicks[0])}
+                  src={coverSrc(getPostCover(heroPicks[0]))}
                   alt=""
+                  width="1280"
+                  height="800"
                   loading="eager"
                   fetchpriority="high"
+                  decoding="async"
                   referrerpolicy="no-referrer"
                 />
               </span>
@@ -100,7 +104,15 @@ const coverHue = (value: string) => {
                   <a class="pick-side__item" href={`/posts/${post.id}/`}>
                     {getPostCover(post) ? (
                       <span class="pick-side__thumb">
-                        <img src={getPostCover(post)} alt="" loading="lazy" referrerpolicy="no-referrer" />
+                        <img
+                          src={coverSrc(getPostCover(post))}
+                          alt=""
+                          width="1280"
+                          height="800"
+                          loading="lazy"
+                          decoding="async"
+                          referrerpolicy="no-referrer"
+                        />
                       </span>
                     ) : (
                       <span

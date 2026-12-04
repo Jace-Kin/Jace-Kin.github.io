@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 为公众号图集图片生成 WebP 网页版，原图保留。
+// 为站点图片生成 WebP 网页版，原图保留。
 //
 // 为什么这么做（对比小红书实测数据）：
 //   小红书 网页用 WebP / 640px / 平均 57KB；本站原先发 PNG
@@ -10,6 +10,10 @@
 //   - 额外生成同名的 .webp（同分辨率，quality 82），网页用 <picture> 优先加载它
 //   - WebP 不存在时回退原图，图片永远不会挂
 //
+// 扫描范围：public/wechat（公众号导入的正文图与封面）+ public/works
+// （作品集封面）。public 下其他目录（头像、分享图等）体积本来就小，
+// 不做处理以免无谓地翻倍文件数。
+//
 // 用法：
 //   node scripts/make-webp.mjs            # 全量处理，跳过已存在的
 //   node scripts/make-webp.mjs --force    # 强制重新生成
@@ -19,12 +23,14 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
 const ROOT = join(fileURLToPath(import.meta.url), '..', '..');
-const WECHAT = join(ROOT, 'public', 'wechat');
+const PUBLIC = join(ROOT, 'public');
+const SCAN_DIRS = ['wechat', 'works'].map((d) => join(PUBLIC, d));
 const FORCE = process.argv.includes('--force');
 const QUALITY = 82;
 
 const collect = (dir) => {
   const out = [];
+  if (!existsSync(dir)) return out;
   const walk = (d) => {
     for (const name of readdirSync(d)) {
       const p = join(d, name);
@@ -36,7 +42,7 @@ const collect = (dir) => {
   return out;
 };
 
-const files = collect(WECHAT);
+const files = SCAN_DIRS.flatMap(collect);
 console.log(`待处理 ${files.length} 张（已存在的 WebP 会跳过，除非 --force）\n`);
 
 let done = 0;

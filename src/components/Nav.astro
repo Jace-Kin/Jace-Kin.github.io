@@ -18,12 +18,15 @@ const isCurrent = (href: string) =>
 >
   <nav class="site-nav__pill" aria-label="主导航">
     <span class="site-nav__indicator" aria-hidden="true"></span>
-    <a href="/" class:list={[isCurrent('/') && 'is-current']} data-nav-route>首页</a>
-    <a href="/notes/" class:list={[isCurrent('/notes/') && 'is-current']} data-nav-route>随笔</a>
-    <a href="/archive/" class:list={[isCurrent('/archive/') && 'is-current']} data-nav-route>归档</a>
-    <a href="/works/" class:list={[isCurrent('/works/') && 'is-current']} data-nav-route>作品</a>
-    <a href="/games/" class:list={[isCurrent('/games/') && 'is-current']} data-nav-route>游戏</a>
-    <a href="/about/" class:list={[isCurrent('/about/') && 'is-current']} data-nav-route>关于</a>
+    {/* data-astro-prefetch：悬停即预取目标页 HTML，点击后不再等网络
+        （实测未预取时 /works/ 的 TTFB 约 550ms，用户会先白等半秒）。
+        策略在 astro.config.mjs 的 prefetch.defaultStrategy 设为 hover。 */}
+    <a href="/" class:list={[isCurrent('/') && 'is-current']} data-nav-route data-astro-prefetch>首页</a>
+    <a href="/notes/" class:list={[isCurrent('/notes/') && 'is-current']} data-nav-route data-astro-prefetch>随笔</a>
+    <a href="/archive/" class:list={[isCurrent('/archive/') && 'is-current']} data-nav-route data-astro-prefetch>归档</a>
+    <a href="/works/" class:list={[isCurrent('/works/') && 'is-current']} data-nav-route data-astro-prefetch>作品</a>
+    <a href="/games/" class:list={[isCurrent('/games/') && 'is-current']} data-nav-route data-astro-prefetch>游戏</a>
+    <a href="/about/" class:list={[isCurrent('/about/') && 'is-current']} data-nav-route data-astro-prefetch>关于</a>
     <span class="site-nav__sep" aria-hidden="true"></span>
     {siteConfig.githubRepo && (
       <a

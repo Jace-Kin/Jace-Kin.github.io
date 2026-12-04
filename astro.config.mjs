@@ -52,6 +52,17 @@ export default defineConfig({
   redirects: {
     '/projects': '/about',
   },
+  // 预取：ClientRouter 让站内跳转走客户端路由，但如果不预取，点击后
+  // 才开始请求下一页（实测 /works/ 的 TTFB 约 550ms，用户先白等半秒
+  // 才看到转场）。hover 时预取 HTML，点击时直接换页。
+  //
+  // 用 hover 而不是 viewport：viewport 会在移动端首屏就把所有导航目标
+  // 都请求一遍，流量代价大；hover 在触屏上退化为 pointerdown 前触发，
+  // 成本可控。defaultStrategy 只对站内 link 生效，站外链接不受影响。
+  prefetch: {
+    prefetchAll: false,
+    defaultStrategy: 'hover',
+  },
   // 内容安全策略：限制页面能加载哪些来源的资源、能执行哪些脚本。
   // 以 <meta> 标签输出（GitHub Pages 不支持自定义响应头）。
   // - script-src：'self' + Astro 为每个内联脚本生成的哈希，不含 unsafe-inline

@@ -17,7 +17,9 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(fileURLToPath(import.meta.url), '..', '..');
 const PUBLIC = join(ROOT, 'public');
-const WECHAT = join(PUBLIC, 'wechat');
+// 与 make-webp.mjs 保持一致：处理 wechat（公众号正文图与封面）和
+// works（作品集封面）。
+const SCAN_DIRS = ['wechat', 'works'].map((d) => join(PUBLIC, d));
 const OUT = join(ROOT, 'src', 'data', 'webp-manifest.json');
 
 const webpFiles = [];
@@ -32,11 +34,16 @@ const walk = (dir) => {
   }
 };
 
-try {
-  walk(WECHAT);
-} catch {
-  console.log('public/wechat 不存在，跳过');
-  process.exit(0);
+for (const dir of SCAN_DIRS) {
+  try {
+    walk(dir);
+  } catch {
+    // 目录不存在就跳过（新项目还没放图时不该让构建失败）
+  }
+}
+
+if (webpFiles.length === 0) {
+  console.log('没有找到 WebP 文件，清单为空');
 }
 
 // 用 URL 集合表示，插件里 O(1) 判断
