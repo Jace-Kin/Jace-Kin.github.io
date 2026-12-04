@@ -344,12 +344,18 @@ p {
   display: flex;
   align-items: center;
   justify-content: center;
+  /* 不参与收缩，且文字永不折行。
+     此前只靠 flex 自动收缩，390px 下内容需要 371px、可用 362px，
+     每个 chip 被压掉 1.5px，中文正好在字间断开 —— 变成「首」/「页」
+     上下两行（实测 390px 起就已折行，360px 更明显）。 */
+  flex: 0 0 auto;
   padding: 0.42rem 0.95rem;
   border-radius: 999px;
   color: var(--text-muted);
   font-size: 0.9rem;
   font-weight: 600;
   line-height: normal;
+  white-space: nowrap;
   text-align: center;
   transition: color var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out),
     scale var(--t-fast) var(--ease-spring);
@@ -393,6 +399,7 @@ p {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 auto;
   width: 2.2rem;
   height: 2.2rem;
   padding: 0;
@@ -3279,6 +3286,15 @@ button.icon-button:focus-visible {
   }
 }
 
+/* ───────────── 导航：窄屏压缩 ─────────────
+   6 个文字入口 + 3 个图标 + 1 条分隔线，在 460px 以下开始吃紧。
+   实测预算（屏宽 − 两侧 1rem）：390px→362、375px→347、360px→332。
+   原始需求 371px，所以 390px 只差 9px —— 差得不多，但 flex 收缩
+   会把中文压到逐字折行，观感很差。
+
+   这里按「先压内边距 → 再隐分隔线 → 最后收图标」的顺序渐进省空间，
+   共约 50px，到 360px 为止都是单行完整可点。320px 一档改用横向
+   滑动兜底，不为极窄屏牺牲主流的可读性。 */
 @media (max-width: 460px) {
   .site-nav__pill {
     width: 100%;
@@ -3287,7 +3303,64 @@ button.icon-button:focus-visible {
   }
 
   .site-nav__pill a {
-    padding-inline: 0.7rem;
+    /* 0.7rem → 0.5rem：6 个 chip 共省 21.6px */
+    padding-inline: 0.5rem;
+  }
+
+  /* 分隔线只起视觉分组作用，窄屏下其价值不如那 9.3px 宽 */
+  .site-nav__sep {
+    display: none;
+  }
+
+  /* 2.2rem → 1.85rem：3 个图标共省约 19px，触控目标仍大于
+     44px 下限的一半以上，且图标之间没有相邻误触风险 */
+  .site-nav__pill .site-nav__icon {
+    width: 1.85rem;
+    height: 1.85rem;
+  }
+}
+
+/* 320px 及以下（iPhone SE 一代等）：压缩后仍需 321px，放不下。
+   改为 pill 内部横向滑动，保留全部入口；加两端渐隐暗示可滑。
+   注意：这里的 overflow 只作用于窄屏，桌面端不需要。 */
+@media (max-width: 340px) {
+  .site-nav {
+    /* 让 pill 有完整的可用宽度，滑动区域不被内边距挤掉 */
+    padding-inline: 0.5rem;
+  }
+
+  .site-nav__pill {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    justify-content: flex-start;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    /* 两端淡出，提示内容超出可横向滑动 */
+    -webkit-mask-image: linear-gradient(
+      90deg,
+      transparent 0,
+      #000 0.75rem,
+      #000 calc(100% - 0.75rem),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      90deg,
+      transparent 0,
+      #000 0.75rem,
+      #000 calc(100% - 0.75rem),
+      transparent 100%
+    );
+  }
+
+  .site-nav__pill::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* 滑动容器的定位上下文变了，指示器仍按 offsetLeft 定位，无需改动 */
+  .site-nav__pill a {
+    padding-inline: 0.45rem;
   }
 }
 
