@@ -3452,12 +3452,6 @@ button.icon-button:focus-visible {
   appearance: none;
 }
 
-.site-footer__links a:hover,
-.site-footer__qr:hover {
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
-}
-
 .site-footer__qr:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -3467,7 +3461,14 @@ button.icon-button:focus-visible {
   scale: 0.96;
 }
 
+/* 图标着色：链接、二维码按钮（微信）、静态项都要覆盖。
+   微信那项渲染成 <button class="site-footer__qr">，早前这里只写了
+   `a svg` 和 `.site-footer__item svg`，漏了按钮 —— 它的图标因此
+   落回继承色 var(--text)（黑灰），和其它三个品牌橙不一致。
+   只设 color 就够：Icon.astro 里 brand 图标是 fill="currentColor"、
+   stroke 图标是 stroke="currentColor"，两条路径都跟随 color。 */
 .site-footer__links a svg,
+.site-footer__qr svg,
 .site-footer__item svg {
   color: var(--brand);
 }
@@ -3476,7 +3477,10 @@ button.icon-button:focus-visible {
   color: var(--text-muted);
 }
 
-.site-footer__links a:hover {
+/* 悬停：链接与可点按钮（微信二维码）统一品牌色反馈。
+   静态项 .site-footer__item 不是交互元素，不参与。 */
+.site-footer__links a:hover,
+.site-footer__qr:hover {
   border-color: var(--brand);
   background: var(--brand-soft);
   color: var(--brand);
