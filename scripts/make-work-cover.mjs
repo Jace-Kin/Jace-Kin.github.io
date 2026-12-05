@@ -141,52 +141,41 @@ const LEFT_X1 = 708; // 左栏右边界（统计行止于此）
 const RIGHT_CX = 968; // 图谱中心
 const RIGHT_HALF = 216; // 图谱允许的最大半径（含标签外沿）
 
-// 左栏内容总高由各段间距推导，不写死数字 —— 早先 CONTENT_H 是手填的，
-// 另有一条断言去比对「各段之和」，改间距时两边都要改，容易漏。
-// 现在 CONTENT_H 就是和，不可能对不上。
+// 左栏内容总高由各段间距推导，不写死数字。
 //
-// 墨迹边界（不是基线）：
-//   眉标圆点顶端在基线上 10px；统计行 34px 字的墨迹下沿在基线下约 5px。
-//   按基线算居中会偏 —— 字形墨迹顶端比基线高十几像素，几何中心 ≠ 视觉中心。
-const CARD_W = 302;
-const CARD_H = 88;
-const CARD_GAP = 14;
-const CARD_X0 = LEFT_X0;
-
+// 层级靠「尺度对比 + 留白节奏」，不靠加元素：
+//   主标题 90px（唯一主角）→ 副标题 26px（次要）→ 模块行 21px（安静）
+//   → 空一大段 → 细线 → 数据 32px（页脚组）
+// 段间距分三档：组内 46/62（紧），组间 56（松）。间距差本身就是层级。
+//
+// 早先这里是四张带边框的卡片（每张 6 个元素）+ 刻度带 + 书脊，
+// 元素数量堆到 30 多个，密度上去了但主次全糊 —— 那是堆砌，不是设计。
 const INK_TOP = 10; // 眉标圆点顶端到其基线
-const INK_BOTTOM = 5; // 统计行墨迹下沿到其基线
-const GAP_EB_TITLE = 92;
-const GAP_TITLE_SUB = 50;
-const GAP_SUB_STRIP = 30; // 副标题 → 七维刻度带
-const GAP_STRIP_CARD = 28; // 刻度带 → 卡片
-const GAP_CARD_DIV = 54; // 卡片 → 分隔线
-const GAP_DIV_STAT = 68; // 分隔线 → 统计基线
+const INK_BOTTOM = 6; // 32px 数字墨迹下沿到其基线
+const GAP_EB_TITLE = 96; // 眉标 → 主标题
+const GAP_TITLE_SUB = 46; // 主标题 → 副标题
+const GAP_SUB_MODULES = 62; // 副标题 → 模块行（组内最后一行）
+const GAP_MODULES_RULE = 56; // 模块行 → 分隔线（组间，留大）
+const GAP_RULE_STAT = 52; // 分隔线 → 数据基线
 
 const CONTENT_H =
   INK_TOP +
   GAP_EB_TITLE +
   GAP_TITLE_SUB +
-  GAP_SUB_STRIP +
-  GAP_STRIP_CARD +
-  CARD_H * 2 +
-  CARD_GAP +
-  GAP_CARD_DIV +
-  GAP_DIV_STAT +
+  GAP_SUB_MODULES +
+  GAP_MODULES_RULE +
+  GAP_RULE_STAT +
   INK_BOTTOM;
 
-// 整体偏移：实测左栏墨迹在 2:1 带内偏下，上移后上下留白趋于相等
-// （图谱另有自动校准，见渲染段）。
-const CONTENT_BIAS = -20;
+// 整体偏移由自动校准修正（见渲染段），这里给 0 即可。
+const CONTENT_BIAS = 0;
 const CONTENT_TOP = BAND_CENTER - CONTENT_H / 2 + CONTENT_BIAS;
 const EYEBROW_Y = CONTENT_TOP + INK_TOP;
 const TITLE_Y = EYEBROW_Y + GAP_EB_TITLE;
 const SUBTITLE_Y = TITLE_Y + GAP_TITLE_SUB;
-const STRIP_Y = SUBTITLE_Y + GAP_SUB_STRIP;
-const CARD_Y0 = STRIP_Y + GAP_STRIP_CARD;
-const CARD_BOTTOM = CARD_Y0 + CARD_H * 2 + CARD_GAP;
-
-const DIVIDER_Y = CARD_BOTTOM + GAP_CARD_DIV;
-const STAT_Y = DIVIDER_Y + GAP_DIV_STAT;
+const MODULE_Y = SUBTITLE_Y + GAP_SUB_MODULES;
+const DIVIDER_Y = MODULE_Y + GAP_MODULES_RULE;
+const STAT_Y = DIVIDER_Y + GAP_RULE_STAT;
 const CONTENT_BOTTOM = STAT_Y + INK_BOTTOM;
 
 // ---------- 图谱布局 ----------
@@ -353,13 +342,14 @@ const FONT_MONO = "'JetBrains Mono','Cascadia Mono',Consolas,monospace";
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-// primary 标记主入口（实时监测）：四张卡片完全等价会显得像表格，
-// 给首卡一层极淡的品牌底色 + 品牌描边，制造层级而不打破栅格。
+// 四个模块名做一行安静的文字列表（前面一个小圆点），不再用四张带边框卡片。
+// 卡片版每张有 6 个元素、四张就是 24 个视觉对象，主次全糊；
+// 一行纯文字把同样的信息压成 4 个视觉对象，层级立刻让给标题。
 const modules = [
-  { idx: '01', name: '实时监测', sub: '七维模型', color: C.brand, primary: true },
-  { idx: '02', name: '知识图谱', sub: `${fmt(data.nodes)} 节点`, color: C.teal },
-  { idx: '03', name: '产业洞察', sub: '四维分析', color: C.amber },
-  { idx: '04', name: '小易 AI', sub: '知识库问答', color: C.brand },
+  { name: '实时监测', color: C.brand },
+  { name: '知识图谱', color: C.teal },
+  { name: '产业洞察', color: C.amber },
+  { name: '小易 AI', color: C.brand },
 ];
 
 // 统计行单位用单字，早先「个行业/篇论文/条政策/条关系」四项加起来
@@ -375,16 +365,13 @@ const stats = [
 // 预算自检：越界就中止，不产出会被裁掉或相撞的图
 for (const [label, y] of [
   ['副标题', SUBTITLE_Y],
-  ['卡片底边', CARD_BOTTOM],
+  ['模块行', MODULE_Y],
   ['分隔线', DIVIDER_Y],
   ['统计基线', STAT_Y],
 ]) {
   if (y < SAFE_TOP || y > SAFE_BOTTOM) {
     throw new Error(`布局预算越界：${label} y=${y} 不在安全区 ${SAFE_TOP}..${SAFE_BOTTOM}`);
   }
-}
-if (CARD_X0 + CARD_W * 2 + CARD_GAP > LEFT_X1) {
-  throw new Error(`卡片右边界越出左栏（${CARD_X0 + CARD_W * 2 + CARD_GAP} > ${LEFT_X1}）`);
 }
 
 // 垂直居中：不做基于基线的断言。
@@ -394,94 +381,74 @@ if (CARD_X0 + CARD_W * 2 + CARD_GAP > LEFT_X1) {
 // 基线不等于墨迹（字形顶端高于基线十几像素），所以判断居中只能靠实测：
 // 渲染后的 measureBandGaps 扫全宽量真实墨迹，那才是用户看到的画面。
 
-// 模块图标：24x24 viewBox 的线条图标，语义与四个模块对应。
-// 放在卡片右下角 —— 那里原本是一块空白，是「傻楞」感的主要来源。
-const MODULE_ICONS = [
-  // 01 实时监测：脉冲折线
-  (c) =>
-    `<path d="M2 12h3.4l2.4-6.6 3.6 13.2 2.4-8.2 2 4.6H22" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>`,
-  // 02 知识图谱：三点连线
-  (c) =>
-    `<g fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="5" r="2.3"/><circle cx="5" cy="17.5" r="2.3"/><circle cx="19" cy="17.5" r="2.3"/><path d="M10.7 6.9 6.3 15.4M13.3 6.9l4.4 8.5M7.3 17.5h9.4"/></g>`,
-  // 03 产业洞察：罗盘
-  (c) =>
-    `<g fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="M15.6 8.4 13.7 13.7 8.4 15.6 10.3 10.3Z"/></g>`,
-  // 04 小易 AI：星芒
-  (c) =>
-    `<g fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3.2l1.5 4.2 4.2 1.5-4.2 1.5L11 14.6 9.5 10.4 5.3 8.9l4.2-1.5Z"/><path d="M17.4 14.2l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z"/></g>`,
-];
+// 文本宽度估算：中文按 1em，拉丁字母/数字按 0.55em，空格 0.28em。
+// 只用于排布（不需要像素级准确），但必须单调可靠，否则项与项会挤在一起。
+const textWidth = (s, size) => {
+  let em = 0;
+  for (const ch of s) {
+    if (/[\u4e00-\u9fff]/.test(ch)) em += 1;
+    else if (ch === ' ') em += 0.28;
+    else em += 0.55;
+  }
+  return em * size;
+};
 
-const moduleCards = modules
-  .map((m, i) => {
-    const col = i % 2;
-    const row = Math.floor(i / 2);
-    const x = CARD_X0 + col * (CARD_W + CARD_GAP);
-    const y = CARD_Y0 + row * (CARD_H + CARD_GAP);
-    const iconSize = 26;
-    const cardBg = m.primary ? 'rgba(176,83,43,0.05)' : C.surface;
-    const cardStroke = m.primary ? 'rgba(176,83,43,0.32)' : C.line;
+// 模块行：小圆点 + 模块名，一行排开。
+// 圆点用品牌色系区分，替代原先卡片顶部的四色条 —— 保留色彩节奏，
+// 但只剩 4 个小点，不再是 4 条粗色块。
+const MODULE_SIZE = 21;
+const MODULE_DOT_R = 4;
+const MODULE_DOT_GAP = 11;
+const MODULE_ITEM_GAP = 38;
+
+let moduleX = LEFT_X0;
+const moduleRow = modules
+  .map((m) => {
+    const x = moduleX;
+    moduleX += MODULE_DOT_R * 2 + MODULE_DOT_GAP + textWidth(m.name, MODULE_SIZE) + MODULE_ITEM_GAP;
     return `
-  <g transform="translate(${x},${y})">
-    <rect width="${CARD_W}" height="${CARD_H}" rx="16" fill="${cardBg}" stroke="${cardStroke}" stroke-width="${m.primary ? 2 : 1.5}"/>
-    <rect x="0" y="0" width="${CARD_W}" height="4" rx="2" fill="${m.color}"/>
-
-    <!-- 元信息行：序号 + 右侧指标，下方一条极淡的分隔线把它与模块名分层。
-         线止于 240：右下角图标从 254 起、纵向 42..68，线若画到卡宽会横穿图标。 -->
-    <text x="22" y="36" font-family="${FONT_MONO}" font-size="18" font-weight="600" fill="${C.faint}" letter-spacing="1.5">${m.idx}</text>
-    <line x1="52" y1="31" x2="86" y2="31" stroke="${C.line}" stroke-width="1.5"/>
-    <text x="${CARD_W - 22}" y="36" font-family="${FONT_MONO}" font-size="17" fill="${C.faint}" text-anchor="end">${esc(m.sub)}</text>
-    <line x1="22" y1="48" x2="240" y2="48" stroke="${C.line}" stroke-width="1" opacity="0.85"/>
-
-    <text x="22" y="76" font-family="${FONT_SANS}" font-size="29" font-weight="700" fill="${C.ink}">${esc(m.name)}</text>
-
-    <!-- 图标落在右下角空白处，撑住卡片右侧 -->
-    <g transform="translate(${CARD_W - 22 - iconSize},${CARD_H - 20 - iconSize})" opacity="0.62">
-      <svg width="${iconSize}" height="${iconSize}" viewBox="0 0 24 24">${MODULE_ICONS[i](m.color)}</svg>
-    </g>
+  <g>
+    <circle cx="${(x + MODULE_DOT_R).toFixed(1)}" cy="${MODULE_Y - 7}" r="${MODULE_DOT_R}" fill="${m.color}"/>
+    <text x="${(x + MODULE_DOT_R * 2 + MODULE_DOT_GAP).toFixed(1)}" y="${MODULE_Y}" font-family="${FONT_SANS}" font-size="${MODULE_SIZE}" fill="${C.muted}">${esc(m.name)}</text>
   </g>`;
   })
   .join('');
 
-// 统计行：数字 34px（缩略图约 9.7px，仍可读）。
-// 关键：按各项「估算宽度」累加排布，不固定步长。
-// 早先用固定步长 159px，但实测「70,349 篇论文」实际宽 230px，
-// 导致后两项 gap 只剩 10px、几乎贴在一起（渲染后像素测量证实）。
-const STAT_NUM_SIZE = 34;
-const STAT_UNIT_SIZE = 20;
-const STAT_GAP_MIN = 26; // 项与项之间的最小留白
+// 模块行右端不得越过左栏
+if (moduleX - MODULE_ITEM_GAP > LEFT_X1) {
+  throw new Error(`模块行溢出左栏：右端 ${moduleX - MODULE_ITEM_GAP} > ${LEFT_X1}`);
+}
+
+// 统计行：数字 32px（缩略图约 9px，可读）。
+// 排布按各项估算宽度累加，不固定步长 —— 早先用固定步长 159px，
+// 但「70,349 论文」实际宽 230px，后两项 gap 只剩 10px（像素测量证实）。
+//
+// 不再加项间竖线：四项之间留 34px 空白 + 上方一条细线，分隔已经够了，
+// 竖线属多余装饰（用户反馈「排得太满」时去掉的正是这类元素）。
+const STAT_NUM_SIZE = 32;
+const STAT_UNIT_SIZE = 17;
+const STAT_GAP_MIN = 34;
 
 // 估算宽度：等宽数字每字约 0.6em，中文每字 1em，逗号 0.3em
 const measureStat = (s) => {
   let w = 0;
   for (const ch of s.v) w += ch === ',' ? 0.3 : 0.6;
   w *= STAT_NUM_SIZE;
-  w += 6; // dx
+  w += 7; // dx
   w += s.u.length * STAT_UNIT_SIZE;
   return Math.ceil(w);
 };
 
 let statX = LEFT_X0;
-const statSpans = [];
 const statItems = stats
   .map((s) => {
     const w = measureStat(s);
     const x = statX;
-    statSpans.push({ x, w });
     statX += w + STAT_GAP_MIN;
     return `
-  <text x="${x}" y="${STAT_Y}" font-family="${FONT_MONO}" font-size="${STAT_NUM_SIZE}" font-weight="700" fill="${s.brand ? C.brand : C.ink}">${s.v}<tspan font-family="${FONT_SANS}" font-size="${STAT_UNIT_SIZE}" font-weight="400" fill="${C.muted}" dx="6">${s.u}</tspan></text>`;
+  <text x="${x}" y="${STAT_Y}" font-family="${FONT_MONO}" font-size="${STAT_NUM_SIZE}" font-weight="700" fill="${s.brand ? C.brand : C.ink}">${s.v}<tspan font-family="${FONT_SANS}" font-size="${STAT_UNIT_SIZE}" font-weight="400" fill="${C.muted}" dx="7">${s.u}</tspan></text>`;
   })
   .join('');
-
-// 统计项之间的细竖线：把四个数字分成四段，缩略图上也读得出「这是四项指标」
-// 而不是一串连着的数字。
-const statDividers = statSpans
-  .slice(1)
-  .map(
-    (s) =>
-      `<line x1="${(s.x - STAT_GAP_MIN / 2).toFixed(1)}" y1="${STAT_Y - 26}" x2="${(s.x - STAT_GAP_MIN / 2).toFixed(1)}" y2="${STAT_Y + 3}" stroke="${C.line}" stroke-width="1.5"/>`,
-  )
-  .join('\n    ');
 
 // 统计行右端不得越过左栏（否则会与图谱相撞）
 const statRight = statX - STAT_GAP_MIN;
@@ -592,56 +559,32 @@ const buildSvg = ({ graphShift = 0, leftShift = 0, withDust = true } = {}) => `<
     <text x="${hub.x}" y="${hub.y + 9}" font-family="${FONT_SANS}" font-size="25" font-weight="700" fill="#ffffff" text-anchor="middle">产业</text>
   </g>
 
-  <!-- 左栏整体：带平移，渲染后按实测墨迹中心自动校准（与图谱同一机制）。
-       左栏含书脊/标题/刻度带/卡片/统计，整组平移可避免逐项调坐标。 -->
+  <!-- 左栏整体：带平移，渲染后按实测墨迹中心自动校准（与图谱同一机制）。 -->
   <g transform="translate(0,${leftShift})">
 
-  <!-- 左侧书脊：竖排等宽小字，给左栏一个「被排版过」的边框感 -->
-  <g transform="translate(44,${BAND_CENTER}) rotate(-90)">
-    <text x="0" y="0" font-family="${FONT_MONO}" font-size="18" letter-spacing="3.4" fill="${C.faint}" opacity="0.8" text-anchor="middle">INDUSTRY DATA PLATFORM · 2026</text>
-  </g>
-
-  <!-- 左上：标题区 -->
+  <!-- 标题区。只有三行：眉标、主标题、副标题 —— 层级靠字号差（21/90/26），
+       不靠加线加框。 -->
   <g>
     <rect x="${LEFT_X0}" y="${EYEBROW_Y - 13}" width="10" height="10" rx="5" fill="${C.brand}"/>
     <text x="${LEFT_X0 + 22}" y="${EYEBROW_Y}" font-family="${FONT_MONO}" font-size="21" font-weight="600" fill="${C.brand}" letter-spacing="3.2">INDUSTRY INTELLIGENCE</text>
-    <!-- 眉标右侧引线 + 模块数：把标题行与栏宽绑在一起，避免左侧文字「悬空」。
-         引线止于 576 —— 右对齐的「04 MODULES」约从 594 起，留 18px 间隙，
-         否则线会穿过文字（这类重叠在缩略图上看不出来，必须按字宽算）。 -->
-    <line x1="452" y1="${EYEBROW_Y - 6}" x2="576" y2="${EYEBROW_Y - 6}" stroke="${C.line}" stroke-width="1.5"/>
-    <text x="${LEFT_X1}" y="${EYEBROW_Y}" font-family="${FONT_MONO}" font-size="15" letter-spacing="2.4" fill="${C.faint}" text-anchor="end">04 MODULES</text>
+    <!-- 眉标右侧一条引线：把标题行与栏宽绑在一起。只此一条，
+         不再叠「04 MODULES」标签和标题引导线（那三条线是上一版「排太满」的来源之一）。 -->
+    <line x1="452" y1="${EYEBROW_Y - 6}" x2="${LEFT_X1}" y2="${EYEBROW_Y - 6}" stroke="${C.line}" stroke-width="1.5"/>
 
-    <text x="${LEFT_X0}" y="${TITLE_Y}" font-family="${FONT_SANS}" font-size="84" font-weight="700" fill="${C.ink}" letter-spacing="-2">产业数据平台</text>
-    <!-- 标题右侧引导线：与主标题同基线略上，收住大字的视觉重量 -->
-    <line x1="592" y1="${TITLE_Y - 26}" x2="${LEFT_X1}" y2="${TITLE_Y - 26}" stroke="${C.line}" stroke-width="1.5"/>
+    <text x="${LEFT_X0}" y="${TITLE_Y}" font-family="${FONT_SANS}" font-size="90" font-weight="700" fill="${C.ink}" letter-spacing="-2.4">产业数据平台</text>
 
-    <text x="${LEFT_X0}" y="${SUBTITLE_Y}" font-family="${FONT_SANS}" font-size="29" fill="${C.muted}">洞察产业脉搏，预见未来趋势</text>
+    <text x="${LEFT_X0}" y="${SUBTITLE_Y}" font-family="${FONT_SANS}" font-size="26" fill="${C.muted}">洞察产业脉搏，预见未来趋势</text>
   </g>
 
-  <!-- 七维刻度带：产品的「七维分析模型」是真实概念，用刻度尺形式呈现，
-       让副标题与卡片之间不再是空白。 -->
+  <!-- 四模块：一行安静的圆点 + 名称 -->
   <g>
-    <text x="${LEFT_X0}" y="${STRIP_Y}" font-family="${FONT_MONO}" font-size="14" letter-spacing="1.6" fill="${C.muted}">分析维度</text>
-    <line x1="150" y1="${STRIP_Y + 11}" x2="${LEFT_X1}" y2="${STRIP_Y + 11}" stroke="${C.line}" stroke-width="1.2"/>
-    ${['POL', 'IND', 'TEC', 'CAP', 'POP', 'GEO', 'CST']
-      .map((d, i) => {
-        const x = 158 + i * 56;
-        return `
-    <line x1="${x}" y1="${STRIP_Y + 4}" x2="${x}" y2="${STRIP_Y + 11}" stroke="${C.brand}" stroke-width="1.6" opacity="0.55"/>
-    <text x="${x}" y="${STRIP_Y}" font-family="${FONT_MONO}" font-size="14" letter-spacing="1.6" fill="${C.faint}" text-anchor="middle">${d}</text>`;
-      })
-      .join('')}
+    ${moduleRow}
   </g>
 
-  <!-- 中部：四模块卡片 -->
-  <g>
-    ${moduleCards}
-  </g>
-
-  <!-- 底部：真实数据（分隔线只画到图谱区左侧，不横穿节点） -->
+  <!-- 底部：真实数据。一条细线把「数据」与上面的标题组分隔开，
+       间距靠 GAP_MODULES_RULE 留出，不再叠项间竖线。 -->
   <g>
     <line x1="${LEFT_X0}" y1="${DIVIDER_Y}" x2="${LEFT_X1}" y2="${DIVIDER_Y}" stroke="${C.line}" stroke-width="1.5"/>
-    ${statDividers}
     ${statItems}
   </g>
 
