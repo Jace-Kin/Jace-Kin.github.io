@@ -562,18 +562,27 @@ const buildSvg = ({ graphShift = 0, leftShift = 0, withDust = true } = {}) => `<
   <!-- 左栏整体：带平移，渲染后按实测墨迹中心自动校准（与图谱同一机制）。 -->
   <g transform="translate(0,${leftShift})">
 
-  <!-- 标题区。只有三行：眉标、主标题、副标题 —— 层级靠字号差（21/90/26），
-       不靠加线加框。 -->
+  <!-- 标题区：靠字重/颜色对比与编辑式细节建立设计感，不靠加框加线。
+       设计手法：
+       1) 眉标用编号方块（01）而非圆点，编辑设计惯例，比圆点更有"期刊感"
+       2) 主标题双色：墨色实心 + 品牌橙实心，唯一焦点，零额外元素
+       3) 副标题前置 citation bar（品牌色竖线）， editorial 常用
+       4) 标题右端 /// 是产品 Ticker.tsx 里真实的 seq 标记，取自产品本身 -->
   <g>
-    <rect x="${LEFT_X0}" y="${EYEBROW_Y - 13}" width="10" height="10" rx="5" fill="${C.brand}"/>
-    <text x="${LEFT_X0 + 22}" y="${EYEBROW_Y}" font-family="${FONT_MONO}" font-size="21" font-weight="600" fill="${C.brand}" letter-spacing="3.2">INDUSTRY INTELLIGENCE</text>
-    <!-- 眉标右侧一条引线：把标题行与栏宽绑在一起。只此一条，
-         不再叠「04 MODULES」标签和标题引导线（那三条线是上一版「排太满」的来源之一）。 -->
+    <rect x="${LEFT_X0}" y="${EYEBROW_Y - 20}" width="26" height="26" rx="5" fill="${C.brand}"/>
+    <text x="${LEFT_X0 + 13}" y="${EYEBROW_Y - 1}" font-family="${FONT_MONO}" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">01</text>
+    <text x="${LEFT_X0 + 38}" y="${EYEBROW_Y}" font-family="${FONT_MONO}" font-size="20" font-weight="600" fill="${C.brand}" letter-spacing="3">INDUSTRY INTELLIGENCE</text>
     <line x1="452" y1="${EYEBROW_Y - 6}" x2="${LEFT_X1}" y2="${EYEBROW_Y - 6}" stroke="${C.line}" stroke-width="1.5"/>
 
-    <text x="${LEFT_X0}" y="${TITLE_Y}" font-family="${FONT_SANS}" font-size="90" font-weight="700" fill="${C.ink}" letter-spacing="-2.4">产业数据平台</text>
+    <!-- 双色主标题：一个 text 内用 tspan 分色，避免两个 text 之间出现字距误差 -->
+    <text x="${LEFT_X0}" y="${TITLE_Y}" font-family="${FONT_SANS}" font-size="90" font-weight="700" letter-spacing="-2.4"><tspan fill="${C.ink}">产业数据</tspan><tspan fill="${C.brand}">平台</tspan></text>
 
-    <text x="${LEFT_X0}" y="${SUBTITLE_Y}" font-family="${FONT_SANS}" font-size="26" fill="${C.muted}">洞察产业脉搏，预见未来趋势</text>
+    <!-- 标题右端标记：/// 取自产品 Ticker 的分隔符，不与标题相撞（标题右端约 598） -->
+    <text x="${LEFT_X1}" y="${TITLE_Y - 52}" font-family="${FONT_MONO}" font-size="22" font-weight="700" fill="${C.brand}" opacity="0.55" text-anchor="end" letter-spacing="4">///</text>
+
+    <!-- 副标题：citation bar + 文字 -->
+    <rect x="${LEFT_X0}" y="${SUBTITLE_Y - 20}" width="3" height="22" rx="1.5" fill="${C.brand}"/>
+    <text x="${LEFT_X0 + 18}" y="${SUBTITLE_Y}" font-family="${FONT_SANS}" font-size="26" fill="${C.muted}">洞察产业脉搏，预见未来趋势</text>
   </g>
 
   <!-- 四模块：一行安静的圆点 + 名称 -->
