@@ -473,6 +473,36 @@ const measureGraphCenter = async (file) => {
   return (top + bot) / 2;
 };
 
+// 导出图谱几何给动画层（src/components/WorkCover.astro）。
+//
+// 为什么必须同源：早先动画层里的光点坐标是手填的旧版图谱几何
+// （中心 968,314 / 5 个内圈节点），而封面重构后图谱居中在 (640,410)、
+// 6 个内圈节点 —— 光点落在空白处，动画与图谱完全无关。
+// 现在脚本生成封面时一并导出真实节点/边，动画层直接读同一份数据，
+// 以后改图谱布局，动画自动跟着走，不会再错位。
+const graphData = {
+  viewBox: [W, H],
+  hub: { x: +hub.x.toFixed(1), y: +hub.y.toFixed(1), r: hub.r },
+  // 只导出带标签的节点（内圈 + 外圈），节点点亮动画落在这些实体上
+  nodes: [...inner, ...outer].map((n) => ({
+    x: +n.x.toFixed(1),
+    y: +n.y.toFixed(1),
+    r: n.r,
+    kind: n.kind,
+  })),
+  // 边用于「信号沿连线流动」动画。全量导出，由动画层挑代表性的子集，
+  // 避免封面缩略图上一时跑太多脉冲。
+  edges: edges.map((e) => ({
+    x1: +e.a.x.toFixed(1),
+    y1: +e.a.y.toFixed(1),
+    x2: +e.b.x.toFixed(1),
+    y2: +e.b.y.toFixed(1),
+  })),
+};
+const graphDataPath = join(ROOT, 'src/data/work-cover-graph.json');
+writeFileSync(graphDataPath, JSON.stringify(graphData, null, 2), 'utf8');
+process.stdout.write(`图谱几何已导出：${graphDataPath.replace(ROOT, '.')}\n`);
+
 const svg = buildSvg();
 await renderTo(svg, OUT);
 const gaps = await measureInk(OUT);

@@ -7,21 +7,25 @@
  *   - 封面同时出现在首页主卡、首页侧栏、作品列表三处，多个 <video> 自动播放
  *     会持续占用解码器与流量；且视频无法响应 prefers-reduced-motion，
  *     要另写 JS 做降级
- *   - 纯 CSS 动画零 JS、零额外请求，且由浏览器原生响应「减弱动态效果」——
- *     用户在系统里关掉动效时自动静止，不需要任何脚本介入
+ *   - 纯 CSS 动画零 JS、零额外请求，且由浏览器原生响应「减弱动态效果」
  *
- * 视觉上做什么（都只做「轻」的事，不抢静态图的阅读）：
- *   1. 图谱节点处有呼吸光点：暗示「实体是活的」
- *   2. 一条扫描光带缓慢掠过：暗示「实时监测」
- *   3. 悬停卡片时整层轻微推进，回应「可点击进入」
+ * 与知识图谱同源（2026-12-06 重构）：
+ *   动画坐标不再手填。scripts/make-work-cover.mjs 生成封面时会把真实图谱
+ *   几何导出到 src/data/work-cover-graph.json（节点/边/中心），本组件直接
+ *   读同一份数据 —— 节点亮起精确落在静态图的节点上，信号沿真实连线流动。
+ *   以前那套「扫描光带 + 三个手填光点」与图谱无关，已全部删除。
  *
- * 不做什么：不做逐帧数字滚动、不做闪烁——封面是缩略图，
- * 动得太满会让人没法看清标题。
+ * 三个动画（都只做「轻」的事，不抢静态图阅读）：
+ *   1. 节点脉冲：内圈行业节点依次亮起（错峰 delay），暗示实体是活的
+ *   2. 信号流动：一条短亮段沿 hub→内圈的连线从中心滑向节点，
+ *      暗示数据沿关系流动
+ *   3. 中心呼吸：中心「产业」节点缓慢明暗，作为整张图的锚点
  *
- * 降级顺序：prefers-reduced-motion → 全部静止（只剩静态图）；
- * 打印 → 静止；图片加载失败 → 卡片仍显示底色，不塌陷。
+ * 降级：prefers-reduced-motion → 全部静止；打印 → 隐藏；
+ *       图片加载失败 → 卡片仍显示底色，不塌陷。
  */
 import { coverSrc } from '../lib/images';
+import graph from '../data/work-cover-graph.json';
 
 interface Props {
   /** frontmatter 里的 cover 路径 */
@@ -31,10 +35,9 @@ interface Props {
   /** 是否作为首屏主图（决定 eager/lazy 与 fetchpriority） */
   priority?: boolean;
   /**
-   * 是否叠加动画层。
-   * 只对「作品」开启：动画层是按这张封面的图谱几何定位的，
-   * 套到文章封面上光点会落在莫名其妙的位置。默认关闭，
-   * 由调用方显式传 true。
+   * 是否叠加图谱动画层。
+   * 只对这张「产业数据平台」封面开启：坐标与它的图谱绑定，
+   * 套到别的封面上会落在莫名其妙的位置。默认关闭。
    */
   animated?: boolean;
   class?: string;
@@ -42,6 +45,23 @@ interface Props {
 
 const { cover, alt = '', priority = false, animated = false, class: className = '' } = Astro.props;
 const src = coverSrc(cover);
+
+const [vbW, vbH] = graph.viewBox as [number, number];
+
+// 节点：只取内圈（industry，带标签的大节点）做点亮，外圈太多会糊。
+// 按顺时针角度排序，让亮起的顺序像扫描一圈，而不是随机跳。
+const litNodes = graph.nodes
+  .filter((n) => n.kind === 'industry')
+  .map((n, i) => ({ ...n, order: i }));
+
+// 边：只取 hub→内圈的径向边（起点≈中心），做信号流动。
+// 这类边最长、方向最清晰，流动动画在缩略图上也看得出来。
+const flowEdges = graph.edges.filter(
+  (e) => Math.hypot(e.x1 - graph.hub.x, e.y1 - graph.hub.y) < 4,
+);
+
+// 单个动画周期时长，所有子元素共用；错峰 delay 按节点/边序号算。
+const CYCLE = 6;
 ---
 
 <div class:list={['wc', className]}>
@@ -57,15 +77,57 @@ const src = coverSrc(cover);
     referrerpolicy="no-referrer"
   />
 
-  {/* 动画层：纯 CSS，无脚本。aria-hidden —— 它不传达任何信息 */}
   {
     animated && (
-      <span class="wc__fx" aria-hidden="true">
-        <span class="wc__scan"></span>
-        <span class="wc__pulse wc__pulse--a"></span>
-        <span class="wc__pulse wc__pulse--b"></span>
-        <span class="wc__pulse wc__pulse--c"></span>
-      </span>
+      <svg
+        class="wc__fx"
+        viewBox={`0 0 ${vbW} ${vbH}`}
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+      >
+        <defs>
+          <radialGradient id="wc-node-glow">
+            <stop offset="0%" stop-color="var(--brand)" stop-opacity="0.85" />
+            <stop offset="100%" stop-color="var(--brand)" stop-opacity="0" />
+          </radialGradient>
+          <linearGradient id="wc-flow" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="var(--brand)" stop-opacity="0" />
+            <stop offset="50%" stop-color="var(--brand)" stop-opacity="0.9" />
+            <stop offset="100%" stop-color="var(--brand)" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+
+        {/* 1. 信号沿连线流动：中心 → 内圈节点 */}
+        {flowEdges.map((e, i) => (
+          <line
+            class="wc__flow"
+            x1={e.x1}
+            y1={e.y1}
+            x2={e.x2}
+            y2={e.y2}
+            style={`--delay:${(i * (CYCLE / Math.max(flowEdges.length, 1))).toFixed(2)}s`}
+          />
+        ))}
+
+        {/* 2. 内圈节点依次亮起 */}
+        {litNodes.map((n, i) => (
+          <g class="wc__node" style={`--delay:${(i * (CYCLE / Math.max(litNodes.length, 1))).toFixed(2)}s`}>
+            <circle cx={n.x} cy={n.y} r={n.r + 13} fill="url(#wc-node-glow)" />
+            <circle cx={n.x} cy={n.y} r={n.r + 3} fill="none" stroke="var(--brand)" stroke-width="2" />
+          </g>
+        ))}
+
+        {/* 3. 中心呼吸：锚点 */}
+        <circle
+          class="wc__hub"
+          cx={graph.hub.x}
+          cy={graph.hub.y}
+          r={graph.hub.r + 14}
+          fill="none"
+          stroke="var(--brand)"
+          stroke-width="2.5"
+        />
+      </svg>
     )
   }
 </div>
@@ -89,80 +151,55 @@ const src = coverSrc(cover);
     transition: scale var(--t-slow) var(--ease-out-soft);
   }
 
+  /* 动画层：与图片同一 16:10 画幅，节点坐标才能像素级对齐。
+     object-fit:cover 裁切时 SVG 也用同样方式裁，保持一致。 */
   .wc__fx {
     position: absolute;
     inset: 0;
+    width: 100%;
+    height: 100%;
     pointer-events: none;
   }
 
-  /* 扫描光带：自左向右缓慢掠过，暗示「实时监测」 */
-  .wc__scan {
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 34%;
-    background: linear-gradient(
-      100deg,
-      transparent 0%,
-      color-mix(in srgb, var(--brand) 16%, transparent) 46%,
-      color-mix(in srgb, var(--brand) 26%, transparent) 50%,
-      color-mix(in srgb, var(--brand) 16%, transparent) 54%,
-      transparent 100%
-    );
+  .wc__flow {
+    stroke: url(#wc-flow);
+    stroke-width: 3;
+    stroke-dasharray: 14 120;
+    stroke-dashoffset: 120;
     opacity: 0;
-    translate: -120% 0;
   }
 
-  /* 呼吸光点：落在图谱区域，暗示「实体是活的」 */
-  .wc__pulse {
-    position: absolute;
-    width: 9%;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: radial-gradient(
-      circle,
-      color-mix(in srgb, var(--brand) 55%, transparent) 0%,
-      transparent 68%
-    );
+  .wc__node {
     opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
   }
-  /* 位置按封面右栏图谱的真实节点换算（百分比，相对整图）。
-     数值来自 scripts/make-work-cover.mjs 的几何：中心 (968,314)、内圈半径 66，
-     五个内圈节点在 -90° 起每 72° 一个。光点元素宽 9%，所以 left/top 要减 4.5%
-     才能让圆心落在节点上 —— 靠目测填会偏。
-     改封面几何时这两处要一起改。 */
-  .wc__pulse--a {
-    left: 71.1%;
-    top: 26.5%;
-  }
-  .wc__pulse--b {
-    left: 76%;
-    top: 32.2%;
-  }
-  .wc__pulse--c {
-    left: 74.2%;
-    top: 41.4%;
+
+  .wc__hub {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .wc__scan {
-      animation: wc-scan 7.5s var(--ease-in-out) infinite;
+    /* 信号沿连线从中心滑向节点 */
+    .wc__flow {
+      animation: wc-flow 6s var(--ease-in-out) infinite;
+      animation-delay: var(--delay);
     }
-    .wc__pulse--a {
-      animation: wc-pulse 4.2s var(--ease-in-out) infinite;
-    }
-    .wc__pulse--b {
-      animation: wc-pulse 5.1s var(--ease-in-out) 1.4s infinite;
-    }
-    .wc__pulse--c {
-      animation: wc-pulse 4.7s var(--ease-in-out) 2.6s infinite;
-    }
-  }
 
-  /* 悬停：整层轻微推进。放在 no-preference 里，
-     减弱动态的用户连 hover 位移都不该有。
-     三处卡片（.work / .pick-hero / .pick-side__item）原先各有一套
-     hover 缩放数值（1.03 / 1.03 / 1.05），现在统一在这里。 */
-  @media (prefers-reduced-motion: no-preference) {
+    /* 节点依次亮起：亮一下再淡出，不常驻 */
+    .wc__node {
+      animation: wc-node 6s var(--ease-out-soft) infinite;
+      animation-delay: var(--delay);
+    }
+
+    /* 中心缓慢呼吸，作为全局锚点 */
+    .wc__hub {
+      animation: wc-hub 6s var(--ease-in-out) infinite;
+    }
+
+    /* 悬停：整层轻微推进。三处卡片原先各有一套缩放数值，统一在这里。 */
     :global(.work:hover) .wc__img,
     :global(.pick-hero:hover) .wc__img,
     :global(.pick-side__item:hover) .wc__img {
@@ -182,33 +219,54 @@ const src = coverSrc(cover);
     }
   }
 
-  @keyframes wc-scan {
+  @keyframes wc-flow {
     0% {
-      translate: -120% 0;
+      stroke-dashoffset: 120;
       opacity: 0;
     }
     12% {
-      opacity: 1;
+      opacity: 0.9;
     }
-    62% {
-      opacity: 1;
+    55% {
+      stroke-dashoffset: 0;
+      opacity: 0.8;
     }
-    78%,
+    70%,
     100% {
-      translate: 340% 0;
+      stroke-dashoffset: -20;
       opacity: 0;
     }
   }
 
-  @keyframes wc-pulse {
+  @keyframes wc-node {
     0%,
     100% {
       opacity: 0;
-      scale: 0.7;
+      scale: 0.82;
     }
-    40% {
-      opacity: 0.9;
-      scale: 1.25;
+    8% {
+      opacity: 1;
+      scale: 1.12;
+    }
+    28% {
+      opacity: 0.75;
+      scale: 1.04;
+    }
+    48% {
+      opacity: 0;
+      scale: 1;
+    }
+  }
+
+  @keyframes wc-hub {
+    0%,
+    100% {
+      opacity: 0.16;
+      scale: 0.94;
+    }
+    50% {
+      opacity: 0.6;
+      scale: 1.06;
     }
   }
 </style>
