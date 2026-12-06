@@ -490,13 +490,15 @@ const graphData = {
     r: n.r,
     kind: n.kind,
   })),
-  // 边用于「信号沿连线流动」动画。全量导出，由动画层挑代表性的子集，
-  // 避免封面缩略图上一时跑太多脉冲。
+  // 边带层级导出：tier 0 = 中心直连，tier 1 = 二级连接。
+  // 动画层据此做「由内向外逐层生长」（Awwwards / Levo 的 progressive
+  // connection 手法），而不是让光点沿边乱跑。
   edges: edges.map((e) => ({
     x1: +e.a.x.toFixed(1),
     y1: +e.a.y.toFixed(1),
     x2: +e.b.x.toFixed(1),
     y2: +e.b.y.toFixed(1),
+    tier: Math.hypot(e.a.x - hub.x, e.a.y - hub.y) < 4 ? 0 : 1,
   })),
 };
 const graphDataPath = join(ROOT, 'src/data/work-cover-graph.json');

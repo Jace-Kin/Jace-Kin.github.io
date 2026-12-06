@@ -1,44 +1,32 @@
 ---
 /**
- * 作品封面的动画层。
+ * 作品封面的动画层 —— 知识图谱「构建过程」动画。
  *
- * 为什么是「图片 + CSS 动画层」而不是 <video> 或 iframe：
- *   - CSP 里 frame-src 'none'，iframe 直接不可用
- *   - 封面同时出现在首页主卡、首页侧栏、作品列表三处，多个 <video> 自动播放
- *     会持续占用解码器与流量；且视频无法响应 prefers-reduced-motion，
- *     要另写 JS 做降级
- *   - 纯 CSS 动画零 JS、零额外请求，且由浏览器原生响应「减弱动态效果」
+ * 设计来源（Awwwards 案例研究）：
+ *   - Levo Studio / System Diagram: Sequential Node & Connector Draw
+ *     节点与连线依次绘制，像系统图在眼前被构建
+ *   - Levo Studio / Four-Node Cluster: Progressive Connection
+ *     连接从中心一圈圈向外生长
+ *   - KIM SEUNGHYUK / Galaxy Nodes: 星座式节点，中心是引力源
  *
- * 与知识图谱同源（2026-12-06 重构）：
- *   动画坐标不再手填。scripts/make-work-cover.mjs 生成封面时会把真实图谱
- *   几何导出到 src/data/work-cover-graph.json（节点/边/中心），本组件直接
- *   读同一份数据 —— 节点亮起精确落在静态图的节点上，信号沿真实连线流动。
- *   以前那套「扫描光带 + 三个手填光点」与图谱无关，已全部删除。
+ * 为什么不用「流光沿边跑 + 节点闪烁」：
+ *   那套把图谱当轨道，光只是经过，没表达节点与连线的生成关系。
+ *   现在按「中心涟漪 → 连线生长 → 节点接入」的顺序，表达知识网络
+ *   正在被建立 —— 这才是知识图谱的语义。
  *
- * 三个动画（都只做「轻」的事，不抢静态图阅读）：
- *   1. 节点脉冲：内圈行业节点依次亮起（错峰 delay），暗示实体是活的
- *   2. 信号流动：一条短亮段沿 hub→内圈的连线从中心滑向节点，
- *      暗示数据沿关系流动
- *   3. 中心呼吸：中心「产业」节点缓慢明暗，作为整张图的锚点
+ * 与封面同源：坐标读 scripts/make-work-cover.mjs 导出的真实图谱几何
+ *   （src/data/work-cover-graph.json），像素级对齐静态图，改布局自动跟随。
  *
- * 降级：prefers-reduced-motion → 全部静止；打印 → 隐藏；
- *       图片加载失败 → 卡片仍显示底色，不塌陷。
+ * 纯 CSS、零 JS、零额外请求；prefers-reduced-motion 下全部静止。
  */
 import { coverSrc } from '../lib/images';
 import graph from '../data/work-cover-graph.json';
 
 interface Props {
-  /** frontmatter 里的 cover 路径 */
   cover: string;
-  /** 图片替代文本；装饰性图片传空串 */
   alt?: string;
-  /** 是否作为首屏主图（决定 eager/lazy 与 fetchpriority） */
   priority?: boolean;
-  /**
-   * 是否叠加图谱动画层。
-   * 只对这张「产业数据平台」封面开启：坐标与它的图谱绑定，
-   * 套到别的封面上会落在莫名其妙的位置。默认关闭。
-   */
+  /** 只对这张图谱封面开启：坐标与它的图谱绑定 */
   animated?: boolean;
   class?: string;
 }
@@ -47,21 +35,56 @@ const { cover, alt = '', priority = false, animated = false, class: className = 
 const src = coverSrc(cover);
 
 const [vbW, vbH] = graph.viewBox as [number, number];
+const CYCLE = 9; // 一轮构建周期
 
-// 节点：只取内圈（industry，带标签的大节点）做点亮，外圈太多会糊。
-// 按顺时针角度排序，让亮起的顺序像扫描一圈，而不是随机跳。
-const litNodes = graph.nodes
-  .filter((n) => n.kind === 'industry')
-  .map((n, i) => ({ ...n, order: i }));
-
-// 边：只取 hub→内圈的径向边（起点≈中心），做信号流动。
-// 这类边最长、方向最清晰，流动动画在缩略图上也看得出来。
-const flowEdges = graph.edges.filter(
-  (e) => Math.hypot(e.x1 - graph.hub.x, e.y1 - graph.hub.y) < 4,
+// 按到中心的距离给节点排序：内圈先接入，外圈后接入。
+// 这样「网络由内向外生长」的顺序是真实的，不是随机跳。
+const hub = graph.hub;
+const nodes = [...graph.nodes].sort(
+  (a, b) => Math.hypot(a.x - hub.x, a.y - hub.y) - Math.hypot(b.x - hub.y, b.y - hub.y),
 );
 
-// 单个动画周期时长，所有子元素共用；错峰 delay 按节点/边序号算。
-const CYCLE = 6;
+// 边按 tier 分组：tier 0 中心直连先画，tier 1 二级后画。
+// 同层内按角度排序，让生长像一圈圈扫描而不是乱序。
+const angle = (e: { x1: number; y1: number; x2: number; y2: number }) =>
+  Math.atan2(e.y2 - hub.y, e.x2 - hub.x);
+const edges = [...graph.edges].sort(
+  (a, b) => a.tier - b.tier || angle(a) - angle(b),
+);
+
+// 每层起点在整个周期中的位置：中心涟漪先走一段，再开始画线
+const TIER_START = [0.16, 0.42];
+const TIER_SPAN = [0.28, 0.4];
+// 用排序后的下标计算延迟：indexOf 比较对象引用不可靠
+// （filter 每次生成新数组，对象身份在模板里可能丢失）。
+const tierIndex = new Map<number, number>();
+const tierCount = edges.reduce((m, e) => m.set(e.tier, (m.get(e.tier) || 0) + 1), new Map<number, number>());
+const edgeDelay = (edge: (typeof edges)[number], index: number) => {
+  const t = edge.tier;
+  const i = tierIndex.get(t) ?? 0;
+  tierIndex.set(t, i + 1);
+  const count = tierCount.get(t) || 1;
+  return (TIER_START[t] + (i / count) * TIER_SPAN[t]) * CYCLE;
+};
+// 节点接入时间：按它距中心的远近，落在对应层的末尾
+const nodeLayerOf = (n: (typeof nodes)[number]) =>
+  Math.hypot(n.x - hub.x, n.y - hub.y) < 180 ? 0 : 1;
+const nodeCount = nodes.reduce((m, n) => {
+  const t = nodeLayerOf(n);
+  return m.set(t, (m.get(t) || 0) + 1);
+}, new Map<number, number>());
+const nodeIndex = new Map<number, number>();
+const nodeDelay = (n: (typeof nodes)[number]) => {
+  const t = nodeLayerOf(n);
+  const i = nodeIndex.get(t) ?? 0;
+  nodeIndex.set(t, i + 1);
+  const count = nodeCount.get(t) || 1;
+  return (TIER_START[t] + TIER_SPAN[t] - 0.04 + (i / count) * 0.06) * CYCLE;
+};
+
+// 线的长度：用实际几何长度设置 dasharray，生长才是「从无到有画出来」
+const edgeLength = (e: (typeof edges)[number]) =>
+  Math.hypot(e.x2 - e.x1, e.y2 - e.y1);
 ---
 
 <div class:list={['wc', className]}>
@@ -85,48 +108,32 @@ const CYCLE = 6;
         preserveAspectRatio="xMidYMid slice"
         aria-hidden="true"
       >
-        <defs>
-          <radialGradient id="wc-node-glow">
-            <stop offset="0%" stop-color="var(--brand)" stop-opacity="0.85" />
-            <stop offset="100%" stop-color="var(--brand)" stop-opacity="0" />
-          </radialGradient>
-          <linearGradient id="wc-flow" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="var(--brand)" stop-opacity="0" />
-            <stop offset="50%" stop-color="var(--brand)" stop-opacity="0.9" />
-            <stop offset="100%" stop-color="var(--brand)" stop-opacity="0" />
-          </linearGradient>
-        </defs>
+        {/* 1. 中心涟漪：从中心向外扩散的细环，作为「构建开始」的信号 */}
+        <circle class="wc__ripple wc__ripple--1" cx={hub.x} cy={hub.y} r={hub.r + 14} fill="none" stroke="var(--brand)" stroke-width="2" />
+        <circle class="wc__ripple wc__ripple--2" cx={hub.x} cy={hub.y} r={hub.r + 14} fill="none" stroke="var(--brand)" stroke-width="1.5" />
 
-        {/* 1. 信号沿连线流动：中心 → 内圈节点 */}
-        {flowEdges.map((e, i) => (
+        {/* 2. 连线生长：每条线从中心端向节点端画出来，同层按角度依次 */}
+        {edges.map((e, i) => (
           <line
-            class="wc__flow"
+            class="wc__edge"
             x1={e.x1}
             y1={e.y1}
             x2={e.x2}
             y2={e.y2}
-            style={`--delay:${(i * (CYCLE / Math.max(flowEdges.length, 1))).toFixed(2)}s`}
+            style={`--len:${edgeLength(e).toFixed(1)};--delay:${edgeDelay(e).toFixed(2)}s`}
           />
         ))}
 
-        {/* 2. 内圈节点依次亮起 */}
-        {litNodes.map((n, i) => (
-          <g class="wc__node" style={`--delay:${(i * (CYCLE / Math.max(litNodes.length, 1))).toFixed(2)}s`}>
-            <circle cx={n.x} cy={n.y} r={n.r + 13} fill="url(#wc-node-glow)" />
-            <circle cx={n.x} cy={n.y} r={n.r + 3} fill="none" stroke="var(--brand)" stroke-width="2" />
+        {/* 3. 节点接入：连线画到节点，节点亮一下再稳定下来 */}
+        {nodes.map((n) => (
+          <g class="wc__node" style={`--delay:${nodeDelay(n).toFixed(2)}s`}>
+            <circle cx={n.x} cy={n.y} r={n.r + 12} fill="var(--brand)" opacity="0.06" />
+            <circle cx={n.x} cy={n.y} r={n.r + 2} fill="none" stroke="var(--brand)" stroke-width="2" />
           </g>
         ))}
 
-        {/* 3. 中心呼吸：锚点 */}
-        <circle
-          class="wc__hub"
-          cx={graph.hub.x}
-          cy={graph.hub.y}
-          r={graph.hub.r + 14}
-          fill="none"
-          stroke="var(--brand)"
-          stroke-width="2.5"
-        />
+        {/* 4. 中心锚点：缓慢呼吸，整张图的引力源 */}
+        <circle class="wc__hub" cx={hub.x} cy={hub.y} r={hub.r + 8} fill="none" stroke="var(--brand)" stroke-width="2.5" />
       </svg>
     )
   }
@@ -139,7 +146,6 @@ const CYCLE = 6;
     width: 100%;
     height: 100%;
     overflow: hidden;
-    /* 图片没加载出来时的底色，避免塌成一块空白 */
     background: var(--surface-muted);
   }
 
@@ -151,8 +157,7 @@ const CYCLE = 6;
     transition: scale var(--t-slow) var(--ease-out-soft);
   }
 
-  /* 动画层：与图片同一 16:10 画幅，节点坐标才能像素级对齐。
-     object-fit:cover 裁切时 SVG 也用同样方式裁，保持一致。 */
+  /* 与图片同一画幅，节点坐标才能像素级对齐 */
   .wc__fx {
     position: absolute;
     inset: 0;
@@ -161,11 +166,13 @@ const CYCLE = 6;
     pointer-events: none;
   }
 
-  .wc__flow {
-    stroke: url(#wc-flow);
-    stroke-width: 3;
-    stroke-dasharray: 14 120;
-    stroke-dashoffset: 120;
+  /* 连线：初始完全隐藏（dashoffset = 线长），动画时收回到 0 = 画出来 */
+  .wc__edge {
+    stroke: var(--brand);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-dasharray: var(--len);
+    stroke-dashoffset: var(--len);
     opacity: 0;
   }
 
@@ -175,6 +182,7 @@ const CYCLE = 6;
     transform-origin: center;
   }
 
+  .wc__ripple,
   .wc__hub {
     opacity: 0;
     transform-box: fill-box;
@@ -182,24 +190,23 @@ const CYCLE = 6;
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    /* 信号沿连线从中心滑向节点 */
-    .wc__flow {
-      animation: wc-flow 6s var(--ease-in-out) infinite;
+    .wc__ripple--1 { animation: wc-ripple 9s var(--ease-out) infinite; animation-delay: 0s; }
+    .wc__ripple--2 { animation: wc-ripple 9s var(--ease-out) infinite; animation-delay: 0.45s; }
+
+    .wc__edge {
+      animation: wc-draw 9s var(--ease-in-out) infinite;
       animation-delay: var(--delay);
     }
 
-    /* 节点依次亮起：亮一下再淡出，不常驻 */
     .wc__node {
-      animation: wc-node 6s var(--ease-out-soft) infinite;
+      animation: wc-attach 9s var(--ease-out-soft) infinite;
       animation-delay: var(--delay);
     }
 
-    /* 中心缓慢呼吸，作为全局锚点 */
     .wc__hub {
-      animation: wc-hub 6s var(--ease-in-out) infinite;
+      animation: wc-anchor 9s var(--ease-in-out) infinite;
     }
 
-    /* 悬停：整层轻微推进。三处卡片原先各有一套缩放数值，统一在这里。 */
     :global(.work:hover) .wc__img,
     :global(.pick-hero:hover) .wc__img,
     :global(.pick-side__item:hover) .wc__img {
@@ -208,65 +215,44 @@ const CYCLE = 6;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .wc__img {
-      transition: none;
-    }
+    .wc__img { transition: none; }
   }
 
   @media print {
-    .wc__fx {
-      display: none;
-    }
+    .wc__fx { display: none; }
   }
 
-  @keyframes wc-flow {
-    0% {
-      stroke-dashoffset: 120;
-      opacity: 0;
-    }
-    12% {
-      opacity: 0.9;
-    }
-    55% {
-      stroke-dashoffset: 0;
-      opacity: 0.8;
-    }
-    70%,
-    100% {
-      stroke-dashoffset: -20;
-      opacity: 0;
-    }
+  /* 涟漪：从中心扩散、变淡、消失 */
+  @keyframes wc-ripple {
+    0% { opacity: 0; scale: 0.7; }
+    8% { opacity: 0.5; }
+    32% { opacity: 0; scale: 2.6; }
+    100% { opacity: 0; scale: 2.6; }
   }
 
-  @keyframes wc-node {
-    0%,
-    100% {
-      opacity: 0;
-      scale: 0.82;
-    }
-    8% {
-      opacity: 1;
-      scale: 1.12;
-    }
-    28% {
-      opacity: 0.75;
-      scale: 1.04;
-    }
-    48% {
-      opacity: 0;
-      scale: 1;
-    }
+  /* 连线生长：dashoffset 从「线长」收到 0，像被画出来。
+     画完后完全淡出（opacity 0），静态图的连线负责常驻显示 —— 否则
+     动画线与静态线叠加，会让连线看起来变粗、颜色变深。 */
+  @keyframes wc-draw {
+    0% { stroke-dashoffset: var(--len); opacity: 0; }
+    3% { opacity: 0.9; }
+    14% { stroke-dashoffset: 0; opacity: 0.9; }
+    26% { stroke-dashoffset: 0; opacity: 0; }
+    100% { stroke-dashoffset: 0; opacity: 0; }
   }
 
-  @keyframes wc-hub {
-    0%,
-    100% {
-      opacity: 0.16;
-      scale: 0.94;
-    }
-    50% {
-      opacity: 0.6;
-      scale: 1.06;
-    }
+  /* 节点接入：连线到位时亮一下，然后完全淡出，由静态节点接管显示 */
+  @keyframes wc-attach {
+    0%, 6% { opacity: 0; scale: 0.7; }
+    11% { opacity: 1; scale: 1.18; }
+    20% { opacity: 0.65; scale: 1; }
+    30%, 100% { opacity: 0; scale: 1; }
+  }
+
+  /* 中心锚点：构建开始时强调一次，随后淡出，由静态中心节点接管 */
+  @keyframes wc-anchor {
+    0%, 100% { opacity: 0; scale: 0.95; }
+    10% { opacity: 0.65; scale: 1.1; }
+    28% { opacity: 0; scale: 1; }
   }
 </style>
