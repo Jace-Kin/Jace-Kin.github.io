@@ -108,9 +108,18 @@ const edgeLength = (e: (typeof edges)[number]) =>
         preserveAspectRatio="xMidYMid slice"
         aria-hidden="true"
       >
-        {/* 1. 中心涟漪：从中心向外扩散的细环，作为「构建开始」的信号 */}
-        <circle class="wc__ripple wc__ripple--1" cx={hub.x} cy={hub.y} r={hub.r + 14} fill="none" stroke="var(--brand)" stroke-width="2" />
-        <circle class="wc__ripple wc__ripple--2" cx={hub.x} cy={hub.y} r={hub.r + 14} fill="none" stroke="var(--brand)" stroke-width="1.5" />
+        <defs>
+          <radialGradient id="wc-ripple-glow">
+            <stop offset="0%" stop-color="var(--brand)" stop-opacity="0.4" />
+            <stop offset="100%" stop-color="var(--brand)" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+
+        {/* 1. 中心涟漪：一圈柔和光晕 + 一圈细环，都限制在中心光斑内。
+            不向外大幅扩散 —— 内圈节点在 119px 半径，涟漪扫过去会和
+            节点/连线叠在一起，看起来很乱。 */}
+        <circle class="wc__ripple-glow" cx={hub.x} cy={hub.y} r={hub.r + 16} fill="url(#wc-ripple-glow)" />
+        <circle class="wc__ripple" cx={hub.x} cy={hub.y} r={hub.r + 10} fill="none" stroke="var(--brand)" stroke-width="1.5" />
 
         {/* 2. 连线生长：每条线从中心端向节点端画出来，同层按角度依次 */}
         {edges.map((e, i) => (
@@ -183,6 +192,7 @@ const edgeLength = (e: (typeof edges)[number]) =>
   }
 
   .wc__ripple,
+  .wc__ripple-glow,
   .wc__hub {
     opacity: 0;
     transform-box: fill-box;
@@ -190,8 +200,8 @@ const edgeLength = (e: (typeof edges)[number]) =>
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .wc__ripple--1 { animation: wc-ripple 9s var(--ease-out) infinite; animation-delay: 0s; }
-    .wc__ripple--2 { animation: wc-ripple 9s var(--ease-out) infinite; animation-delay: 0.45s; }
+    .wc__ripple { animation: wc-ripple 9s var(--ease-out) infinite; }
+    .wc__ripple-glow { animation: wc-ripple-glow 9s var(--ease-in-out) infinite; }
 
     .wc__edge {
       animation: wc-draw 9s var(--ease-in-out) infinite;
@@ -222,12 +232,21 @@ const edgeLength = (e: (typeof edges)[number]) =>
     .wc__fx { display: none; }
   }
 
-  /* 涟漪：从中心扩散、变淡、消失 */
+  /* 中心涟漪：细环只扩散 1.15 倍（半径 68 → 78px），
+     完全限制在中心节点光斑内，不扫到内圈节点（119px 半径）。
+     两圈叠加时曾盖住节点和连线，看着很乱 —— 现在只留一圈。 */
   @keyframes wc-ripple {
-    0% { opacity: 0; scale: 0.7; }
-    8% { opacity: 0.5; }
-    32% { opacity: 0; scale: 2.6; }
-    100% { opacity: 0; scale: 2.6; }
+    0% { opacity: 0; scale: 0.9; }
+    12% { opacity: 0.45; }
+    38% { opacity: 0; scale: 1.15; }
+    100% { opacity: 0; scale: 1.15; }
+  }
+
+  /* 中心光晕：柔和明暗，不扩散、不叠加 */
+  @keyframes wc-ripple-glow {
+    0%, 100% { opacity: 0; scale: 0.95; }
+    14% { opacity: 0.75; scale: 1.04; }
+    40% { opacity: 0; scale: 1; }
   }
 
   /* 连线生长：dashoffset 从「线长」收到 0，像被画出来。
