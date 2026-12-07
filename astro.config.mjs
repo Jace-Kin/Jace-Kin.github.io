@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { unified } from '@astrojs/markdown-remark';
 import { defineConfig } from 'astro/config';
 import rehypeSanitize from 'rehype-sanitize';
+import { loadEnv } from 'vite';
 import {
   inlineScriptSources,
   themeBootstrapSource,
@@ -13,9 +14,17 @@ import rehypeFixBlankTargets from './src/lib/rehype-fix-blank-targets.mjs';
 import remarkLegacyShortcodes from './src/lib/remark-legacy-shortcodes.mjs';
 import sanitizeSchema from './src/lib/sanitize-schema.mjs';
 
+// 读 .env 文件。Astro 加载 astro.config 时 Vite 还没注入 .env，此时
+// process.env 里只有 shell / CI 传入的变量，本地 .env 的内容读不到。
+// 不用这行的话，本地构建的 CSP 会漏掉 Twikoo 域名（评论区请求被浏览器
+// 拦截），.env 里的 SITE_URL 覆盖也不会生效。
+// 第三个参数传 '' 表示不按前缀过滤；process.env 的优先级仍高于 .env 文件，
+// 所以 CI 由 workflow env 注入的值不会被本地文件覆盖。
+const env = loadEnv(process.env.NODE_ENV, process.cwd(), '');
+
 // 站点正式地址。默认是 GitHub Pages 的用户站点地址；
 // 以后换成自己的域名时，只改这里（或在 .env 里设置 SITE_URL 覆盖）。
-const SITE_URL = process.env.SITE_URL ?? 'https://jace-kin.github.io';
+const SITE_URL = env.SITE_URL ?? 'https://jace-kin.github.io';
 
 // 把主题引导脚本注入每个页面的 <head>。
 //
@@ -44,7 +53,7 @@ const cspScriptHashes = inlineScriptSources.map(
 
 // 评论后端（Twikoo）地址。配置后需要放进 CSP 的 connect-src，
 // 否则浏览器会拦截评论区对它的请求。
-const TWIKOO_ENV_ID = process.env.PUBLIC_TWIKOO_ENV_ID ?? '';
+const TWIKOO_ENV_ID = env.PUBLIC_TWIKOO_ENV_ID ?? '';
 
 export default defineConfig({
   site: SITE_URL,
