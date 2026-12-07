@@ -10,6 +10,8 @@ import '../styles/global.css';
 // 对应的 CSP 哈希在 astro.config.mjs 里对同一批文件计算。
 import commentsSource from '../lib/client/comments.js?raw';
 import copyLinkSource from '../lib/client/copy-link.js?raw';
+import magneticSource from '../lib/client/magnetic.js?raw';
+import cursorSource from '../lib/client/cursor.js?raw';
 import sharePostSource from '../lib/client/share-post.js?raw';
 import socialQrSource from '../lib/client/social-qr.js?raw';
 import galleryViewerSource from '../lib/client/gallery-viewer.js?raw';
@@ -114,6 +116,15 @@ const routeMotion = {
     <meta name="generator" content={Astro.generator} />
     <link rel="icon" type="image/png" href="/avatars/avatar.png" />
     <link rel="apple-touch-icon" href="/avatars/avatar.png" />
+    {/* 首页大标题的中文衬线子集（13.5KB，只含可枚举字形）。
+        提前加载，避免首屏标题先排黑体再跳成宋体。 */}
+    <link
+      rel="preload"
+      href="/fonts/display-subset.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <title>{pageTitle}</title>
     <link rel="canonical" href={canonicalUrl} />
     <link
@@ -178,6 +189,8 @@ const routeMotion = {
         复制链接、分享。列表页此前也全量加载这四个，属于纯死代码 ——
         每个脚本都有 querySelector 守卫，按需注入不会带来额外风险。 */}
     <script is:inline data-astro-rerun set:html={revealSource} />
+    <script is:inline data-astro-rerun set:html={magneticSource} />
+    <script is:inline data-astro-rerun set:html={cursorSource} />
     <script is:inline data-astro-rerun set:html={imageMarkSource} />
     <script is:inline data-astro-rerun set:html={pageControllerSource} />
     <script is:inline data-astro-rerun set:html={socialQrSource} />

@@ -19,6 +19,48 @@ import WorkCover from '../components/WorkCover.astro';
 const posts = sortPosts(await getCollection('posts'));
 const featuredPosts = posts.filter((post) => (post.data.sticky ?? 0) > 0);
 const latestPosts = sortPostsByDate(posts).slice(0, 8);
+const allWorks = (await getCollection('works')).filter((entry) => !entry.data.draft);
+const latestPost = latestPosts[0];
+
+// 「NOW」栏：最近更新日期 + 计数 + 正在做的作品，全部从内容推导，零维护。
+const nowDate = latestPost?.data.date
+  ? [
+      latestPost.data.date.getFullYear(),
+      String(latestPost.data.date.getMonth() + 1).padStart(2, '0'),
+      String(latestPost.data.date.getDate()).padStart(2, '0'),
+    ].join('.')
+  : null;
+
+// 标题拆字：中文逐字、拉丁词成组，供 CSS 逐字上浮使用（不需要客户端 JS）。
+const splitTitleUnits = (text: string) => {
+  const units: string[] = [];
+  let latin = '';
+  for (const char of text) {
+    if (/[A-Za-z0-9'’]/.test(char)) {
+      latin += char;
+      continue;
+    }
+    if (latin) {
+      units.push(latin);
+      latin = '';
+    }
+    units.push(char);
+  }
+  if (latin) units.push(latin);
+  return units;
+};
+
+// 两行排版：在第一个中文逗号处断行，第二行缩进 1em。
+// 没有逗号时退回单行，交给浏览器自然折行。
+const titleLines = (() => {
+  const raw = siteConfig.hero.title;
+  const comma = raw.indexOf('，');
+  const lines = comma === -1 ? [raw] : [raw.slice(0, comma + 1), raw.slice(comma + 1)];
+  let index = 0;
+  return lines
+    .filter((line) => line.trim().length > 0)
+    .map((line) => splitTitleUnits(line).map((text) => ({ text, index: index++ })));
+})();
 
 // 首页「精选」：文章（sticky）与作品（featured）混排。
 //
@@ -53,9 +95,7 @@ const postPicks: Pick[] = featuredPosts.map((post) => ({
 
 // 作品：featured > 0 才上首页。weight 乘以 10 与文章的 sticky 同量级 ——
 // sticky 是整数、featured 想排前面就给大数（示例用 100）。
-const workEntries = (await getCollection('works')).filter(
-  (entry) => !entry.data.draft && (entry.data.featured ?? 0) > 0,
-);
+const workEntries = allWorks.filter((entry) => (entry.data.featured ?? 0) > 0);
 const workPicks: Pick[] = workEntries.map((entry) => ({
   kind: 'work',
   href: `/works/${entry.id}/`,
@@ -109,12 +149,20 @@ const coverHue = (value: string) => {
         height="80"
       />
       <p class="eyebrow">{siteConfig.hero.eyebrow}</p>
-      <h1 class="hero__title">{siteConfig.hero.title}</h1>
+      <h1 class="hero__title" aria-label={siteConfig.hero.title}>
+        {titleLines.map((line, lineIndex) => (
+          <span class:list={['hero__line', lineIndex > 0 && 'hero__line--indent']}>
+            {line.map((unit) => (
+              <span class="hero__char" style={`--i:${unit.index}`} aria-hidden="true">{unit.text}</span>
+            ))}
+          </span>
+        ))}
+      </h1>
       <p class="hero__bio">
         {siteConfig.hero.bio}
       </p>
       <div class="hero__actions">
-        <a class="text-link" href="/archive/">
+        <a class="text-link" href="/archive/" data-magnetic>
           浏览文章
           <Icon name="arrow-right" size={18} />
         </a>
@@ -122,14 +170,43 @@ const coverHue = (value: string) => {
       </div>
     </div>
 
+    <aside class="hero__now" aria-label="站点近况">
+      <p class="now__label">NOW</p>
+      {nowDate && latestPost && (
+        <p class="now__updated">
+          <time datetime={latestPost.data.date.toISOString()}>{nowDate}</time>
+          <span class="now__caption">最近更新</span>
+        </p>
+      )}
+      <dl class="now__stats">
+        <div>
+          <dt>文章</dt>
+          <dd>{posts.length}</dd>
+        </div>
+        <div>
+          <dt>作品</dt>
+          <dd>{allWorks.length}</dd>
+        </div>
+      </dl>
+      {workEntries[0] && (
+        <p class="now__doing">正在做 · {workEntries[0].data.title}</p>
+      )}
+    </aside>
+
     {heroPicks.length > 0 && (
       <aside class="hero__picks" aria-label="精选">
-        <p class="hero__picks-label">精选</p>
+        <p class="hero__picks-label"><span class="label-index">( 01 )</span>精选</p>
         <div class="picks">
           <a class="pick-hero" href={heroPicks[0].href}>
             {heroPicks[0].cover ? (
-              <span class="pick-hero__thumb">
+              <span
+                class="pick-hero__thumb"
+                style={heroPicks[0].kind === 'work' ? 'view-transition-name: featured-cover' : undefined}
+              >
                 <WorkCover cover={heroPicks[0].cover} priority animated={heroPicks[0].kind === 'work'} />
+                <span class="pick-hero__cue" aria-hidden="true">
+                  <Icon name="arrow-right" size={16} />
+                </span>
               </span>
             ) : (
               <span
@@ -153,33 +230,44 @@ const coverHue = (value: string) => {
           </a>
 
           {heroPicks.length > 1 && (
-            <ul class="pick-side">
-              {heroPicks.slice(1, 5).map((pick) => (
-                <li>
-                  <a class="pick-side__item" href={pick.href}>
-                    {pick.cover ? (
-                      <span class="pick-side__thumb">
-                        <WorkCover cover={pick.cover} animated={pick.kind === 'work'} />
-                      </span>
-                    ) : (
-                      <span
-                        class="pick-side__thumb pick__thumb--fallback"
-                        style={`--h:${coverHue(pick.title)}`}
-                      />
-                    )}
-                    <span class="pick-side__text">
-                      {pick.badge && <span class="pick__badge">{pick.badge}</span>}
-                      <span class="pick-side__title">{pick.title}</span>
-                      {pick.date && (
-                        <time class="pick-side__date" datetime={pick.date.toISOString()}>
-                          {formatDate(pick.date)}
-                        </time>
+            <div class="pick-side">
+              <ul class="pick-side__list">
+                {heroPicks.slice(1, 5).map((pick, index) => (
+                  <li>
+                    <a class="pick-side__item" href={pick.href}>
+                      {pick.cover ? (
+                        <span class="pick-side__thumb">
+                          <WorkCover cover={pick.cover} animated={pick.kind === 'work'} />
+                        </span>
+                      ) : (
+                        <span
+                          class="pick-side__thumb pick__thumb--fallback"
+                          style={`--h:${coverHue(pick.title)}`}
+                        />
                       )}
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
+                      <span class="pick-side__text">
+                        <span class="pick-side__title">{pick.title}</span>
+                        <span class="pick-side__meta">
+                          <span class="pick-side__no" aria-hidden="true">
+                            {String(index + 2).padStart(2, '0')}
+                          </span>
+                          {pick.badge && <span class="pick__badge">{pick.badge}</span>}
+                          {pick.meta && <span>{pick.meta}</span>}
+                          {pick.date && (
+                            <time datetime={pick.date.toISOString()}>
+                              {formatDate(pick.date)}
+                            </time>
+                          )}
+                        </span>
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <p class="pick-side__note">
+                精选自 {posts.length} 篇文章与 {workEntries.length} 个作品
+              </p>
+            </div>
           )}
         </div>
       </aside>
@@ -190,6 +278,7 @@ const coverHue = (value: string) => {
   <section class="section">
     <div class="section__header section__header--row">
       <div>
+        <p class="label-index">( 02 )</p>
         <h2>最新文章</h2>
         <p>{siteConfig.latestSectionDescription}</p>
       </div>
@@ -199,7 +288,7 @@ const coverHue = (value: string) => {
       </a>
     </div>
     <div class="post-list" aria-label="文章列表">
-      {latestPosts.map((post) => <PostSummary post={post} />)}
+      {latestPosts.map((post, index) => <PostSummary post={post} index={index} />)}
     </div>
   </section>
 </BaseLayout>

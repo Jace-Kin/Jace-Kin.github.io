@@ -1,3 +1,14 @@
+/* Display face for the masthead. Subsetted to the glyphs the home page can
+   actually print (see scripts/fetch-display-font.mjs) — 13.5KB instead of the
+   ~9MB full family. Missing glyphs fall through to the system serif stack. */
+@font-face {
+  font-family: "Blog Serif";
+  src: url("/fonts/display-subset.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
   --bg: #f8f7f4;
@@ -5,8 +16,10 @@
   --surface: #ffffff;
   --surface-muted: #f0ede6;
   --text: #1b1c1e;
-  --text-muted: #5f6166;
-  --text-faint: #7f8187;
+  /* 次级文字不用另一种灰，而是同一个墨色降透明度：换底色（暖纸 / 深色
+     主题 / 图片上）时不用为每种背景单独调灰，永远不会「灰错」。 */
+  --text-muted: color-mix(in srgb, var(--text) 70%, transparent);
+  --text-faint: color-mix(in srgb, var(--text) 54%, transparent);
   --border: #e6e3da;
   --border-strong: #d3cfc3;
   --accent: #1b1c1e;
@@ -57,10 +70,31 @@
   --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.76, 0, 0.24, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* 形变专用：强 ease-in-out。参考站的 power3.out 只收缩 230px，前段快也看不出来；
+     我们要收缩 990px，同样的前段速度会让横带在第一帧就「弹」成胶囊。
+     起手慢、中段推进、收尾缓，才配得上这个距离。 */
+  --ease-morph: cubic-bezier(0.66, 0, 0.34, 1);
   --t-fast: 0.22s;
   --t-base: 0.4s;
   --t-slow: 0.7s;
   --floating-edge: clamp(1rem, 4vw, 2rem);
+  /* Display typography — masthead only. Root is 14px, so 4.5rem ≈ 63px.
+     --ink sits one step below --text so the serif keeps its weight on paper. */
+  --ink: #17181b;
+  --font-display: "Blog Serif", "Songti SC", "Noto Serif CJK SC", SimSun, serif;
+  /* 字号对比往参考站靠：首屏 68.6px vs 正文 14.8px ≈ 4.6:1（原来 4.3:1），
+     行高压到 0.98。上限受「第二行 + 1em 缩进」约束：再大就会折成三行。 */
+  --fs-display: clamp(2.75rem, 5.6vw, 4.9rem);
+  --lh-display: 0.98;
+  /* 字号阶梯 —— 首页只允许用这几档，避免 0.72/0.74/0.93/0.95 这种
+     相互只差 1px、肉眼分不出的尺寸堆在一起。
+       标签 0.7 · 副信息 0.78 · 小字 0.9 · 列表标题 1.06 · 大卡标题 1.3
+     衬线只给首屏主标题，其余一律系统黑体。 */
+  --fs-label: 0.7rem;
+  --fs-meta: 0.78rem;
+  --fs-small: 0.9rem;
+  --fs-list: 1.06rem;
+  --fs-lead: 1.3rem;
 }
 
 html[data-theme="dark"] {
@@ -70,8 +104,6 @@ html[data-theme="dark"] {
   --surface: #161b22;
   --surface-muted: #1e242d;
   --text: #eef1f6;
-  --text-muted: #a3acb8;
-  --text-faint: #79828f;
   --border: #28303b;
   --border-strong: #3a444f;
   --accent: #f0f2f6;
@@ -109,6 +141,7 @@ html[data-theme="dark"] {
   --glass-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.14),
     inset 0 -1px 1px rgba(255, 255, 255, 0.05),
     inset 0 0 18px rgba(255, 255, 255, 0.05);
+  --ink: #f3f4f7;
 }
 
 * {
@@ -148,6 +181,22 @@ body::before {
   background: var(--page-glow);
   z-index: -1;
   pointer-events: none;
+}
+
+/* Paper grain — a 64×64 tile (scripts/make-grain.mjs), fixed behind the
+   content so text and images stay crisp. 128 gray is neutral under overlay,
+   so the tile adds grain without shifting the paper's lightness; the same
+   blend works in both themes. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.06;
+  mix-blend-mode: overlay;
+  background-image: url("/grain.png");
+  background-repeat: repeat;
 }
 
 main {
@@ -209,7 +258,9 @@ h3 {
   margin: 0;
   line-height: 1.16;
   letter-spacing: -0.018em;
-  font-weight: 760;
+  /* 全站只用 400 / 700 两档。760 这类中间值在中文字体上会被合成，
+     不同平台合成结果不一致，标题看起来就不齐。 */
+  font-weight: 700;
   text-wrap: balance;
 }
 
@@ -242,47 +293,125 @@ p {
 }
 
 /* ---------- Navigation ---------- */
+/* 顶部是贴边的一整条；滚动 60px 后收成浮动胶囊。
+   只动四个可插值属性：width / border-radius / padding / background，
+   全部交给 CSS transition —— 反向滚动时过渡会自然折返，不需要 GSAP
+   那种「杀掉时间线再重建」的逻辑。 */
 .site-nav {
   position: fixed;
   inset: 0 0 auto;
   z-index: 20;
-  padding: 0.85rem 1rem;
+  padding: 0;
   background: transparent;
+  /* 比正文分隔线更淡：整条只是「页面上沿」，不该抢戏 */
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 52%, transparent);
   pointer-events: none;
+  /* 常驻，不随滚动隐藏（参考站也是常驻）。只过渡内边距和分隔线。 */
+  transition: padding 0.7s var(--ease-morph),
+    border-color 0.3s var(--ease-out);
   /* Persistence is for DOM/state only. Keeping the glass navigation out of an
      isolated view-transition snapshot avoids a rectangular backdrop-filter
      raster appearing around the rounded pill. */
   view-transition-name: none !important;
 }
 
+.site-nav.is-scrolled {
+  padding: 0.85rem 1rem;
+  border-bottom-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-nav,
+  .site-nav__pill {
+    transition: none;
+  }
+}
+
 .site-nav__pill {
   position: relative;
-  width: fit-content;
+  width: 100%;
   max-width: 100%;
   margin: 0 auto;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.15rem;
-  padding: 0.3rem;
-  background: var(--nav-pill-bg);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  box-shadow: var(--shadow);
+  /* 顶部条比滚动后的胶囊高一档：61px → 39px，高差 22px —— 高度变化
+     本身就是「收起来了」的信号之一。 */
+  padding: 1.1rem 0.3rem;
+  /* 顶部不刷底色。页面顶部有一层暖色辉光，任何浅色填充都会比它更白，
+     交界处必然出现一条「另一种材质」的横带（实测差 7–19 个色阶）。
+     这里的条只是形状容器：静止时靠一条发丝线，滚动后由 ::after 的玻璃
+     面在收缩过程中淡入 —— 收缩照样看得见，因为玻璃是在宽度还很大时出现的。 */
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
   pointer-events: auto;
-  translate: 0 -0.18rem;
   view-transition-name: none !important;
+  /* 宽 / 圆角 / 内边距共用一条曲线和同一个时长，三者严格同步；
+     --ease-out-soft 前 20% 就走完 85%，收缩会「啪」地结束，所以用 --ease-morph。 */
+  /* 宽度/内边距先动，圆角延后 0.14s —— 先是一条直角横带在收窄，
+     收到一半才开始变圆。圆角若同时起步，第一帧就会变成悬空胶囊。 */
+  transition: width 0.7s var(--ease-morph),
+    padding 0.7s var(--ease-morph),
+    border-radius 0.5s var(--ease-morph) 0.14s;
+}
+
+/* --nav-pill-w 由 Nav.astro 量出（内容宽度，px）。没跑 JS 时退回 max-content：
+   宽度会直接跳变，但形态是对的。 */
+.site-nav.is-scrolled .site-nav__pill {
+  width: var(--nav-pill-w, max-content);
+  padding: 0.3rem;
+  /* 圆角终点写 1.75rem 而不是 999px：胶囊高度 39px 时上限是 19.5px，
+     任何 >=19.5 的值都会被截成同样的半圆；但插值过程 0→999 会在第
+     40ms 就越过这个上限，整条横带「瞬间」变成跑道形。写 24.5px 则
+     圆角是随收缩渐变出来的。 */
+  border-radius: 1.75rem;
+}
+
+/* 玻璃面单独一层：顶部 opacity 0（露出整条底色），滚动后淡入。
+   底块先变透明、玻璃再浮现，交叉过渡比硬切更像「条在收缩」。 */
+.site-nav__pill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: var(--nav-pill-bg);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  pointer-events: none;
+  /* 玻璃面等形状收到一半再浮上来，避免「大胶囊 + 玻璃」同时出现 */
+  transition: opacity 0.42s var(--ease-out) 0.12s;
+}
+
+.site-nav.is-scrolled .site-nav__pill::after {
+  opacity: 1;
+}
+
+/* 首帧 / 换页后如果已经停在中段，直接落到目标状态，不播形变动画。
+   否则「条 → 胶囊」会在页面刚出现时自己动一遍，看起来像闪了一下。 */
+.site-nav.is-instant,
+.site-nav.is-instant .site-nav__pill,
+.site-nav.is-instant .site-nav__pill::after,
+.site-nav.is-instant .site-nav__pill::before {
+  transition: none !important;
 }
 
 .site-nav__indicator {
   position: absolute;
-  inset: 50% auto auto 0;
-  z-index: 0;
+  /* 以胶囊中线定位。条和胶囊宽度不同，但内容始终居中，所以
+     「链接中心 − 胶囊中心」这个偏移在形变前后是同一个值，
+     指示器不需要跟着重新测量。 */
+  inset: 50% auto auto 50%;
+  z-index: 1;
   border-radius: 999px;
   background: var(--accent-soft);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent);
   opacity: 0;
   pointer-events: none;
-  transform: translateX(0) translateY(-50%);
+  transform: translateX(-50%) translateY(-50%);
   transform-origin: center;
   will-change: transform;
 }
@@ -302,15 +431,50 @@ p {
   z-index: 1;
 }
 
+/* 整条状态下当前项用朱色下划线，而不是胶囊底块 —— 底块浮在 bar 里像一颗
+   按钮，下划线才是导航条该有的写法。 */
+.site-nav__pill a[data-nav-route]::after {
+  content: "";
+  position: absolute;
+  left: 0.6rem;
+  right: 0.6rem;
+  bottom: 0.16rem;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--brand);
+  opacity: 0;
+  transform: scaleX(0.35);
+  transform-origin: center;
+  transition: opacity 0.24s var(--ease-out),
+    transform 0.32s var(--ease-out-soft);
+}
+
+.site-nav__pill a[data-nav-route]:is(.is-current, .is-pending, :hover)::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.site-nav.is-scrolled .site-nav__pill a[data-nav-route]::after {
+  opacity: 0;
+}
+
+.site-nav:not(.is-scrolled) .site-nav__pill a.is-current,
+.site-nav:not(.is-scrolled) .site-nav__pill a:hover {
+  background: transparent;
+}
+
+.site-nav:not(.is-scrolled) .site-nav__indicator {
+  opacity: 0;
+}
+
 /* Liquid glass: translucent tint with a light sweep, refraction-style gradient
    rim and an inner glow. Browsers without backdrop-filter keep the solid pill. */
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .site-nav__pill {
+  .site-nav__pill::after {
     background: var(--glass-sheen), var(--glass-tint);
-    border-color: transparent;
+    box-shadow: var(--glass-inner-glow), var(--shadow);
     -webkit-backdrop-filter: var(--glass-backdrop);
     backdrop-filter: var(--glass-backdrop);
-    box-shadow: var(--glass-inner-glow), var(--shadow);
   }
 
   /* Gradient rim — bright where light hits the top edge, fading below */
@@ -318,6 +482,7 @@ p {
     content: "";
     position: absolute;
     inset: -1px;
+    z-index: 2;
     border-radius: inherit;
     padding: 1px;
     background: linear-gradient(180deg, var(--glass-rim-top), var(--glass-rim-bottom));
@@ -325,7 +490,13 @@ p {
     -webkit-mask-composite: xor;
     mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     mask-composite: exclude;
+    opacity: 0;
+    transition: opacity 0.4s var(--ease-out);
     pointer-events: none;
+  }
+
+  .site-nav.is-scrolled .site-nav__pill::before {
+    opacity: 1;
   }
 
   /* Chips stay translucent so the glass reads through them */
@@ -475,16 +646,90 @@ p {
   color: var(--brand) !important;
 }
 
-/* ---------- Hero (intro left + picks right, vertically balanced) ---------- */
+/* ---------- Pointer ---------- */
+/* 6px 点跟手、26px 环拖尾。只在 cursor.js 成功初始化后出现：
+   .has-cursor 由脚本添加，JS 不跑就不会有自定义光标，链接也保留系统箭头。 */
+.cursor-dot,
+.cursor-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 90;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform;
+  transition: opacity 0.18s var(--ease-out),
+    width 0.22s var(--ease-out), height 0.22s var(--ease-out),
+    background-color 0.18s var(--ease-out),
+    border-color 0.18s var(--ease-out);
+}
+
+.cursor-dot {
+  width: 5px;
+  height: 5px;
+  background: var(--ink);
+}
+
+.cursor-ring {
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
+}
+
+.has-cursor.is-pointer-in .cursor-dot,
+.has-cursor.is-pointer-in .cursor-ring {
+  opacity: 1;
+}
+
+/* 悬停在链接/按钮上：点只染色、尺寸不变，环 24→28 只开 4px。
+   尺寸信号已经退到底，识别完全交给颜色（墨 → 陶土）。 */
+.is-cursor-hot .cursor-dot {
+  background: var(--brand);
+}
+
+.is-cursor-hot .cursor-ring {
+  width: 28px;
+  height: 28px;
+  border-color: color-mix(in srgb, var(--brand) 42%, transparent);
+}
+
+.cursor-dot.is-pressed {
+  width: 4px;
+  height: 4px;
+}
+
+/* 原生箭头只在可交互元素上让位；正文和输入框保留系统光标与插入符 */
+.has-cursor :is(a, button, [role='button'], summary, [data-cursor-hot]) {
+  cursor: none;
+}
+
+/* ---------- Hero: 12-column masthead ---------- */
+/* Intro occupies 7 columns, a quiet "now" ledger sits in 9–12, and the picks
+   span the full width underneath. Below 1024px it collapses to one column. */
 .hero {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: clamp(0.75rem, 1.8vw, 1.5rem);
+  row-gap: 2.25rem;
+  align-items: start;
   margin-bottom: 4.5rem;
   padding-top: 0.75rem;
 }
 
 .hero__intro {
+  grid-column: 1 / span 7;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  min-width: 0;
+}
+
+.hero__now {
+  grid-column: 9 / -1;
+  min-width: 0;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--hairline);
 }
 
 .hero__avatar {
@@ -506,14 +751,33 @@ p {
 
 .hero__title {
   margin-top: 0.35rem;
-  font-size: clamp(2.1rem, 5vw, 3.4rem);
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: var(--fs-display);
+  font-weight: 700;
+  line-height: var(--lh-display);
+  /* 大字号下字形左侧有视觉空隙，负边距把它拉回栅格线 */
+  letter-spacing: -0.02em;
+  margin-left: -0.02em;
 }
 
-/* Ink-gradient display titles — the type itself carries the depth */
+.hero__line {
+  display: block;
+}
+
+/* Second line steps in one em — the masthead reads as a set, not a sentence. */
+.hero__line--indent {
+  padding-left: 1em;
+}
+
+.hero__char {
+  display: inline-block;
+  white-space: pre;
+}
+
+/* Ink-gradient display titles — the type itself carries the depth.
+   The masthead is excluded: it now uses the serif face and wants flat ink. */
 @supports (color: color-mix(in srgb, red 50%, transparent)) {
-  .hero__title,
   .article__header h1,
   .page-header h1,
   .about__lead {
@@ -548,12 +812,195 @@ p {
   margin-top: 1.6rem;
 }
 
+/* ---------- Hero "now" ledger ---------- */
+/* Three facts and a line of intent. No card, no shadow — a hairline and
+   tabular figures are enough to read as a colophon. */
+.now__label {
+  color: var(--text-faint);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+
+.now__updated {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-top: 0.7rem;
+}
+
+/* Data stays in the sans: the serif period is a CJK glyph with a wide
+   sidebearing, which turns "2026.12.06" into "2026. 12. 06". */
+.now__updated time {
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--fs-lead);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.now__caption {
+  color: var(--text-faint);
+  font-size: var(--fs-meta);
+}
+
+.now__stats {
+  display: grid;
+  gap: 0.55rem;
+  margin: 1.35rem 0 0;
+}
+
+.now__stats > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.now__stats dt {
+  color: var(--text-muted);
+  font-size: var(--fs-meta);
+}
+
+.now__stats dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.now__doing {
+  margin-top: 1.1rem;
+  color: var(--text-muted);
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+}
+
+/* ---------- Motion: masthead entrance ---------- */
+/* One orchestrated sequence rather than the generic scroll reveal:
+   avatar → eyebrow → per-character title → bio → actions → ledger → picks.
+   Per-character spans are emitted at build time, so this needs no JS. */
+@media (prefers-reduced-motion: no-preference) {
+  .js .hero__avatar,
+  .js .hero__intro > :is(.eyebrow, .hero__bio, .hero__actions) {
+    animation: hero-settle 0.72s var(--ease-out-soft) both;
+  }
+
+  .js .hero__avatar {
+    animation-delay: 0.02s;
+  }
+
+  .js .hero__intro > .eyebrow {
+    animation-delay: 0.08s;
+  }
+
+  .js .hero__intro > .hero__bio {
+    animation-delay: 0.34s;
+  }
+
+  .js .hero__intro > .hero__actions {
+    animation-delay: 0.42s;
+  }
+
+  .js .hero__char {
+    animation: hero-char 0.78s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(0.12s + var(--i, 0) * 22ms);
+  }
+
+  .js .hero__now {
+    animation: hero-settle 0.72s var(--ease-out-soft) 0.48s both;
+  }
+
+  .js .hero__picks {
+    animation: hero-picks 0.7s var(--ease-out-soft) 0.56s both;
+  }
+}
+
+@keyframes hero-char {
+  from {
+    opacity: 0;
+    transform: translateY(0.24em);
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0);
+  }
+}
+
+@keyframes hero-settle {
+  from {
+    opacity: 0;
+    transform: translateY(0.8rem);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+@keyframes hero-picks {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Scroll-driven drift for the lead cover.
+   `view()` 解析的是「最近的滚动容器」——缩略图和 .wc 都是 overflow:hidden，
+   本身就是滚动容器，时间线挂到图片上会永远停在 50%。所以把动画挂在
+   缩略图容器上（它到文档之间没有 overflow 容器），图片通过继承变量读位移。
+   浏览器不支持 view() 时整块不生效，图片保持静止。 */
+@property --cover-drift {
+  syntax: "<length-percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .pick-hero__thumb {
+      /* 变量中转：Lightning CSS 会把 animation-timeline 合并进 animation
+         简写，产出 `animation: ... view()` 这种非法值，浏览器会整条丢弃。 */
+      --cover-timeline: view();
+      animation: cover-drift linear both;
+      animation-timeline: var(--cover-timeline);
+      animation-range: entry 0% exit 100%;
+    }
+
+    /* 图片和它上面的图谱动画层必须同步位移，否则节点光斑会和底图错开。 */
+    .pick-hero__thumb :is(.wc__img, .wc__fx) {
+      transform: scale(1.05) translateY(var(--cover-drift));
+    }
+  }
+}
+
+@keyframes cover-drift {
+  from {
+    --cover-drift: -1.8%;
+  }
+  to {
+    --cover-drift: 1.8%;
+  }
+}
+
 .eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
   color: var(--brand);
-  font-size: 0.74rem;
+  font-size: var(--fs-label);
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -567,6 +1014,9 @@ p {
   color: var(--text);
   font-weight: 650;
   font-size: 0.98rem;
+  /* 磁吸位移（见 magnetic.js）；短缓动，跟手 */
+  transition: translate 0.18s var(--ease-out),
+    color var(--t-fast) var(--ease-out);
 }
 
 .text-link svg {
@@ -626,7 +1076,7 @@ p {
   border: 1px solid var(--border);
   background: var(--surface);
   transition: color var(--t-fast) var(--ease-out), border-color var(--t-fast) var(--ease-out), transform var(--t-fast) var(--ease-out),
-    background var(--t-fast) var(--ease-out);
+    background var(--t-fast) var(--ease-out), translate 0.18s var(--ease-out);
 }
 
 .icon-button:hover {
@@ -751,6 +1201,8 @@ button.icon-button:focus-visible {
   letter-spacing: -0.02em;
 }
 
+/* Home section titles join the masthead in the serif face; interior pages
+   keep the sans so utility headings stay compact. */
 .section__header p {
   margin-top: 0.4rem;
   max-width: 40rem;
@@ -772,66 +1224,107 @@ button.icon-button:focus-visible {
   white-space: nowrap;
 }
 
-/* ---------- Hero picks (horizontal row below intro) ---------- */
+/* ---------- Hero picks (full-width band under the masthead) ---------- */
 .hero__picks {
-  margin-top: 2.5rem;
+  grid-column: 1 / -1;
   padding-top: 1.6rem;
   border-top: 1px solid var(--border);
 }
 
 .hero__picks-label {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  align-items: baseline;
+  gap: 0.6rem;
   margin-bottom: 1rem;
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: var(--fs-label);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
-.hero__picks-label::before {
-  content: "";
-  width: 3px;
-  height: 0.95em;
-  border-radius: 3px;
-  background: var(--brand);
+/* 章节编号 —— 参考站的做法：括号包裹的小号编号，35% 墨色。
+   它替代了原来的品牌色竖条：编号本身就是「档案」的线索，不需要再加装饰。 */
+.label-index {
+  color: var(--text-faint);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Editorial picks: one lead story, a quiet list beside it */
+.section__header .label-index {
+  display: block;
+  margin-bottom: 0.6rem;
+}
+
+/* Editorial picks: a 7-column lead, a 4-column numbered index, and a
+   hairline in the empty 8th column so both sit on the masthead's grid. */
 .picks {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-  gap: 1.4rem 2.75rem;
-  align-items: start;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: clamp(0.75rem, 1.8vw, 1.5rem);
+  align-items: stretch;
+}
+
+.picks::before {
+  content: "";
+  grid-column: 8;
+  grid-row: 1;
+  border-left: 1px solid var(--hairline);
 }
 
 .pick-hero {
+  grid-column: 1 / span 7;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  min-width: 0;
 }
 
 .pick-hero__thumb {
+  position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 2 / 1;
+  aspect-ratio: 3 / 2;
   overflow: hidden;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.6rem;
   border: 1px solid var(--edge);
   border-radius: var(--radius);
   background: var(--surface-muted);
   box-shadow: 0 10px 26px rgba(20, 24, 32, 0.09);
-  transition: translate var(--t-base) var(--ease-spring),
-    box-shadow var(--t-base) var(--ease-out);
+  transition: box-shadow var(--t-base) var(--ease-out);
 }
 
 /* 图片尺寸与 hover 缩放由 .wc 组件负责，这里不再重复 img 规则。 */
 
 .pick-hero:hover .pick-hero__thumb {
-  translate: 0 -0.25rem;
-  box-shadow: 0 16px 34px rgba(20, 24, 32, 0.13);
+  box-shadow: 0 18px 40px rgba(20, 24, 32, 0.14);
+}
+
+/* 封面右下角的「进入」提示：静止时藏起来，hover 才浮上来。 */
+.pick-hero__cue {
+  position: absolute;
+  right: 0.9rem;
+  bottom: 0.9rem;
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--ink);
+  box-shadow: 0 6px 16px rgba(16, 18, 22, 0.2);
+  opacity: 0;
+  transform: translateY(0.45rem) scale(0.9);
+  transition: opacity var(--t-fast) var(--ease-out),
+    transform var(--t-base) var(--ease-spring);
+}
+
+.pick-hero:hover .pick-hero__cue,
+.pick-hero:focus-visible .pick-hero__cue {
+  opacity: 1;
+  transform: none;
 }
 
 .pick-hero__title {
@@ -840,15 +1333,22 @@ button.icon-button:focus-visible {
   -webkit-box-orient: vertical;
   overflow: hidden;
   color: var(--text);
-  font-size: 1.3rem;
-  font-weight: 760;
-  line-height: 1.38;
+  font-size: var(--fs-lead);
+  font-weight: 700;
+  line-height: 1.4;
   letter-spacing: -0.015em;
-  transition: color var(--t-fast) var(--ease-out);
+  /* line-clamp 会吃掉 background-size 下划线，用 text-decoration 代替 */
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  transition: color var(--t-fast) var(--ease-out),
+    text-decoration-color var(--t-base) var(--ease-out);
 }
 
 .pick-hero:hover .pick-hero__title {
   color: var(--brand);
+  text-decoration-color: currentColor;
 }
 
 .pick-hero__desc {
@@ -857,11 +1357,20 @@ button.icon-button:focus-visible {
   -webkit-box-orient: vertical;
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 0.93rem;
+  font-size: var(--fs-small);
   line-height: 1.6;
 }
 
+/* 右列：编号索引 + 贴底注脚。注脚用 margin-top:auto 吃掉剩余高度，
+   让两列底边对齐 —— 这是原来 1.45fr/1fr 布局里缺的那块。 */
 .pick-side {
+  grid-column: 9 / -1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pick-side__list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -871,20 +1380,27 @@ button.icon-button:focus-visible {
 
 .pick-side__item {
   display: grid;
-  grid-template-columns: 6rem minmax(0, 1fr);
-  gap: 0.95rem;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  gap: 0.9rem;
   align-items: center;
-  padding: 0.8rem 0;
+  padding: 1rem 0;
+  transition: translate var(--t-base) var(--ease-out-soft);
 }
 
 .pick-side li:first-child .pick-side__item {
-  padding-top: 0.15rem;
+  padding-top: 0;
 }
 
 .pick-side li + li .pick-side__item {
   border-top: 1px solid var(--hairline);
 }
 
+.pick-side__item:hover {
+  translate: 4px 0;
+}
+
+/* 缩略图回到列表里：这是「一眼看到写了什么」的入口，
+   没有它右列只剩一排字，读者不知道点进去是什么。 */
 .pick-side__thumb {
   display: block;
   aspect-ratio: 2 / 1;
@@ -894,12 +1410,23 @@ button.icon-button:focus-visible {
   background: var(--surface-muted);
 }
 
-/* 图片尺寸与 hover 缩放由 .wc 组件负责，这里不再重复 img 规则。 */
+.pick-side__no {
+  color: var(--text-faint);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.1em;
+  transition: color var(--t-fast) var(--ease-out);
+}
+
+.pick-side__item:hover .pick-side__no {
+  color: var(--brand);
+}
 
 .pick-side__text {
   display: flex;
   flex-direction: column;
-  gap: 0.22rem;
+  gap: 0.35rem;
   min-width: 0;
 }
 
@@ -909,9 +1436,9 @@ button.icon-button:focus-visible {
   -webkit-box-orient: vertical;
   overflow: hidden;
   color: var(--text);
-  font-size: 0.93rem;
-  font-weight: 650;
-  line-height: 1.45;
+  font-size: var(--fs-list);
+  font-weight: 700;
+  line-height: 1.4;
   transition: color var(--t-fast) var(--ease-out);
 }
 
@@ -919,11 +1446,23 @@ button.icon-button:focus-visible {
   color: var(--brand);
 }
 
-.pick-side__date {
+.pick-side__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.55rem;
   color: var(--text-faint);
-  font-size: 0.76rem;
-  font-weight: 600;
+  font-size: var(--fs-meta);
   font-variant-numeric: tabular-nums;
+}
+
+.pick-side__note {
+  margin-top: auto;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--hairline);
+  color: var(--text-faint);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.02em;
 }
 
 /* 精选区里的内容类型标记（目前只有「作品」）。
@@ -935,16 +1474,10 @@ button.icon-button:focus-visible {
   border-radius: 4px;
   background: var(--brand-soft);
   color: var(--brand);
-  font-size: 0.7rem;
+  font-size: var(--fs-label);
   font-weight: 700;
   letter-spacing: 0.02em;
   line-height: 1.5;
-}
-
-/* 侧栏条目的标记独立成行，避免和标题挤在一条基线上 */
-.pick-side__text .pick__badge {
-  align-self: flex-start;
-  margin-bottom: 0.15rem;
 }
 
 .pick__thumb--fallback {
@@ -1036,6 +1569,72 @@ button.icon-button:focus-visible {
   font-weight: 600;
 }
 
+/* 档案编号：日期列最上面那一行小字。只在首页列表里出现。 */
+.post-row__no {
+  margin-bottom: 0.18rem;
+  color: var(--text-faint);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  transition: color var(--t-fast) var(--ease-out);
+}
+
+.post-row a:hover .post-row__no {
+  color: var(--brand);
+}
+
+/* 首页列表的 hover：左侧朱线从顶端长满整行，右槽浮出一枚大号序号水印。
+   序号来自 .post-list 上的 CSS counter，PostSummary 不需要知道自己在第几行。
+   只作用于首页 —— 归档/分类/搜索的 .post-list 是单行紧凑版，水印会压过正文。 */
+.home-page .post-list {
+  counter-reset: post-index;
+}
+
+.home-page .post-list .post-row {
+  counter-increment: post-index;
+}
+
+.home-page .post-list .post-row a::before {
+  content: "";
+  position: absolute;
+  left: -0.75rem;
+  top: 1.05rem;
+  bottom: 1.05rem;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--brand);
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform var(--t-base) var(--ease-out-soft);
+}
+
+.home-page .post-list .post-row a:hover::before {
+  transform: scaleY(1);
+}
+
+/* z-index:-1 让水印压在锚点背景之上、正文之下；字号取衬线子集里的数字。 */
+.home-page .post-list .post-row a::after {
+  content: counter(post-index, decimal-leading-zero);
+  position: absolute;
+  right: 0.9rem;
+  top: 50%;
+  z-index: -1;
+  translate: 0 -50%;
+  font-size: 4.4rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--brand);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-base) var(--ease-out),
+    translate var(--t-base) var(--ease-out-soft);
+}
+
+.home-page .post-list .post-row a:hover::after {
+  opacity: 0.055;
+  translate: 0 -46%;
+}
+
 .post-row__main {
   min-width: 0;
 }
@@ -1049,11 +1648,12 @@ button.icon-button:focus-visible {
 .post-row h3 {
   flex: 1;
   min-width: 0;
-  font-size: 1.06rem;
+  font-size: var(--fs-list);
   font-weight: 700;
   line-height: 1.45;
   letter-spacing: -0.01em;
-  transition: color var(--t-fast) var(--ease-out);
+  transition: color var(--t-fast) var(--ease-out),
+    transform var(--t-fast) var(--ease-out);
 }
 
 .post-row__cat {
@@ -1066,6 +1666,7 @@ button.icon-button:focus-visible {
 
 .post-row a:hover h3 {
   color: var(--brand);
+  transform: translateX(2px);
 }
 
 .post-row p {
@@ -1075,7 +1676,7 @@ button.icon-button:focus-visible {
   overflow: hidden;
   margin-top: 0.3rem;
   color: var(--text-muted);
-  font-size: 0.9rem;
+  font-size: var(--fs-small);
   line-height: 1.6;
 }
 
@@ -3148,6 +3749,56 @@ button.icon-button:focus-visible {
 }
 
 /* ---------- Responsive ---------- */
+/* The 12-column masthead needs ~900px of usable width before the "now"
+   ledger has room beside the title; below that it becomes a strip. */
+@media (max-width: 1024px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1.75rem;
+  }
+
+  .hero__intro,
+  .hero__now,
+  .hero__picks {
+    grid-column: 1 / -1;
+  }
+
+  .hero__now {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem 1.4rem;
+  }
+
+  .now__updated {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.45rem;
+    margin-top: 0;
+  }
+
+  .now__stats {
+    display: flex;
+    gap: 1.25rem;
+    margin: 0;
+  }
+
+  .now__stats > div {
+    gap: 0.4rem;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .now__stats > div + div {
+    padding-left: 1.25rem;
+    border-left: 1px solid var(--hairline);
+  }
+
+  .now__doing {
+    margin-top: 0;
+  }
+}
+
 @media (max-width: 860px) {
   main {
     width: min(100% - 1.75rem, 63rem);
@@ -3193,7 +3844,21 @@ button.icon-button:focus-visible {
   }
 
   .picks {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1.75rem;
+  }
+
+  .pick-hero,
+  .pick-side {
+    grid-column: 1 / -1;
+  }
+
+  .picks::before {
+    display: none;
+  }
+
+  .pick-side__note {
+    margin-top: 1.5rem;
   }
 
   .taxonomy-overview,
@@ -3317,6 +3982,9 @@ button.icon-button:focus-visible {
     /* 内容均分铺满，吃掉居中布局两侧浪费的空白 */
     justify-content: space-between;
     gap: 0;
+    /* 整条状态贴边太紧，给两侧留一点呼吸；量宽度时克隆体在同一个
+       媒体查询里，所以 --nav-pill-w 会跟着变，不会错位。 */
+    padding-inline: 0.6rem;
   }
 
   .site-nav__pill a {
@@ -3728,7 +4396,6 @@ button.icon-button:focus-visible {
 /* ---------- Motion: scroll reveal + theme crossfade ---------- */
 @media (prefers-reduced-motion: no-preference) {
   .js :is(
-    .hero__intro > *, .hero__picks,
     .section__header, .section__more, .post-row,
     .related-posts, .post-nav, .article__header > *, .article__main > .article__cover,
     .proj-section__head, .proj,
@@ -3742,7 +4409,6 @@ button.icon-button:focus-visible {
   }
 
   .js :is(
-    .hero__intro > *, .hero__picks,
     .section__header, .section__more, .post-row,
     .related-posts, .post-nav, .article__header > *, .article__main > .article__cover,
     .proj-section__head, .proj,
@@ -3758,14 +4424,14 @@ button.icon-button:focus-visible {
      (.js.js matches the (0,3,0) specificity of the main reveal selector —
      it contains `.article__main > .article__cover` — so this later rule
      wins and adds `filter` to the transition.) */
-  .js.js :is(.hero__intro > *, .article__header > *) {
+  .js.js :is(.article__header > *) {
     transition: opacity var(--t-slow) var(--ease-out-soft),
       transform var(--t-slow) var(--ease-out-soft),
       filter var(--t-slow) var(--ease-out-soft);
     transition-delay: var(--reveal-delay, 0s);
   }
 
-  .js.js :is(.hero__intro > *, .article__header > *):not(.is-revealed) {
+  .js.js :is(.article__header > *):not(.is-revealed) {
     filter: blur(7px);
   }
 }
@@ -3824,6 +4490,24 @@ button.icon-button:focus-visible {
 
 ::view-transition-group(page-content) {
   animation-duration: 200ms;
+}
+
+/* 首页首图 → 作品详情：封面作为共享元素连续放大。
+   名字只在「首页精选大卡（作品）」和「作品页封面」上出现，同页唯一。
+   object-fit 防止两张不同比例的封面在形变过程中被拉扁。 */
+.article__cover--work {
+  view-transition-name: featured-cover;
+}
+
+::view-transition-group(featured-cover) {
+  animation-duration: 0.42s;
+  animation-timing-function: var(--ease-out-soft);
+}
+
+::view-transition-old(featured-cover),
+::view-transition-new(featured-cover) {
+  height: 100%;
+  object-fit: cover;
 }
 
 @media (prefers-reduced-motion: no-preference) {

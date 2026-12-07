@@ -5,20 +5,24 @@ interface Props {
   post: BlogPost;
   hideYear?: boolean;
   compact?: boolean;
+  /** 从 0 开始的序号。传了就在日期上方印 001–008 的档案编号。 */
+  index?: number;
 }
 
-const { post, hideYear = false, compact = false } = Astro.props;
+const { post, hideYear = false, compact = false, index } = Astro.props;
 const date = post.data.date;
 const pad = (n: number) => String(n).padStart(2, '0');
 const monthDay = date ? `${pad(date.getMonth() + 1)}·${pad(date.getDate())}` : '';
 const excerpt = compact ? undefined : getPostExcerpt(post);
 const category = getPostCategory(post);
+const ordinal = typeof index === 'number' ? String(index + 1).padStart(3, '0') : null;
 ---
 
 <article class:list={['post-row', compact && 'post-row--compact', !date && 'post-row--plain']}>
   <a href={`/posts/${post.id}/`}>
     {date && (
       <time class="post-row__date" datetime={date.toISOString()}>
+        {ordinal && <span class="post-row__no" aria-hidden="true">{ordinal}</span>}
         <span class="post-row__md">{monthDay}</span>
         {!hideYear && <span class="post-row__yy">{date.getFullYear()}</span>}
       </time>

@@ -3,8 +3,10 @@
   const controller = new AbortController();
   window.__blogRevealController = controller;
   const signal = controller.signal;
+  // 首页 hero 不在这里：它有自己的入场编排（逐字上浮 + 分段落位），
+  // 由 global.css 的 keyframes 驱动，无需 JS 参与。
   const sel =
-    '.hero__intro > *, .hero__picks, .section__header, .section__more, .post-row, .related-posts, .post-nav, .article__header > *, .article__main > .article__cover, .proj-section__head, .proj, .page-header, .archive-summary, .archive-year__head, .about__intro > *, .note';
+    '.section__header, .section__more, .post-row, .related-posts, .post-nav, .article__header > *, .article__main > .article__cover, .proj-section__head, .proj, .page-header, .archive-summary, .archive-year__head, .about__intro > *, .note';
 
   // This fires inside ClientRouter's DOM-swap callback, before the browser
   // captures the incoming frame. It prevents the page-level fade from

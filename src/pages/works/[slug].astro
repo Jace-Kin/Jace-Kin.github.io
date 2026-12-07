@@ -116,7 +116,7 @@ const jsonLd = {
       }
 
       {work.cover && tableOfContents.length < 2 && (
-        <div class="article__cover">
+        <div class="article__cover article__cover--work">
           <WorkCover cover={work.cover} priority animated />
         </div>
       )}
@@ -125,7 +125,7 @@ const jsonLd = {
     <div class="article__body">
       <div class="article__main">
         {work.cover && tableOfContents.length >= 2 && (
-          <div class="article__cover">
+          <div class="article__cover article__cover--work">
             <WorkCover cover={work.cover} priority animated />
           </div>
         )}

@@ -7,6 +7,7 @@
     "build": "node scripts/gen-webp-manifest.mjs && astro build",
     "preview": "astro preview",
     "webp": "node scripts/make-webp.mjs && node scripts/gen-webp-manifest.mjs",
+    "font": "node scripts/fetch-display-font.mjs",
     "cover:work": "node scripts/make-work-cover.mjs"
   },
   "dependencies": {
