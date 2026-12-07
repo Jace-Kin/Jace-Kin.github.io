@@ -1193,12 +1193,25 @@ button.icon-button:focus-visible {
 }
 
 .section__header {
-  margin-bottom: 1.5rem;
+  /* 编号 / 标题 / 说明三段之间留出呼吸，1.5rem 会让标题压在列表上 */
+  margin-bottom: 3rem;
 }
 
 .section__header h2 {
   font-size: clamp(1.5rem, 3vw, 1.9rem);
   letter-spacing: -0.02em;
+}
+
+/* 遮罩容器：overflow 裁切 + 少量下探余量，避免把字形边缘切掉 */
+.mask-reveal {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+
+.mask-reveal__inner {
+  display: block;
 }
 
 /* Home section titles join the masthead in the serif face; interior pages
@@ -2570,6 +2583,13 @@ button.icon-button:focus-visible {
 .post-content table,
 .post-content details {
   margin: 1.5rem 0;
+}
+
+/* 中文正文两端对齐：右边缘齐平后整块文字的密度才成立。
+   text-align-last 单独设 left，否则最后一行会被拉开。 */
+.post-content p {
+  text-align: justify;
+  text-align-last: left;
 }
 
 .post-content ul,
@@ -4433,6 +4453,22 @@ button.icon-button:focus-visible {
 
   .js.js :is(.article__header > *):not(.is-revealed) {
     filter: blur(7px);
+  }
+
+  /* 章节标题：容器只负责淡入，标题本身从遮罩里推上来。
+     比整块上移更像「从纸下压印出来」，也更贴章节编号的语气。 */
+  .js .section__header:not(.is-revealed) {
+    transform: none;
+  }
+
+  .js .section__header .mask-reveal__inner {
+    transform: translateY(115%);
+    transition: transform 0.85s var(--ease-out-soft);
+    transition-delay: 0.08s;
+  }
+
+  .js .section__header.is-revealed .mask-reveal__inner {
+    transform: none;
   }
 }
 
