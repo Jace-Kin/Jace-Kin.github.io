@@ -17,7 +17,15 @@
   const envId = root.dataset.envId;
   if (!envId) return;
 
+  // token 就是明文密码本身（见文件头），所以只存 sessionStorage：关标签页
+  // 即失效，避免任何同源 XSS 从 localStorage 长期拿到管理员凭据。
+  // 也顺手清掉早期版本留在 localStorage 的旧值。
   const TOKEN_KEY = 'twikoo-access-token';
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* 忽略 */
+  }
 
   // ---------- API ----------
   const call = async (body) => {
@@ -34,7 +42,7 @@
 
   const getToken = () => {
     try {
-      return localStorage.getItem(TOKEN_KEY) || '';
+      return sessionStorage.getItem(TOKEN_KEY) || '';
     } catch {
       return '';
     }
@@ -42,8 +50,8 @@
 
   const setToken = (t) => {
     try {
-      if (t) localStorage.setItem(TOKEN_KEY, t);
-      else localStorage.removeItem(TOKEN_KEY);
+      if (t) sessionStorage.setItem(TOKEN_KEY, t);
+      else sessionStorage.removeItem(TOKEN_KEY);
     } catch {
       /* 忽略 */
     }
@@ -66,6 +74,7 @@
   };
 
   // 评论内容消毒：只保留常见排版标签
+  // 注意：comments.js 里有一份完全相同的实现，改动时必须同步。
   const SAFE = new Set([
     'A', 'B', 'BLOCKQUOTE', 'BR', 'CODE', 'DEL', 'EM', 'I', 'IMG',
     'LI', 'OL', 'P', 'PRE', 'S', 'SPAN', 'STRONG', 'UL',

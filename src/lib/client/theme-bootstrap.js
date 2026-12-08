@@ -12,7 +12,8 @@
   const getTheme = () => {
     try {
       const stored = localStorage.getItem(storageKey);
-      if (stored) return stored;
+      // 只认合法值，存储被改写时不要让它进入未知的 data-theme 状态。
+      if (stored === 'dark' || stored === 'light') return stored;
     } catch {
     }
     return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';

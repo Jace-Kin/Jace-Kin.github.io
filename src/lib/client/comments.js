@@ -27,6 +27,7 @@ window.__blogCommentsController = new AbortController();
     `https://cravatar.cn/avatar/${encodeURIComponent(md5 || '')}?d=mp&s=80`;
 
   // 评论内容消毒：只允许常见排版标签，去掉事件属性与危险协议
+  // 注意：admin-comments.js 里有一份完全相同的实现，改动时必须同步。
   const SAFE_TAGS = new Set([
     'A', 'B', 'BLOCKQUOTE', 'BR', 'CODE', 'DEL', 'EM', 'I', 'IMG',
     'LI', 'OL', 'P', 'PRE', 'S', 'SPAN', 'STRONG', 'UL',
@@ -116,7 +117,7 @@ window.__blogCommentsController = new AbortController();
         </div>
         <div class="citem__content">${sanitizeComment(c.comment)}</div>
         <div class="citem__actions">
-          <button type="button" class="citem__act" data-like="${id}">♥ <span>${c.like || 0}</span></button>
+          <button type="button" class="citem__act" data-like="${id}">♥ <span>${Number(c.like) || 0}</span></button>
           <button type="button" class="citem__act" data-reply="${id}" data-nick="${esc(c.nick)}">回复</button>
         </div>
         ${replies ? `<ol class="citem__replies">${replies}</ol>` : ''}

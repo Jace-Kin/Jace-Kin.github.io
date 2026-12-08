@@ -10,7 +10,9 @@ window.__blogPageController = new AbortController();
   const themeColor = document.querySelector('#theme-color');
   const getStoredTheme = () => {
     try {
-      return localStorage.getItem(storageKey);
+      const stored = localStorage.getItem(storageKey);
+      // 与 theme-bootstrap.js 保持一致：只认合法值。
+      return stored === 'dark' || stored === 'light' ? stored : null;
     } catch {
       return null;
     }
