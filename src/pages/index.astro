@@ -195,7 +195,7 @@ const coverHue = (value: string) => {
 
     {heroPicks.length > 0 && (
       <aside class="hero__picks" aria-label="精选">
-        <p class="hero__picks-label"><span class="label-index">( 01 )</span>精选</p>
+        <p class="hero__picks-label">精选</p>
         <div class="picks">
           <a class="pick-hero" href={heroPicks[0].href}>
             {heroPicks[0].cover ? (
@@ -232,7 +232,7 @@ const coverHue = (value: string) => {
           {heroPicks.length > 1 && (
             <div class="pick-side">
               <ul class="pick-side__list">
-                {heroPicks.slice(1, 5).map((pick, index) => (
+                {heroPicks.slice(1, 5).map((pick) => (
                   <li>
                     <a class="pick-side__item" href={pick.href}>
                       {pick.cover ? (
@@ -248,9 +248,6 @@ const coverHue = (value: string) => {
                       <span class="pick-side__text">
                         <span class="pick-side__title">{pick.title}</span>
                         <span class="pick-side__meta">
-                          <span class="pick-side__no" aria-hidden="true">
-                            {String(index + 2).padStart(2, '0')}
-                          </span>
                           {pick.badge && <span class="pick__badge">{pick.badge}</span>}
                           {pick.meta && <span>{pick.meta}</span>}
                           {pick.date && (
@@ -278,7 +275,6 @@ const coverHue = (value: string) => {
   <section class="section">
     <div class="section__header section__header--row">
       <div>
-        <p class="label-index">( 02 )</p>
         <h2>
           <span class="mask-reveal"><span class="mask-reveal__inner">最新文章</span></span>
         </h2>
@@ -290,7 +286,7 @@ const coverHue = (value: string) => {
       </a>
     </div>
     <div class="post-list" aria-label="文章列表">
-      {latestPosts.map((post, index) => <PostSummary post={post} index={index} />)}
+      {latestPosts.map((post) => <PostSummary post={post} />)}
     </div>
   </section>
 </BaseLayout>

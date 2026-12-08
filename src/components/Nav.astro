@@ -80,12 +80,12 @@ const isCurrent = (href: string) =>
   // 指示器以胶囊中线定位（CSS 里 left: 50% + translateX(-50%)），x 存的是
   // 「链接中心 − 胶囊中心」。顶部整条和滚动后的胶囊宽度不同，但内容始终
   // 居中，所以这个偏移在形变前后不变 —— 收窄动画进行中指示器不会跑偏。
-  const readIndicatorState = (indicator: HTMLElement, pill: HTMLElement): IndicatorState => {
+  const readIndicatorState = (indicator: HTMLElement, host: HTMLElement): IndicatorState => {
     const rect = indicator.getBoundingClientRect();
-    const pillRect = pill.getBoundingClientRect();
+    const hostRect = host.getBoundingClientRect();
     return {
-      x: rect.left + rect.width / 2 - (pillRect.left + pillRect.width / 2),
-      y: rect.top - pillRect.top,
+      x: rect.left + rect.width / 2 - (hostRect.left + hostRect.width / 2),
+      y: rect.top - hostRect.top,
       width: rect.width,
       height: rect.height,
     };
@@ -231,11 +231,21 @@ const isCurrent = (href: string) =>
     document.addEventListener('astro:after-swap', () => syncCurrentNavItem(true));
 
     // ---------- 顶部整条 ⇄ 浮动胶囊 ----------
-    // width 的过渡需要一个可插值的终点：max-content 不参与过渡，所以量一次
-    // 胶囊的内容宽度写进 --nav-pill-w。窗口变化或字体加载完再重测。
+    // 动效逻辑对照参考站：固定 550ms、power3.out、margin-top 上浮、圆角同步。
+    // 区别只在几何：参考站用 margin 收缩 8vw，我们的胶囊是固定宽度，
+    // 所以收缩量落在 width 上（100% → --nav-pill-w）。
+    // 用 WAAPI 而不是 CSS transition —— 规范的 reversing shortening 会在
+    // 「收缩到一半又往回滚」时把反向时长按进度缩短（实测 700ms → 150ms）。
     const nav = document.querySelector<HTMLElement>('.site-nav');
+    // 550ms 是参考站的时长，但它只收缩 230px；我们要收缩 990px，
+    // 同样的曲线峰值速度就是 4 倍。加长到 800ms 把峰值压到约 62px/帧，
+    // 同时保留 power3.out「起步就可见」的特征。
+    const MORPH_MS = 800;
+    const MORPH_EASE = 'cubic-bezier(0.215, 0.61, 0.355, 1)'; // power3.out
+    let morphAnim: Animation | null = null;
     let measureFrame = 0;
 
+    // 胶囊的内容宽度要量一次写进 --nav-pill-w：max-content 不能参与插值。
     const measurePillWidth = () => {
       const pill = document.querySelector<HTMLElement>('.site-nav__pill');
       if (!pill) return;
@@ -266,24 +276,85 @@ const isCurrent = (href: string) =>
       { passive: true },
     );
 
-    // 滚动状态：>64px 收成胶囊，回到 24px 以下才展开。两个阈值是滞回，
-    // 否则在 60px 上下轻微滚动会让 class 反复切换，形变看着一抽一抽的。
-    // 导航常驻，不随滚动方向隐藏（参考站也是如此）。
+    type Box = {
+      width: number; marginTop: number;
+      paddingTop: number; paddingRight: number; paddingBottom: number; paddingLeft: number;
+      radius: number;
+    };
+
+    const readBox = (el: HTMLElement): Box => {
+      const cs = getComputedStyle(el);
+      return {
+        width: el.getBoundingClientRect().width,
+        marginTop: parseFloat(cs.marginTop),
+        paddingTop: parseFloat(cs.paddingTop),
+        paddingRight: parseFloat(cs.paddingRight),
+        paddingBottom: parseFloat(cs.paddingBottom),
+        paddingLeft: parseFloat(cs.paddingLeft),
+        radius: parseFloat(cs.borderTopLeftRadius),
+      };
+    };
+
+    const frameOf = (b: Box): Keyframe => ({
+      width: `${b.width}px`,
+      marginTop: `${b.marginTop}px`,
+      paddingTop: `${b.paddingTop}px`,
+      paddingRight: `${b.paddingRight}px`,
+      paddingBottom: `${b.paddingBottom}px`,
+      paddingLeft: `${b.paddingLeft}px`,
+      borderRadius: `${b.radius}px`,
+    });
+
+    const applyScrollState = (scrolled: boolean, instant = false) => {
+      if (!nav) return;
+      const pill = nav.querySelector<HTMLElement>('.site-nav__pill');
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (!pill || instant || reduce) {
+        nav.classList.toggle('is-scrolled', scrolled);
+        return;
+      }
+
+      // 先读「正在跑」的当前值，再取消上一条 —— 反过来会读回目标值
+      const from = readBox(pill);
+      morphAnim?.cancel();
+      morphAnim = null;
+
+      nav.classList.add('is-morphing');
+      nav.classList.toggle('is-scrolled', scrolled);
+      const to = readBox(pill);
+      nav.classList.remove('is-morphing');
+
+      const anim = pill.animate([frameOf(from), frameOf(to)], {
+        duration: MORPH_MS,
+        easing: MORPH_EASE,
+        fill: 'both',
+      });
+      morphAnim = anim;
+      anim.onfinish = () => {
+        if (morphAnim !== anim) return;
+        anim.cancel();
+        morphAnim = null;
+      };
+    };
+
     let scrollTicking = false;
 
     const syncNavOnScroll = () => {
       scrollTicking = false;
       if (!nav) return;
-      const y = window.scrollY;
-      const threshold = nav.classList.contains('is-scrolled') ? 24 : 64;
-      nav.classList.toggle('is-scrolled', y > threshold);
+      // 参考站是单阈值 60，没有滞回
+      const scrolled = window.scrollY > 60;
+      if (scrolled !== nav.classList.contains('is-scrolled')) {
+        applyScrollState(scrolled);
+      }
     };
 
     // 首帧 / 换页后已经停在中段时，直接落到目标状态，不播形变动画。
     const applyScrollStateInstantly = () => {
       if (!nav) return;
       nav.classList.add('is-instant');
-      syncNavOnScroll();
+      applyScrollState(window.scrollY > 60, true);
       window.requestAnimationFrame(() => nav.classList.remove('is-instant'));
     };
 

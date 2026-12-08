@@ -306,9 +306,9 @@ p {
   /* 比正文分隔线更淡：整条只是「页面上沿」，不该抢戏 */
   border-bottom: 1px solid color-mix(in srgb, var(--border) 52%, transparent);
   pointer-events: none;
-  /* 常驻，不随滚动隐藏（参考站也是常驻）。只过渡内边距和分隔线。 */
-  transition: padding 0.7s var(--ease-morph),
-    border-color 0.3s var(--ease-out);
+  /* 常驻，不随滚动隐藏（参考站也是常驻）。nav 本身只过渡分隔线，
+     形变交给 pill 的 margin / padding（见 .site-nav__pill）。 */
+  transition: border-color 0.3s var(--ease-out);
   /* Persistence is for DOM/state only. Keeping the glass navigation out of an
      isolated view-transition snapshot avoids a rectangular backdrop-filter
      raster appearing around the rounded pill. */
@@ -316,7 +316,6 @@ p {
 }
 
 .site-nav.is-scrolled {
-  padding: 0.85rem 1rem;
   border-bottom-color: transparent;
 }
 
@@ -336,42 +335,29 @@ p {
   align-items: center;
   justify-content: center;
   gap: 0.15rem;
-  /* 顶部条比滚动后的胶囊高一档：61px → 39px，高差 22px —— 高度变化
-     本身就是「收起来了」的信号之一。 */
+  /* 顶部条 62px → 收缩后 39px */
   padding: 1.1rem 0.3rem;
-  /* 顶部不刷底色。页面顶部有一层暖色辉光，任何浅色填充都会比它更白，
-     交界处必然出现一条「另一种材质」的横带（实测差 7–19 个色阶）。
-     这里的条只是形状容器：静止时靠一条发丝线，滚动后由 ::after 的玻璃
-     面在收缩过程中淡入 —— 收缩照样看得见，因为玻璃是在宽度还很大时出现的。 */
   background: transparent;
   border: 0;
   border-radius: 0;
   box-shadow: none;
   pointer-events: auto;
   view-transition-name: none !important;
-  /* 宽 / 圆角 / 内边距共用一条曲线和同一个时长，三者严格同步；
-     --ease-out-soft 前 20% 就走完 85%，收缩会「啪」地结束，所以用 --ease-morph。 */
-  /* 宽度/内边距先动，圆角延后 0.14s —— 先是一条直角横带在收窄，
-     收到一半才开始变圆。圆角若同时起步，第一帧就会变成悬空胶囊。 */
-  transition: width 0.7s var(--ease-morph),
-    padding 0.7s var(--ease-morph),
-    border-radius 0.5s var(--ease-morph) 0.14s;
+  /* 形变由 WAAPI 驱动：CSS transition 的 reversing shortening 会让
+     「收缩到一半又往回滚」一瞬完成。 */
+  transition: none;
 }
 
-/* --nav-pill-w 由 Nav.astro 量出（内容宽度，px）。没跑 JS 时退回 max-content：
-   宽度会直接跳变，但形态是对的。 */
+/* --nav-pill-w 由 Nav.astro 量出（内容宽度，px）；没跑 JS 时退回 max-content */
 .site-nav.is-scrolled .site-nav__pill {
   width: var(--nav-pill-w, max-content);
+  margin: 12px auto;
   padding: 0.3rem;
-  /* 圆角终点写 1.75rem 而不是 999px：胶囊高度 39px 时上限是 19.5px，
-     任何 >=19.5 的值都会被截成同样的半圆；但插值过程 0→999 会在第
-     40ms 就越过这个上限，整条横带「瞬间」变成跑道形。写 24.5px 则
-     圆角是随收缩渐变出来的。 */
+  /* 圆角终点写 1.75rem 而不是 999px：胶囊高 39px 时上限是 19.5px，
+     超过就截成同样的半圆；插值 0→999 会在前 40ms 就越过上限。 */
   border-radius: 1.75rem;
 }
 
-/* 玻璃面单独一层：顶部 opacity 0（露出整条底色），滚动后淡入。
-   底块先变透明、玻璃再浮现，交叉过渡比硬切更像「条在收缩」。 */
 .site-nav__pill::after {
   content: "";
   position: absolute;
@@ -382,16 +368,14 @@ p {
   box-shadow: var(--shadow);
   opacity: 0;
   pointer-events: none;
-  /* 玻璃面等形状收到一半再浮上来，避免「大胶囊 + 玻璃」同时出现 */
-  transition: opacity 0.42s var(--ease-out) 0.12s;
+  transition: opacity 0.42s var(--ease-out) 0.08s;
 }
 
 .site-nav.is-scrolled .site-nav__pill::after {
   opacity: 1;
 }
 
-/* 首帧 / 换页后如果已经停在中段，直接落到目标状态，不播形变动画。
-   否则「条 → 胶囊」会在页面刚出现时自己动一遍，看起来像闪了一下。 */
+/* 首帧 / 换页后如果已经停在中段，直接落到目标状态，不播形变动画。 */
 .site-nav.is-instant,
 .site-nav.is-instant .site-nav__pill,
 .site-nav.is-instant .site-nav__pill::after,
@@ -399,11 +383,16 @@ p {
   transition: none !important;
 }
 
+/* 切换 class 的那一帧先关掉 CSS 过渡，避免两套动画叠加 */
+.site-nav.is-morphing,
+.site-nav.is-morphing .site-nav__pill {
+  transition: none !important;
+}
+
 .site-nav__indicator {
   position: absolute;
-  /* 以胶囊中线定位。条和胶囊宽度不同，但内容始终居中，所以
-     「链接中心 − 胶囊中心」这个偏移在形变前后是同一个值，
-     指示器不需要跟着重新测量。 */
+  /* 以胶囊中线定位：内容始终居中，所以「链接中心 − 胶囊中心」这个偏移
+     在形变前后不变，指示器不需要跟着重新测量。 */
   inset: 50% auto auto 50%;
   z-index: 1;
   border-radius: 999px;
@@ -429,86 +418,6 @@ p {
 .site-nav__pill > :not(.site-nav__indicator) {
   position: relative;
   z-index: 1;
-}
-
-/* 整条状态下当前项用朱色下划线，而不是胶囊底块 —— 底块浮在 bar 里像一颗
-   按钮，下划线才是导航条该有的写法。 */
-.site-nav__pill a[data-nav-route]::after {
-  content: "";
-  position: absolute;
-  left: 0.6rem;
-  right: 0.6rem;
-  bottom: 0.16rem;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--brand);
-  opacity: 0;
-  transform: scaleX(0.35);
-  transform-origin: center;
-  transition: opacity 0.24s var(--ease-out),
-    transform 0.32s var(--ease-out-soft);
-}
-
-.site-nav__pill a[data-nav-route]:is(.is-current, .is-pending, :hover)::after {
-  opacity: 1;
-  transform: scaleX(1);
-}
-
-.site-nav.is-scrolled .site-nav__pill a[data-nav-route]::after {
-  opacity: 0;
-}
-
-.site-nav:not(.is-scrolled) .site-nav__pill a.is-current,
-.site-nav:not(.is-scrolled) .site-nav__pill a:hover {
-  background: transparent;
-}
-
-.site-nav:not(.is-scrolled) .site-nav__indicator {
-  opacity: 0;
-}
-
-/* Liquid glass: translucent tint with a light sweep, refraction-style gradient
-   rim and an inner glow. Browsers without backdrop-filter keep the solid pill. */
-@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .site-nav__pill::after {
-    background: var(--glass-sheen), var(--glass-tint);
-    box-shadow: var(--glass-inner-glow), var(--shadow);
-    -webkit-backdrop-filter: var(--glass-backdrop);
-    backdrop-filter: var(--glass-backdrop);
-  }
-
-  /* Gradient rim — bright where light hits the top edge, fading below */
-  .site-nav__pill::before {
-    content: "";
-    position: absolute;
-    inset: -1px;
-    z-index: 2;
-    border-radius: inherit;
-    padding: 1px;
-    background: linear-gradient(180deg, var(--glass-rim-top), var(--glass-rim-bottom));
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    mask-composite: exclude;
-    opacity: 0;
-    transition: opacity 0.4s var(--ease-out);
-    pointer-events: none;
-  }
-
-  .site-nav.is-scrolled .site-nav__pill::before {
-    opacity: 1;
-  }
-
-  /* Chips stay translucent so the glass reads through them */
-  .site-nav__pill a:hover,
-  .site-nav__pill .site-nav__icon:hover {
-    background: color-mix(in srgb, var(--surface-muted) 62%, transparent);
-  }
-
-  .site-nav__pill a.is-current,
-  .site-nav__pill .site-nav__icon.is-current {
-    background: color-mix(in srgb, var(--accent-soft) 78%, transparent);
-  }
 }
 
 .site-nav__pill a {
@@ -1256,21 +1165,6 @@ button.icon-button:focus-visible {
   text-transform: uppercase;
 }
 
-/* 章节编号 —— 参考站的做法：括号包裹的小号编号，35% 墨色。
-   它替代了原来的品牌色竖条：编号本身就是「档案」的线索，不需要再加装饰。 */
-.label-index {
-  color: var(--text-faint);
-  font-size: var(--fs-label);
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  font-variant-numeric: tabular-nums;
-}
-
-.section__header .label-index {
-  display: block;
-  margin-bottom: 0.6rem;
-}
-
 /* Editorial picks: a 7-column lead, a 4-column numbered index, and a
    hairline in the empty 8th column so both sit on the masthead's grid. */
 .picks {
@@ -1423,19 +1317,6 @@ button.icon-button:focus-visible {
   background: var(--surface-muted);
 }
 
-.pick-side__no {
-  color: var(--text-faint);
-  font-size: var(--fs-label);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.1em;
-  transition: color var(--t-fast) var(--ease-out);
-}
-
-.pick-side__item:hover .pick-side__no {
-  color: var(--brand);
-}
-
 .pick-side__text {
   display: flex;
   flex-direction: column;
@@ -1582,31 +1463,8 @@ button.icon-button:focus-visible {
   font-weight: 600;
 }
 
-/* 档案编号：日期列最上面那一行小字。只在首页列表里出现。 */
-.post-row__no {
-  margin-bottom: 0.18rem;
-  color: var(--text-faint);
-  font-size: var(--fs-label);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  transition: color var(--t-fast) var(--ease-out);
-}
-
-.post-row a:hover .post-row__no {
-  color: var(--brand);
-}
-
-/* 首页列表的 hover：左侧朱线从顶端长满整行，右槽浮出一枚大号序号水印。
-   序号来自 .post-list 上的 CSS counter，PostSummary 不需要知道自己在第几行。
-   只作用于首页 —— 归档/分类/搜索的 .post-list 是单行紧凑版，水印会压过正文。 */
-.home-page .post-list {
-  counter-reset: post-index;
-}
-
-.home-page .post-list .post-row {
-  counter-increment: post-index;
-}
-
+/* 首页列表的 hover：左侧朱线从顶端长满整行。
+   只作用于首页 —— 归档/分类/搜索的列表是单行紧凑版，不需要这条强调。 */
 .home-page .post-list .post-row a::before {
   content: "";
   position: absolute;
@@ -1623,29 +1481,6 @@ button.icon-button:focus-visible {
 
 .home-page .post-list .post-row a:hover::before {
   transform: scaleY(1);
-}
-
-/* z-index:-1 让水印压在锚点背景之上、正文之下；字号取衬线子集里的数字。 */
-.home-page .post-list .post-row a::after {
-  content: counter(post-index, decimal-leading-zero);
-  position: absolute;
-  right: 0.9rem;
-  top: 50%;
-  z-index: -1;
-  translate: 0 -50%;
-  font-size: 4.4rem;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--brand);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--t-base) var(--ease-out),
-    translate var(--t-base) var(--ease-out-soft);
-}
-
-.home-page .post-list .post-row a:hover::after {
-  opacity: 0.055;
-  translate: 0 -46%;
 }
 
 .post-row__main {
