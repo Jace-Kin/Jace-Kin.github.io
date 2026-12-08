@@ -62,6 +62,8 @@ const isCurrent = (href: string) =>
     pendingPath: string;
     indicator: IndicatorState | null;
     animation: Animation | null;
+    // 形变期间驱动指示器的动画（与胶囊同时间线）。存在即表示「形变中」。
+    morphInd: Animation | null;
     initialized: boolean;
   };
 
@@ -69,6 +71,7 @@ const isCurrent = (href: string) =>
     pendingPath: '',
     indicator: null,
     animation: null,
+    morphInd: null,
     initialized: false,
   };
 
@@ -97,6 +100,36 @@ const isCurrent = (href: string) =>
   const transformFor = ({ x }: IndicatorState) =>
     `translateX(calc(-50% + ${x}px)) translateY(-50%)`;
 
+  // 当前布局下指示器应有的位置（相对胶囊中心）。
+  // 形变进行中布局处于插值中间态，读到的就是中间值 —— 打断续接靠它。
+  const measureIndicator = (): IndicatorState | null => {
+    const pill = document.querySelector<HTMLElement>('.site-nav__pill');
+    const active = pill?.querySelector<HTMLElement>('a[data-nav-route].is-current');
+    if (!pill || !active) return null;
+
+    const hostRect = pill.getBoundingClientRect();
+    const activeRect = active.getBoundingClientRect();
+    return {
+      x: activeRect.left + activeRect.width / 2 - (hostRect.left + hostRect.width / 2),
+      // 纵向由 CSS 的 top: 50% + translateY(-50%) 负责，这里只跟横向与尺寸。
+      y: 0,
+      width: activeRect.width,
+      height: activeRect.height,
+    };
+  };
+
+  // 布局逐帧变化时用：只写最终值，不动 class、不触发过渡。
+  const syncIndicatorNow = () => {
+    const indicator = document.querySelector<HTMLElement>('.site-nav__indicator');
+    const state = measureIndicator();
+    if (!indicator || !state) return;
+
+    indicator.style.width = `${state.width}px`;
+    indicator.style.height = `${state.height}px`;
+    indicator.style.transform = transformFor(state);
+    navMotion.indicator = state;
+  };
+
   const stopIndicatorAnimation = () => {
     const animation = navMotion.animation;
     if (!animation) return;
@@ -104,7 +137,7 @@ const isCurrent = (href: string) =>
     navMotion.animation = null;
   };
 
-  const positionNavIndicator = (animate = true) => {
+  const positionNavIndicator = (animate = true, duration = 420) => {
     const pill = document.querySelector<HTMLElement>('.site-nav__pill');
     const indicator = pill?.querySelector<HTMLElement>('.site-nav__indicator');
     const active = pill?.querySelector<HTMLElement>('a[data-nav-route].is-current');
@@ -125,9 +158,14 @@ const isCurrent = (href: string) =>
     };
 
     let current = navMotion.indicator ?? target;
-    if (navMotion.animation) {
+    if (navMotion.animation || navMotion.morphInd) {
+      // 有动画在跑时 navMotion.indicator 是「目标值」而不是当前值，
+      // 必须实测当前位置，否则续接会从终点起跳。
       current = readIndicatorState(indicator, pill);
       stopIndicatorAnimation();
+      // 点击换页优先于形变：让出指示器，交回 positionNavIndicator。
+      navMotion.morphInd?.cancel();
+      navMotion.morphInd = null;
     }
 
     if (!animate || typeof indicator.animate !== 'function') {
@@ -160,7 +198,7 @@ const isCurrent = (href: string) =>
         },
       ],
       {
-        duration: 420,
+        duration,
         easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
         fill: 'both',
       },
@@ -175,6 +213,14 @@ const isCurrent = (href: string) =>
       }
       animation.cancel();
       navMotion.animation = null;
+
+      // 滑行途中布局可能已经变过（换页后滚动条消失 → 胶囊宽度变 → 内容
+      // 重新分布）。上面 commit 的是滑行起点的旧坐标，会把 ResizeObserver
+      // 刚写好的新坐标盖掉，指示器就永久偏移几像素。这里按当前布局校正。
+      const fresh = measureIndicator();
+      if (fresh && Math.abs(fresh.x - target.x) > 0.5) {
+        positionNavIndicator(true, 220);
+      }
     };
   };
 
@@ -293,13 +339,29 @@ const isCurrent = (href: string) =>
 
       // 先读「正在跑」的当前值，再取消上一条 —— 反过来会读回目标值
       const from = readBox(pill);
+      const indicator = pill.querySelector<HTMLElement>('.site-nav__indicator');
+      // 指示器可能还在「换页滑行」途中，取它的真实位置续接，避免起点跳变。
+      const fromInd =
+        navMotion.animation && indicator
+          ? readIndicatorState(indicator, pill)
+          : measureIndicator();
       morphAnim?.cancel();
       morphAnim = null;
+      navMotion.morphInd?.cancel();
+      navMotion.morphInd = null;
 
+      // 换页后如果有 420ms 的「指示器滑行」还在跑，它作为 WAAPI 动画会
+      // 压过 inline transform，整段形变里指示器都按旧轨迹走 —— 看起来
+      // 就是「不跟着胶囊同步」。形变开始前先停掉。
+      stopIndicatorAnimation();
+
+      // is-morphing 一直保留到动画结束：指示器在这期间不能有过渡，
+      // 否则它会用 0.4s 追一个 0.8s 的布局变化。
       nav.classList.add('is-morphing');
       nav.classList.toggle('is-scrolled', scrolled);
+      // 此时还没有 WAAPI 覆盖 class，读到的就是形变终点的真实布局。
       const to = readBox(pill);
-      nav.classList.remove('is-morphing');
+      const toInd = measureIndicator() ?? fromInd;
 
       const anim = pill.animate([frameOf(from), frameOf(to)], {
         duration: MORPH_MS,
@@ -307,27 +369,43 @@ const isCurrent = (href: string) =>
         fill: 'both',
       });
       morphAnim = anim;
+
+      // ---------- 指示器：与胶囊同一条时间线 ----------
+      // 不再用 ResizeObserver 逐帧追布局：回调在绘制之后落地，本质上永远
+      // 慢一帧，移动端断点下能看出指示器「拖在后面」。
+      // 移动端 space-between 让链接中心是胶囊宽度的仿射函数，两端都用
+      // 同一条 duration/easing 插值，就与胶囊逐帧锁死、零测量。
+      if (indicator && fromInd) {
+        navMotion.morphInd = indicator.animate(
+          [
+            { width: `${fromInd.width}px`, height: `${fromInd.height}px`, transform: transformFor(fromInd) },
+            { width: `${toInd.width}px`, height: `${toInd.height}px`, transform: transformFor(toInd) },
+          ],
+          { duration: MORPH_MS, easing: MORPH_EASE, fill: 'both' },
+        );
+        navMotion.indicator = toInd;
+      }
+
       anim.onfinish = () => {
         if (morphAnim !== anim) return;
         anim.cancel();
         morphAnim = null;
-        // 形变过程中胶囊尺寸在变，结束后按最终布局重新对一次位。
+        navMotion.morphInd?.cancel();
+        navMotion.morphInd = null;
+        nav.classList.remove('is-morphing');
+        // 结束后按最终布局再对一次位，并恢复指示器自身的过渡
         positionNavIndicator(false);
       };
     };
 
     // 布局一旦变化就重新对位：字体加载、视口变化（移动端地址栏收起）、
     // 内容宽度随 DPR/字体度量变化 —— 只靠 window.resize 会漏掉这些。
-    // 形变进行中跳过，结束时由 onfinish 统一校正。
+    // 形变期间由 navMotion.morphInd 独占指示器（WAAPI 压过 inline），这里跳过。
     const pill = nav?.querySelector<HTMLElement>('.site-nav__pill');
     if (pill && typeof ResizeObserver === 'function') {
-      let roFrame = 0;
       const ro = new ResizeObserver(() => {
-        if (roFrame) return;
-        roFrame = window.requestAnimationFrame(() => {
-          roFrame = 0;
-          if (!morphAnim) positionNavIndicator(false);
-        });
+        if (navMotion.morphInd) return;
+        syncIndicatorNow();
       });
       ro.observe(pill);
     }

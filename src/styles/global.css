@@ -387,7 +387,8 @@ p {
 
 /* 切换 class 的那一帧先关掉 CSS 过渡，避免两套动画叠加 */
 .site-nav.is-morphing,
-.site-nav.is-morphing .site-nav__pill {
+.site-nav.is-morphing .site-nav__pill,
+.site-nav.is-morphing .site-nav__indicator {
   transition: none !important;
 }
 
