@@ -37,14 +37,36 @@
     return;
   }
 
+  // 错峰只跨 4 档（0.055 × 0–3）：一屏内同时进入的元素最多差 0.165s。
+  // 原来跨 7 档（×0.06 = 0.36s），最后一行的感觉是「怎么还没出来」，
+  // 而不是「依次落位」。
+  const revealDelay = (index) => 0.055 * Math.min(index, 3);
+
+  // 揭示完成后把 --reveal-delay 清掉。它写在行内，会被之后所有 transition
+  // 继承 —— 悬停变色也要等 0.165s 才开始，看起来像卡住了。
+  const releaseDelay = (el) => {
+    const done = (event) => {
+      if (event.target !== el) return;
+      el.removeEventListener('transitionend', done);
+      el.style.removeProperty('--reveal-delay');
+    };
+    el.addEventListener('transitionend', done);
+    // 兜底：降级动效下过渡被关掉，transitionend 不会来
+    window.setTimeout(() => {
+      el.removeEventListener('transitionend', done);
+      el.style.removeProperty('--reveal-delay');
+    }, 1500);
+  };
+
   // Position-based reveal: robust to fast scroll jumps, anchor links and
   // restored scroll (anything at/above the viewport reveals; off-screen
   // content that was jumped past simply appears without re-animating).
   let ticking = false;
+  // 92%：元素顶部越过视口下沿的 8% 才开始 —— 刚露头不算，露到能看清了才算。
   const routeSwap = document.documentElement.hasAttribute('data-astro-transition');
   const reveal = () => {
     ticking = false;
-    const line = window.innerHeight * 0.94;
+    const line = window.innerHeight * 0.92;
     const batch = [];
     for (const el of targets) {
       if (el.dataset.revealed) {
@@ -62,7 +84,8 @@
           el.style.transition = '';
         });
       } else {
-        el.style.setProperty('--reveal-delay', Math.min(index, 6) * 0.06 + 's');
+        el.style.setProperty('--reveal-delay', revealDelay(index) + 's');
+        releaseDelay(el);
       }
       el.classList.add('is-revealed');
       el.dataset.revealed = '1';
@@ -74,6 +97,23 @@
       window.requestAnimationFrame(reveal);
     }
   };
+
+  // 键盘用户 Tab 进未揭示的内容时直接给终态：
+  // 焦点落在 opacity:0 的元素上，是「看不见但能操作」。
+  document.addEventListener(
+    'focusin',
+    (event) => {
+      const target = event.target instanceof Element ? event.target.closest(sel) : null;
+      if (!target || target.dataset.revealed) {
+        return;
+      }
+      target.style.setProperty('--reveal-delay', '0s');
+      target.classList.add('is-revealed');
+      target.dataset.revealed = '1';
+      releaseDelay(target);
+    },
+    { signal },
+  );
 
   window.addEventListener('scroll', onScroll, { passive: true, signal });
   window.addEventListener('resize', onScroll, { passive: true, signal });

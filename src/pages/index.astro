@@ -138,9 +138,9 @@ const coverHue = (value: string) => {
 
 ---
 
-<BaseLayout title={site.name} description={site.description} pageClass="home-page">
+<BaseLayout title={site.name} description={site.description} pageClass="home-page" uses={['fit']}>
   <section class="hero">
-    <div class="hero__intro">
+    <div class="hero__intro" data-fit-room>
       <img
         src="/avatars/avatar.png"
         alt={`${site.author}头像`}
@@ -149,9 +149,9 @@ const coverHue = (value: string) => {
         height="80"
       />
       <p class="eyebrow">{siteConfig.hero.eyebrow}</p>
-      <h1 class="hero__title" aria-label={siteConfig.hero.title}>
+      <h1 class="hero__title" data-fit aria-label={siteConfig.hero.title}>
         {titleLines.map((line, lineIndex) => (
-          <span class:list={['hero__line', lineIndex > 0 && 'hero__line--indent']}>
+          <span class:list={['hero__line', lineIndex > 0 && 'hero__line--indent']} data-fit-line>
             {line.map((unit) => (
               <span class="hero__char" style={`--i:${unit.index}`} aria-hidden="true">{unit.text}</span>
             ))}

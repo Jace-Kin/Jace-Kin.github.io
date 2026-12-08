@@ -82,9 +82,10 @@
      --ink sits one step below --text so the serif keeps its weight on paper. */
   --ink: #17181b;
   --font-display: "Blog Serif", "Songti SC", "Noto Serif CJK SC", SimSun, serif;
-  /* 字号对比往参考站靠：首屏 68.6px vs 正文 14.8px ≈ 4.6:1（原来 4.3:1），
-     行高压到 0.98。上限受「第二行 + 1em 缩进」约束：再大就会折成三行。 */
-  --fs-display: clamp(2.75rem, 5.6vw, 4.9rem);
+  /* 字号对比往参考站靠：首屏 69px vs 正文 14.8px ≈ 4.7:1，
+     行高压到 0.98。上限不再是「为了不折行」的妥协值 —— 折行交给
+     fit-line.js 按列宽缩放，这里只是显示字号的上界。 */
+  --fs-display: clamp(2.75rem, 5.6vw, 5rem);
   --lh-display: 0.98;
   /* 字号阶梯 —— 首页只允许用这几档，避免 0.72/0.74/0.93/0.95 这种
      相互只差 1px、肉眼分不出的尺寸堆在一起。
@@ -95,6 +96,14 @@
   --fs-small: 0.9rem;
   --fs-list: 1.06rem;
   --fs-lead: 1.3rem;
+  /* 阅读量度：中文一行 30–38 字最舒服（现在约 43 字，偏宽）。
+     用 em 而不是 ch —— ch 是「0」的宽度，中文一个字 ≈ 1em，
+     34ch 实际只有 17 个字。 */
+  --measure: 36em;
+  --measure-wide: 48em;
+  /* 章节纵向节奏跟视口高度走：矮屏收紧、高屏放开。
+     全用 vw/rem 时，笔记本上显得挤、大屏上又显得散。 */
+  --section-y: clamp(3rem, 7vh, 5.5rem);
 }
 
 html[data-theme="dark"] {
@@ -665,7 +674,9 @@ p {
   margin-top: 0.35rem;
   color: var(--ink);
   font-family: var(--font-display);
-  font-size: var(--fs-display);
+  /* --fit 由 fit-line.js 按列宽写回：两栏布局下可以向上补到刚好填满列，
+     收窄时向下缩，始终不折行。没有脚本时回落为 1，就是设计稿字号。 */
+  font-size: calc(var(--fs-display) * var(--fit, 1));
   font-weight: 700;
   line-height: var(--lh-display);
   /* 大字号下字形左侧有视觉空隙，负边距把它拉回栅格线 */
@@ -673,8 +684,18 @@ p {
   margin-left: -0.02em;
 }
 
+/* 单栏（≤1024px）时列宽远大于标题，不允许往上补 ——
+   补上去会比桌面端还大，破坏字号阶梯。 */
+@media (min-width: 1025px) {
+  .hero__title {
+    --fit-max: 1.3;
+  }
+}
+
 .hero__line {
   display: block;
+  /* 折行由模板按中文逗号决定，不允许浏览器再折 —— 放不下时由 --fit 缩字号 */
+  white-space: nowrap;
 }
 
 /* Second line steps in one em — the masthead reads as a set, not a sentence. */
@@ -1103,7 +1124,7 @@ button.icon-button:focus-visible {
 
 /* ---------- Section headers ---------- */
 .section {
-  margin-top: 4rem;
+  margin-top: var(--section-y, 4rem);
 }
 
 .section__header {
@@ -1120,8 +1141,10 @@ button.icon-button:focus-visible {
 .mask-reveal {
   display: block;
   overflow: hidden;
-  padding-bottom: 0.08em;
-  margin-bottom: -0.08em;
+  /* 四边各留一点余量：横向防止衬线字肩/斜体伸出字身框被裁，
+     纵向防止下伸部（g、y、顿号）贴边。负边距抵消，不影响排版。 */
+  padding: 0 0.08em 0.08em;
+  margin: 0 -0.08em -0.08em;
 }
 
 .mask-reveal__inner {
@@ -2211,6 +2234,17 @@ button.icon-button:focus-visible {
   margin-bottom: 2.5rem;
 }
 
+/* 文章头的图注行：分类/日期/阅读时长做成「一根朱红顶线 + 大写小标签」，
+   而不是普通灰小字。参考站每个章节都靠这个开篇，读者一眼知道读到哪。 */
+.article__header .post-meta {
+  padding-top: 0.75rem;
+  border-top: 1px solid color-mix(in srgb, var(--brand) 40%, transparent);
+  color: var(--text-faint);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
 .article__header h1 {
   margin-top: 0.8rem;
   font-size: clamp(2rem, 5.5vw, 3.2rem);
@@ -2430,6 +2464,12 @@ button.icon-button:focus-visible {
 .post-content p {
   text-align: justify;
   text-align-last: left;
+}
+
+/* 正文量度：段落/列表/小标题收到一行约 36 字；代码块、表格、图集仍然
+   占满整栏，让「文字窄、图版宽」的对比替版式分节。 */
+.post-content :is(p, ul, ol, blockquote, h1, h2, h3) {
+  max-width: var(--measure, 36em);
 }
 
 .post-content ul,
@@ -4254,6 +4294,27 @@ button.icon-button:focus-visible {
 
 /* ---------- Motion: scroll reveal + theme crossfade ---------- */
 @media (prefers-reduced-motion: no-preference) {
+  /* 默认档：正文块 12px / 0.68s。
+     写在根上靠继承下发 —— 这样「标题档」只需要把同名变量覆盖在元素自身，
+     不用跟基础规则里的 :is(...) 拼特异性（那里含 `.article__main > .cover`，
+     整条规则会被抬到 (0,3,0)，后面的标题档永远压不过它）。 */
+  .js {
+    /* 0.86rem ≈ 12px（根字号 14px），与参考站的正文位移同量级 */
+    --reveal-y: 0.86rem;
+    --reveal-d: 0.68s;
+  }
+
+  /* 标题档：位移 20px / 0.85s —— 走得更远也更慢。
+     动效层级跟随排版层级：读者先感到「标题在落定」，再看清正文。 */
+  .js :is(
+    .section__header, .article__header > *, .page-header,
+    .proj-section__head, .archive-year__head, .about__lead
+  ) {
+    /* 1.43rem ≈ 20px，标题比正文走得更远 */
+    --reveal-y: 1.43rem;
+    --reveal-d: 0.85s;
+  }
+
   .js :is(
     .section__header, .section__more, .post-row,
     .related-posts, .post-nav, .article__header > *, .article__main > .article__cover,
@@ -4262,8 +4323,8 @@ button.icon-button:focus-visible {
     .about__intro > *,
     .note
   ) {
-    transition: opacity var(--t-slow) var(--ease-out-soft),
-      transform var(--t-slow) var(--ease-out-soft);
+    transition: opacity var(--reveal-d) var(--ease-out-soft),
+      transform var(--reveal-d) var(--ease-out-soft);
     transition-delay: var(--reveal-delay, 0s);
   }
 
@@ -4276,7 +4337,7 @@ button.icon-button:focus-visible {
     .note
   ):not(.is-revealed) {
     opacity: 0;
-    transform: translateY(1.25rem);
+    transform: translateY(var(--reveal-y, 0.75rem));
   }
 
   /* Masthead content settles into focus — blur lifts as it rises.
@@ -4284,9 +4345,9 @@ button.icon-button:focus-visible {
      it contains `.article__main > .article__cover` — so this later rule
      wins and adds `filter` to the transition.) */
   .js.js :is(.article__header > *) {
-    transition: opacity var(--t-slow) var(--ease-out-soft),
-      transform var(--t-slow) var(--ease-out-soft),
-      filter var(--t-slow) var(--ease-out-soft);
+    transition: opacity var(--reveal-d, 0.85s) var(--ease-out-soft),
+      transform var(--reveal-d, 0.85s) var(--ease-out-soft),
+      filter var(--reveal-d, 0.85s) var(--ease-out-soft);
     transition-delay: var(--reveal-delay, 0s);
   }
 

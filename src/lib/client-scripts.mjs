@@ -19,6 +19,7 @@ export const themeBootstrapSource = read('theme-bootstrap.js');
 // 以下脚本由布局原样内联在页面里，需要手工登记哈希。
 export const inlineScriptSources = [
   read('reveal.js'),
+  read('fit-line.js'),
   read('magnetic.js'),
   read('cursor.js'),
   read('image-mark.js'),
