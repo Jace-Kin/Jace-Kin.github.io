@@ -348,9 +348,11 @@ p {
   transition: none;
 }
 
-/* --nav-pill-w 由 Nav.astro 量出（内容宽度，px）；没跑 JS 时退回 max-content */
+/* 收缩态直接用 max-content：宽度永远等于内容实测宽度。
+   不再用 JS 预先量一个 px 值——设备字体度量不同、视口加载中变化时，
+   预量值会偏窄，胶囊装不下内容，第一项会被挤到胶囊外面。 */
 .site-nav.is-scrolled .site-nav__pill {
-  width: var(--nav-pill-w, max-content);
+  width: max-content;
   margin: 12px auto;
   padding: 0.3rem;
   /* 圆角终点写 1.75rem 而不是 999px：胶囊高 39px 时上限是 19.5px，
@@ -838,7 +840,9 @@ p {
   to {
     opacity: 1;
     transform: none;
-    clip-path: inset(0);
+    /* 终点用负 inset：动画结束后裁切框比字形大一圈，
+       避免任何字形（尤其西文上下伸部）被 border box 切到边。 */
+    clip-path: inset(-0.25em -0.15em);
   }
 }
 
@@ -3837,8 +3841,7 @@ button.icon-button:focus-visible {
     /* 内容均分铺满，吃掉居中布局两侧浪费的空白 */
     justify-content: space-between;
     gap: 0;
-    /* 整条状态贴边太紧，给两侧留一点呼吸；量宽度时克隆体在同一个
-       媒体查询里，所以 --nav-pill-w 会跟着变，不会错位。 */
+    /* 整条状态贴边太紧，给两侧留一点呼吸 */
     padding-inline: 0.6rem;
   }
 

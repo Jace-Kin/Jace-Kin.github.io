@@ -233,7 +233,7 @@ const isCurrent = (href: string) =>
     // ---------- 顶部整条 ⇄ 浮动胶囊 ----------
     // 动效逻辑对照参考站：固定 550ms、power3.out、margin-top 上浮、圆角同步。
     // 区别只在几何：参考站用 margin 收缩 8vw，我们的胶囊是固定宽度，
-    // 所以收缩量落在 width 上（100% → --nav-pill-w）。
+    // 所以收缩量落在 width 上（100% → max-content）。
     // 用 WAAPI 而不是 CSS transition —— 规范的 reversing shortening 会在
     // 「收缩到一半又往回滚」时把反向时长按进度缩短（实测 700ms → 150ms）。
     const nav = document.querySelector<HTMLElement>('.site-nav');
@@ -243,36 +243,12 @@ const isCurrent = (href: string) =>
     const MORPH_MS = 800;
     const MORPH_EASE = 'cubic-bezier(0.215, 0.61, 0.355, 1)'; // power3.out
     let morphAnim: Animation | null = null;
-    let measureFrame = 0;
-
-    // 胶囊的内容宽度要量一次写进 --nav-pill-w：max-content 不能参与插值。
-    const measurePillWidth = () => {
-      const pill = document.querySelector<HTMLElement>('.site-nav__pill');
-      if (!pill) return;
-      const probe = pill.cloneNode(true) as HTMLElement;
-      probe.setAttribute('aria-hidden', 'true');
-      probe.style.cssText =
-        'position:fixed;top:0;left:-9999px;width:max-content;max-width:none;visibility:hidden;pointer-events:none;';
-      document.body.appendChild(probe);
-      const width = Math.ceil(probe.getBoundingClientRect().width);
-      probe.remove();
-      document.documentElement.style.setProperty('--nav-pill-w', `${width}px`);
-    };
-
-    const scheduleMeasure = () => {
-      if (measureFrame) return;
-      measureFrame = window.requestAnimationFrame(() => {
-        measureFrame = 0;
-        measurePillWidth();
-      });
-    };
+    // 收缩宽度交给 CSS 的 max-content：WAAPI 切换时从 getBoundingClientRect
+    // 读到的是当前设备、当前字体下的真实内容宽度，不需要预先测量。
 
     window.addEventListener(
       'resize',
-      () => {
-        scheduleMeasure();
-        positionNavIndicator(false);
-      },
+      () => positionNavIndicator(false),
       { passive: true },
     );
 
@@ -335,8 +311,28 @@ const isCurrent = (href: string) =>
         if (morphAnim !== anim) return;
         anim.cancel();
         morphAnim = null;
+        // 形变过程中胶囊尺寸在变，结束后按最终布局重新对一次位。
+        positionNavIndicator(false);
       };
     };
+
+    // 布局一旦变化就重新对位：字体加载、视口变化（移动端地址栏收起）、
+    // 内容宽度随 DPR/字体度量变化 —— 只靠 window.resize 会漏掉这些。
+    // 形变进行中跳过，结束时由 onfinish 统一校正。
+    const pill = nav?.querySelector<HTMLElement>('.site-nav__pill');
+    if (pill && typeof ResizeObserver === 'function') {
+      let roFrame = 0;
+      const ro = new ResizeObserver(() => {
+        if (roFrame) return;
+        roFrame = window.requestAnimationFrame(() => {
+          roFrame = 0;
+          if (!morphAnim) positionNavIndicator(false);
+        });
+      });
+      ro.observe(pill);
+    }
+
+    document.fonts?.ready.then(() => positionNavIndicator(false)).catch(() => {});
 
     let scrollTicking = false;
 
@@ -370,11 +366,8 @@ const isCurrent = (href: string) =>
 
     document.addEventListener('astro:after-swap', () => {
       applyScrollStateInstantly();
-      scheduleMeasure();
     });
 
-    measurePillWidth();
-    document.fonts?.ready.then(measurePillWidth).catch(() => {});
     applyScrollStateInstantly();
 
     navMotion.initialized = true;
