@@ -1,0 +1,8 @@
+# 生成物，不入库
+.tools/
+assets/screenshots/
+assets/evidence/
+video/**/frames/
+video/**/*.mp3
+video/**/*.wav
+video/**/*.mp4

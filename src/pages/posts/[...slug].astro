@@ -141,6 +141,13 @@ const articleSchema = {
           <Content />
         </div>
 
+        {/* 文章版权声明：文章内容保留所有权利，与 LICENSE 的分层授权一致。
+            放在正文之后、页脚导航之前，作为文章的一部分而不是站点全局元素。 */}
+        <p class="post-copyright">
+          <Icon name="copyright" size={14} />
+          本文 © {post.data.date?.getFullYear() ?? new Date().getFullYear()} {site.author}。保留所有权利，未经书面许可不得转载、改编或用于商业用途。
+        </p>
+
         <footer class="article__footer">
           {(newer || older) && (
             <nav class="post-nav" aria-label="相邻文章">
