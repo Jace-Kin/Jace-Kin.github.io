@@ -1,0 +1,75 @@
+# robots.txt — 内容不被用于 AI 训练
+#
+# 策略：只屏蔽「训练类」爬虫，保留搜索引擎与 AI 搜索的收录：
+#   - 保留 Googlebot / bingbot / Baiduspider（传统搜索，站点需要被搜到）
+#   - 保留 OAI-SearchBot / Claude-SearchBot / PerplexityBot（AI 搜索结果）
+#   - 屏蔽 GPTBot / ClaudeBot / CCBot 等（用于模型训练）
+#
+# 依据：
+#   - OpenAI 官方：allow OAI-SearchBot 可出现在 ChatGPT 搜索结果；
+#     disallow GPTBot 表示内容不用于训练（两者独立设置）
+#   - Google-Extended / Applebot-Extended 是「训练控制令牌」而非独立爬虫，
+#     屏蔽它们只影响训练/Gemini grounding，不影响 Googlebot 收录
+#   - RFC 9309：robots.txt 是「请求遵守」，不是访问控制；
+#     用户主动触发的 fetcher（ChatGPT-User 等）可能不遵守，
+#     要真正拦截需 WAF/IP 层，静态站点做不到
+#
+# 注意：crawler 只遵守最匹配它的一组规则，不再回退到 User-agent: *，
+# 所以下方每个训练 bot 组都显式写了 Disallow: /。
+
+User-agent: *
+Allow: /
+
+# ---- 模型训练类爬虫：全部禁止 ----
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: Applebot-Extended
+Disallow: /
+
+User-agent: Meta-ExternalAgent
+Disallow: /
+
+User-agent: Amazonbot
+Disallow: /
+
+User-agent: Bytespider
+Disallow: /
+
+User-agent: MistralAI-Training
+Disallow: /
+
+# Common Crawl 的衍生训练数据也常被使用，故一并屏蔽
+User-agent: omgili
+Disallow: /
+
+User-agent: omgilibot
+Disallow: /
+
+User-agent: Webzio-Extended
+Disallow: /
+
+User-agent: ImagesiftBot
+Disallow: /
+
+User-agent: Diffbot
+Disallow: /
+
+# ---- 保留：AI 搜索（让内容仍可出现在 ChatGPT / Claude / Perplexity 的回答里）----
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
