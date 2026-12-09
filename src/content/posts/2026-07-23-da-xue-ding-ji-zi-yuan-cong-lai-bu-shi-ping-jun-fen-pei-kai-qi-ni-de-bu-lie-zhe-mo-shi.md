@@ -2,6 +2,8 @@
 title: "大学顶级资源从来不是平均分配，开启你的捕猎者模式"
 description: "父母倾其所有的托底，为什么换不来孩子的自驱力？别让AI和常识垃圾喂饱了孩子。揭秘大学导师与大厂选择人才的底层逻辑，给家长的暑期生存演练指南。"
 date: "2026-07-23"
+series: "daxue-zi-qu"
+series_order: 3
 cover: "/wechat/2026-07-23-da-xue-ding-ji-zi-yuan-cong-lai-bu-shi-ping-jun-fen-pei-kai-qi-ni-de-bu-lie-zhe-mo-shi/cover.jpg"
 source: "https://mp.weixin.qq.com/s/2K0qUdI7M41q57Iejm834w"
 ---
