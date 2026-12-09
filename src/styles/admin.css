@@ -33,7 +33,7 @@
 .adm__title {
   margin: 0;
   font-size: 1.02rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text);
 }
 
@@ -246,7 +246,7 @@
 }
 
 .adm__nick {
-  font-weight: 600;
+  font-weight: 700;
   font-size: 0.93rem;
   color: var(--text);
 }

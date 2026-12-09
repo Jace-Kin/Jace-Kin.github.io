@@ -82,6 +82,8 @@
      --ink sits one step below --text so the serif keeps its weight on paper. */
   --ink: #17181b;
   --font-display: "Blog Serif", "Songti SC", "Noto Serif CJK SC", SimSun, serif;
+  /* 等宽只用于数字/代码：系统 mono，不额外下载字体 */
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   /* 字号对比往参考站靠：首屏 69px vs 正文 14.8px ≈ 4.7:1，
      行高压到 0.98。上限不再是「为了不折行」的妥协值 —— 折行交给
      fit-line.js 按列宽缩放，这里只是显示字号的上界。 */
@@ -246,7 +248,7 @@ a:hover {
   background: var(--accent);
   color: var(--button-text-on-accent);
   font-size: 0.9rem;
-  font-weight: 650;
+  font-weight: 700;
   box-shadow: var(--shadow);
   translate: -50% calc(-100% - 1.5rem);
   transition: translate var(--t-fast) var(--ease-out);
@@ -445,7 +447,7 @@ p {
   border-radius: 999px;
   color: var(--text-muted);
   font-size: 0.9rem;
-  font-weight: 600;
+  font-weight: 700;
   line-height: normal;
   white-space: nowrap;
   text-align: center;
@@ -987,7 +989,7 @@ p {
   align-items: center;
   gap: 0.35rem;
   color: var(--text);
-  font-weight: 650;
+  font-weight: 700;
   font-size: 0.98rem;
   /* 磁吸位移（见 magnetic.js）；短缓动，跟手 */
   transition: translate 0.18s var(--ease-out),
@@ -1013,7 +1015,7 @@ p {
   gap: 0.4rem;
   margin-top: 1.6rem;
   color: var(--text-muted);
-  font-weight: 650;
+  font-weight: 700;
   font-size: 0.95rem;
   transition: color var(--t-fast) var(--ease-out);
 }
@@ -1143,7 +1145,7 @@ button.icon-button:focus-visible {
 .qr-pop__name {
   margin: 0;
   font-size: 0.96rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text);
 }
 
@@ -1458,7 +1460,7 @@ button.icon-button:focus-visible {
   align-items: center;
   color: var(--text-faint);
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .post-meta span:first-child {
@@ -1528,7 +1530,7 @@ button.icon-button:focus-visible {
 .post-row__yy {
   color: var(--text-faint);
   font-size: 0.72rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 /* 首页列表的 hover：左侧朱线从顶端长满整行。
@@ -1619,7 +1621,7 @@ button.icon-button:focus-visible {
   background: var(--surface-muted);
   color: var(--text-muted);
   font-size: 0.76rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 /* ---------- Taxonomy (open, borderless) ---------- */
@@ -1672,7 +1674,7 @@ button.icon-button:focus-visible {
   background: var(--surface);
   color: var(--text);
   font-size: 0.88rem;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.2;
   transition: border-color var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out),
     scale var(--t-fast) var(--ease-spring);
@@ -1741,7 +1743,7 @@ button.icon-button:focus-visible {
   color: var(--text-muted);
   font: inherit;
   font-size: 0.88rem;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   transition: color var(--t-fast) var(--ease-out);
 }
@@ -1794,7 +1796,10 @@ button.icon-button:focus-visible {
 
 .page-header h1 {
   margin: 0.5rem 0 0.7rem;
-  font-size: clamp(2rem, 5vw, 3rem);
+  /* 索引页标题：42px → 32px。此前它和文章标题（44.8px）几乎一样大，
+     三级层次（首屏 69.7 / 文章 44.8 / 索引 32）拉不开。 */
+  font-size: clamp(1.75rem, 3.4vw, 2.3rem);
+  line-height: 1.15;
 }
 
 .page-header p:last-child {
@@ -1928,7 +1933,7 @@ button.icon-button:focus-visible {
   margin: 0;
   color: var(--text);
   font-size: 1.9rem;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
@@ -1937,7 +1942,7 @@ button.icon-button:focus-visible {
 .archive-year__count {
   color: var(--text-faint);
   font-size: 0.84rem;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1955,7 +1960,7 @@ button.icon-button:focus-visible {
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--text);
-  font-weight: 650;
+  font-weight: 700;
   font-size: 0.92rem;
   transition: border-color var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out),
     scale var(--t-fast) var(--ease-spring);
@@ -2013,7 +2018,7 @@ button.icon-button:focus-visible {
 
 .about__lead {
   font-size: clamp(2rem, 4.4vw, 3.1rem);
-  font-weight: 780;
+  font-weight: 700;
   line-height: 1.28;
   letter-spacing: -0.03em;
 }
@@ -2034,7 +2039,7 @@ button.icon-button:focus-visible {
 
 .about__sub em {
   font-style: normal;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--brand);
 }
 
@@ -2053,7 +2058,7 @@ button.icon-button:focus-visible {
   gap: 0.55rem;
   color: var(--text-muted);
   font-size: 0.95rem;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2232,7 +2237,7 @@ button.icon-button:focus-visible {
 .proj__tags small {
   color: var(--text-faint);
   font-size: 0.78rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .proj__note {
@@ -2242,7 +2247,7 @@ button.icon-button:focus-visible {
   margin-left: auto;
   color: var(--text-muted);
   font-size: 0.82rem;
-  font-weight: 650;
+  font-weight: 700;
   transition: color var(--t-fast) var(--ease-out);
 }
 
@@ -2258,7 +2263,7 @@ button.icon-button:focus-visible {
   margin-bottom: 2.2rem;
   color: var(--text-muted);
   font-size: 0.92rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .back-link__arrow {
@@ -2281,7 +2286,7 @@ button.icon-button:focus-visible {
   border-top: 1px solid color-mix(in srgb, var(--brand) 40%, transparent);
   color: var(--text-faint);
   font-size: 0.78rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.06em;
 }
 
@@ -2464,12 +2469,33 @@ button.icon-button:focus-visible {
   opacity: 1;
 }
 
+/* 数字型元信息用等宽：日期、计数在列表里能对齐成一条竖线。
+   只作用于纯数字节点 —— 同一行里的中文标签保持原字体。 */
+:is(.post-meta, .note__meta, .now__updated) time,
+.now__stats dd {
+  font-family: var(--font-mono);
+  font-weight: inherit;
+  letter-spacing: 0;
+}
+
 /* ---------- Post content ---------- */
+/* 正文 17px / 1.75：参考站里 86 处提到的舒适区是 17–18px，
+   原来 16.1px 落在区间外。--measure 用 em 定义，字号一动栏宽自动跟着走
+   （36em ≈ 612px），不需要另改。 */
 .post-content {
-  font-size: 1.15rem;
-  line-height: 1.8;
+  font-size: 1.21rem;
+  line-height: 1.75;
   overflow-wrap: break-word;
   text-wrap: pretty;
+  /* 中文禁则：句读标点不落行首。仅靠浏览器默认的 loose 规则会漏。 */
+  line-break: strict;
+}
+
+/* 全角标点两侧的空白自动收掉（渐进增强，不支持的浏览器保持原样） */
+@supports (text-spacing-trim: space-first) {
+  .post-content {
+    text-spacing-trim: space-first;
+  }
 }
 
 .post-content :is(h1, h2, h3) {
@@ -2480,14 +2506,14 @@ button.icon-button:focus-visible {
 }
 
 .post-content h1 {
-  font-size: 1.9rem;
+  font-size: 2rem;
 }
 
 .post-content h2 {
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  font-size: 1.52rem;
+  font-size: 1.62rem;
   line-height: 1.28;
 }
 
@@ -2503,8 +2529,8 @@ button.icon-button:focus-visible {
 .post-content h3 {
   margin-top: 2rem;
   color: var(--text);
-  font-size: 1.2rem;
-  font-weight: 750;
+  font-size: 1.3rem;
+  font-weight: 700;
   line-height: 1.4;
 }
 
@@ -2977,7 +3003,7 @@ button.icon-button:focus-visible {
   color: rgba(245, 247, 251, 0.82);
   font: inherit;
   font-size: 0.78rem;
-  font-weight: 650;
+  font-weight: 700;
   cursor: pointer;
   transition: background var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out);
 }
@@ -2994,7 +3020,7 @@ button.icon-button:focus-visible {
 }
 
 .post-content code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+  font-family: var(--font-mono),
     "Liberation Mono", monospace;
   font-size: 0.9em;
 }
@@ -3087,7 +3113,7 @@ button.icon-button:focus-visible {
 .pwd-panel__title {
   margin: 0;
   font-size: 1.02rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .pwd-panel__badge {
@@ -3204,7 +3230,7 @@ button.icon-button:focus-visible {
 .cbox__title {
   margin: 0;
   font-size: 1.15rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .cbox__count {
@@ -3349,7 +3375,7 @@ button.icon-button:focus-visible {
 }
 
 .citem__nick {
-  font-weight: 600;
+  font-weight: 700;
   font-size: 0.94rem;
 }
 
@@ -3687,7 +3713,7 @@ button.icon-button:focus-visible {
 .related-posts__grid strong {
   display: block;
   font-size: 0.95rem;
-  font-weight: 650;
+  font-weight: 700;
   line-height: 1.4;
   transition: color var(--t-fast) var(--ease-out);
 }
@@ -4106,14 +4132,14 @@ button.icon-button:focus-visible {
 
 .site-footer__id-text strong {
   font-size: 0.97rem;
-  font-weight: 750;
+  font-weight: 700;
   color: var(--text);
 }
 
 .site-footer__id-text span {
   color: var(--text-faint);
   font-size: 0.82rem;
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .site-footer__links {
@@ -4134,7 +4160,7 @@ button.icon-button:focus-visible {
   border-radius: 999px;
   color: var(--text);
   font-size: 0.86rem;
-  font-weight: 600;
+  font-weight: 700;
   transition: border-color var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out),
     scale var(--t-fast) var(--ease-spring);
 }
@@ -4329,7 +4355,7 @@ button.icon-button:focus-visible {
 }
 
 .note__meta time {
-  font-weight: 650;
+  font-weight: 700;
   color: var(--text-muted);
   letter-spacing: 0.01em;
   white-space: nowrap;
@@ -4361,7 +4387,7 @@ button.icon-button:focus-visible {
 .note__title {
   margin: 0 0 0.5rem;
   font-size: 1.18rem;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.01em;
   line-height: 1.4;
 }
