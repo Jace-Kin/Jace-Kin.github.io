@@ -28,6 +28,11 @@
   const ring = document.createElement('span');
   ring.className = 'cursor-ring';
   ring.setAttribute('aria-hidden', 'true');
+  // 动作词（阅读 / 查看）：只在带 data-cursor-label 的入口上出现。
+  // 放在环里面，由 CSS 决定什么时候显示 —— 环自己负责尺寸与底色。
+  const label = document.createElement('span');
+  label.className = 'cursor-label';
+  ring.append(label);
   document.body.append(dot, ring);
 
   // 悬停时“变热”的目标：链接、按钮、可点区域。输入框不算 —— 那里要
@@ -85,6 +90,19 @@
       event.target instanceof Element ? event.target.closest(HOT) : null;
     document.body.classList.toggle('is-cursor-hot', Boolean(target));
 
+    // 动作词：从最近的宿主读一次，变了才写 DOM。
+    // 类挂在 <html> 上，和 has-cursor / is-pointer-in 同层 ——
+    // 这样「带标签时把点隐掉」才能用一条复合选择器压过显示规则。
+    const labelHost =
+      event.target instanceof Element
+        ? event.target.closest('[data-cursor-label]')
+        : null;
+    const nextLabel = labelHost?.dataset.cursorLabel ?? '';
+    if (nextLabel !== label.textContent) {
+      label.textContent = nextLabel;
+    }
+    root.classList.toggle('is-cursor-label', Boolean(nextLabel));
+
     if (!frame) frame = window.requestAnimationFrame(lerp);
   };
 
@@ -106,6 +124,7 @@
   );
   document.addEventListener('astro:before-swap', () => {
     document.body.classList.remove('is-cursor-hot');
+    root.classList.remove('is-cursor-label');
   }, { signal });
 
 })();

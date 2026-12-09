@@ -620,6 +620,46 @@ p {
   height: 4px;
 }
 
+/* 带动作词的指针状态（data-cursor-label）：环扩成实心圆、点隐去，
+   圆里显示「阅读 / 查看」。只给「进入详情」的一次性入口用 ——
+   列表每一行都弹标签会吵。 */
+.is-cursor-label .cursor-dot {
+  opacity: 0;
+}
+
+/* 上面 `.has-cursor.is-pointer-in` 的显示规则是 (0,3,0)，这里必须同权重
+   才能把点隐掉 —— 否则实心圆里还留着中间那个小点。 */
+.has-cursor.is-pointer-in.is-cursor-label .cursor-dot {
+  opacity: 0;
+}
+
+.is-cursor-label .cursor-ring {
+  width: 4.4rem;
+  height: 4.4rem;
+  border-color: transparent;
+  background: var(--accent);
+}
+
+.cursor-label {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--button-text-on-accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  /* 字距会把文字视觉上推到左边，补半个字距回来 */
+  text-indent: 0.12em;
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 0.16s var(--ease-out);
+}
+
+.is-cursor-label .cursor-label {
+  opacity: 1;
+}
+
 /* 原生箭头只在可交互元素上让位；正文和输入框保留系统光标与插入符 */
 .has-cursor :is(a, button, [role='button'], summary, [data-cursor-hot]) {
   cursor: none;
@@ -2324,6 +2364,25 @@ button.icon-button:focus-visible {
   margin-bottom: 2.2rem;
 }
 
+/* 文章大封面：载入时像纸被卷起一样，从底边向上展开。
+   这里不用 reveal 系统：封面基本都在首屏内，reveal 会在第一帧
+   直接给终态（首屏内容不做入场，避免快照出现空白），动画根本播不到。
+   backwards 让延迟期间保持裁切；结束后回到 none，视觉上等于完全显示。 */
+@media (prefers-reduced-motion: no-preference) {
+  .js .article__cover {
+    animation: cover-unroll 0.78s var(--ease-out-soft) 0.12s backwards;
+  }
+}
+
+@keyframes cover-unroll {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
 .toc {
   margin: 0;
 }
@@ -3428,12 +3487,67 @@ button.icon-button:focus-visible {
 
 .post-nav__prev,
 .post-nav__next {
+  position: relative;
+  /* 让 ::before 的 z-index: -1 只落在链接这一层，不会掉到页面背景后面 */
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
   padding: 1.4rem 0;
   color: var(--text);
-  transition: color var(--t-fast) var(--ease-out);
+  transition: color 0.4s var(--ease-out-soft);
+}
+
+/* 悬停擦板：墨色面板从下往上铺满整块，文字翻成纸色。
+   进场 origin 在底部（向上展开），退场切到顶部（向上收起）——
+   origin 只在 scaleY 为 0 或 1 的那一刻切换，所以看不到跳变。 */
+.post-nav__prev::before,
+.post-nav__next::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0;
+  z-index: -1;
+  background: var(--accent);
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform var(--t-slow) var(--ease-out-soft);
+}
+
+/* 触屏上不要 :hover —— 点过之后会一直「粘住」，
+   返回时还残留一整块墨色面板。悬停只在真有指针的设备上生效，
+   键盘的 :focus-visible 单独保留。 */
+@media (hover: hover) and (pointer: fine) {
+  .post-nav__prev:hover::before,
+  .post-nav__next:hover::before {
+    transform: scaleY(1);
+    transform-origin: top;
+  }
+
+  .post-nav__prev:hover,
+  .post-nav__next:hover {
+    color: var(--button-text-on-accent);
+  }
+
+  .post-nav__prev:hover span,
+  .post-nav__next:hover span {
+    color: color-mix(in srgb, var(--button-text-on-accent) 74%, transparent);
+  }
+}
+
+.post-nav__prev:focus-visible::before,
+.post-nav__next:focus-visible::before {
+  transform: scaleY(1);
+  transform-origin: top;
+}
+
+.post-nav__prev:focus-visible,
+.post-nav__next:focus-visible {
+  color: var(--button-text-on-accent);
+}
+
+.post-nav__prev:focus-visible span,
+.post-nav__next:focus-visible span {
+  color: color-mix(in srgb, var(--button-text-on-accent) 74%, transparent);
 }
 
 .post-nav__prev {
@@ -3444,11 +3558,6 @@ button.icon-button:focus-visible {
 .post-nav__next {
   padding-left: 2.5rem;
   text-align: right;
-}
-
-.post-nav__prev:hover,
-.post-nav__next:hover {
-  color: var(--brand);
 }
 
 .post-nav__prev span,
@@ -3466,11 +3575,6 @@ button.icon-button:focus-visible {
 
 .post-nav__next span {
   justify-content: flex-end;
-}
-
-.post-nav__prev:hover span,
-.post-nav__next:hover span {
-  color: var(--brand);
 }
 
 .post-nav__prev span::before {

@@ -197,7 +197,11 @@ const coverHue = (value: string) => {
       <aside class="hero__picks" aria-label="精选">
         <p class="hero__picks-label">精选</p>
         <div class="picks">
-          <a class="pick-hero" href={heroPicks[0].href}>
+          <a
+            class="pick-hero"
+            href={heroPicks[0].href}
+            data-cursor-label={heroPicks[0].kind === 'work' ? '查看' : '阅读'}
+          >
             {heroPicks[0].cover ? (
               <span
                 class="pick-hero__thumb"
