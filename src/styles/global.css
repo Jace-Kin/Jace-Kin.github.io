@@ -116,7 +116,7 @@ html[data-theme="dark"] {
   --bg-tint: #141922;
   --surface: #161b22;
   --surface-muted: #1e242d;
-  --text: #eef1f6;
+  --text: #e9e6e1;
   --border: #28303b;
   --border-strong: #3a444f;
   --accent: #f0f2f6;
@@ -974,6 +974,44 @@ p {
   }
 }
 
+/* 文章头在滚动离开视口时的轻微滞后：标题与正文以不同的速度"退场"，
+   产生层次感。用独立的 translate 属性，不碰 transform —— 否则会和
+   reveal 的位移动画抢同一个属性。 */
+@property --article-drift {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .article__header {
+      --article-timeline: view();
+      animation: article-drift linear both;
+      animation-timeline: var(--article-timeline);
+      animation-range: entry 0% exit 100%;
+    }
+
+    .article__header h1 {
+      translate: 0 var(--article-drift);
+    }
+
+    .article__header > p,
+    .article__header .post-meta {
+      translate: 0 calc(var(--article-drift) * 0.55);
+    }
+  }
+}
+
+@keyframes article-drift {
+  from {
+    --article-drift: 0%;
+  }
+  to {
+    --article-drift: 1.1%;
+  }
+}
+
 .eyebrow {
   display: inline-flex;
   align-items: center;
@@ -1246,15 +1284,18 @@ button.icon-button:focus-visible {
   align-items: stretch;
 }
 
+/* 分割线移到第 7 列，大卡占 6 列、侧栏占 6 列：
+   不再是 7:5 的固定比例，而是近似均分的错落。读者扫过版面时，
+   左侧封面和右侧条目的权重关系比"大+小"更像出版物的栏。 */
 .picks::before {
   content: "";
-  grid-column: 8;
+  grid-column: 7;
   grid-row: 1;
   border-left: 1px solid var(--hairline);
 }
 
 .pick-hero {
-  grid-column: 1 / span 7;
+  grid-column: 1 / span 6;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -1343,7 +1384,7 @@ button.icon-button:focus-visible {
 /* 右列：编号索引 + 贴底注脚。注脚用 margin-top:auto 吃掉剩余高度，
    让两列底边对齐 —— 这是原来 1.45fr/1fr 布局里缺的那块。 */
 .pick-side {
-  grid-column: 9 / -1;
+  grid-column: 8 / -1;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -1563,6 +1604,26 @@ button.icon-button:focus-visible {
   display: flex;
   align-items: baseline;
   gap: 0.8rem;
+}
+
+/* 「阅读 →」徽章：默认透明，悬停浮现。它是"这一行可以点"的明确信号，
+   比整行位移更直接 —— 位移说明"这条有交互"，徽章说明"点它是阅读"。 */
+.post-row__more {
+  flex: 0 0 auto;
+  color: var(--text-faint);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.04em;
+  opacity: 0;
+  translate: 4px 0;
+  transition: opacity var(--t-fast) var(--ease-out),
+    translate var(--t-fast) var(--ease-out),
+    color var(--t-fast) var(--ease-out);
+}
+
+.post-row a:hover .post-row__more {
+  opacity: 1;
+  translate: 0 0;
+  color: var(--brand);
 }
 
 /* 归档列表的规格列：阅读时长靠右，等宽数字，和日期列对齐成一条 */
@@ -1829,10 +1890,23 @@ button.icon-button:focus-visible {
   text-align: center;
 }
 
+/* 404 是页面的视觉锚点：用衬线、大字、加宽字距，
+   数字本身承担"找不到"的语气，而不是一行眉标。 */
+.not-found-page__code {
+  margin: 0 0 0.8rem;
+  font-family: var(--font-display);
+  font-size: clamp(5.5rem, 22vw, 12rem);
+  font-weight: 700;
+  line-height: 0.85;
+  letter-spacing: -0.06em;
+  color: var(--ink);
+  opacity: 0.9;
+}
+
 .not-found-page h1 {
   margin: 0.5rem 0 1rem;
-  font-size: clamp(3rem, 12vw, 6rem);
-  letter-spacing: -0.04em;
+  font-size: clamp(1.6rem, 5vw, 2.2rem);
+  letter-spacing: -0.025em;
 }
 
 .not-found-page > p:not(.eyebrow) {
@@ -2735,6 +2809,10 @@ button.icon-button:focus-visible {
 .post-content p {
   text-align: justify;
   text-align-last: left;
+  /* 首行缩进两字：中文长文最直接、最基础的层级信号。
+     段距同时收紧到 1rem —— 缩进和段距不能同时拉满，否则段落显得过重。 */
+  margin: 1rem 0;
+  text-indent: 2em;
 }
 
 /* 正文量度：段落/列表/小标题收到一行约 36 字；代码块、表格、图集仍然
@@ -2826,6 +2904,9 @@ button.icon-button:focus-visible {
   transform: scaleX(0);
   transform-origin: 0 50%;
   transition: transform 0.1s linear;
+  /* 发光随进度一起走：进度越满，光晕越亮，读者一眼看到读了多少 */
+  box-shadow: 0 0 10px color-mix(in srgb, var(--brand) 55%, transparent),
+    0 0 2px var(--brand);
 }
 
 .to-top {
@@ -3238,26 +3319,28 @@ button.icon-button:focus-visible {
   overflow-wrap: anywhere;
 }
 
+/* 引文是正文里的一个独立视觉单元，不是段落的放大版：
+   左侧朱红竖线 + 衬线引号，去掉色块底。色块底会让引用看起来像一个
+   独立卡片，而竖线让它和正文同属一个版面，只在颜色上区分。 */
 .post-content blockquote {
   position: relative;
   margin: 1.6rem 0;
-  padding: 1rem 1.3rem 1rem 2.7rem;
-  border-radius: var(--radius-sm);
-  background: var(--brand-soft);
-  color: var(--text-muted);
+  padding: 0.55rem 1.3rem 0.55rem 2.15rem;
+  border-left: 3px solid var(--brand);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--text);
 }
 
-/* Decorative quote mark — reads clearly as a quote, not a heading bar */
+/* 衬线引号压在竖线右侧，读起来像「被引用的段落」，而不是一个标签 */
 .post-content blockquote::before {
   content: "\201C";
   position: absolute;
-  top: 0.45rem;
+  top: 0.2rem;
   left: 0.85rem;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.9rem;
+  font-size: 1.7rem;
   line-height: 1;
   color: var(--brand);
-  opacity: 0.5;
 }
 
 .post-content blockquote > :first-child {
@@ -3266,6 +3349,34 @@ button.icon-button:focus-visible {
 
 .post-content blockquote > :last-child {
   margin-bottom: 0;
+}
+
+/* 引文内部段落不再缩进——缩进是正文的信号，引文里保留会显得乱 */
+.post-content blockquote p {
+  text-indent: 0;
+}
+
+/* 缩写展开：下划点线标识，悬停/聚焦时展开成「词（全称）」。
+   中文长文里高频词（高考、选科、艺考）可以做成缩写，读者点一下就懂。 */
+.post-content abbr {
+  border-bottom: 1px dotted color-mix(in srgb, var(--text) 45%, transparent);
+  cursor: help;
+  text-decoration: none;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 0.18em;
+}
+
+.post-content abbr[title]::after {
+  content: " (" attr(title) ")";
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+@media (hover: none) {
+  .post-content abbr[title]::after {
+    content: none;
+  }
 }
 
 /* Tables read like a printed index: horizontal rules only, no cell grid */

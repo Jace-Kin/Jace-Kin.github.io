@@ -30,6 +30,7 @@ const reading = compact ? getReadingMinutes(post) : null;
         <h3>{post.data.title}</h3>
         {category && <span class="post-row__cat">{category}</span>}
         {reading && <span class="post-row__read">{reading} 分钟</span>}
+        <span class="post-row__more" aria-hidden="true">阅读 →</span>
       </div>
       {excerpt && <p>{excerpt}</p>}
     </div>
