@@ -329,4 +329,9 @@ curl -s "https://api.github.com/users/<用户名>/repos?per_page=100" -o src/dat
 
 ## 许可证
 
-MIT License。原始项目 clay-blog © laogou717，本仓库的修改部分 © Jace-Kin，见 [LICENSE](LICENSE)。
+本仓库**不是 MIT 项目**，采用分层授权：
+
+- **文章内容与本人新增/修改的代码、设计**：© Jace-Kin，保留所有权利。未经书面许可不得转载、复制、改编或商用。
+- **上游 clay-blog 的原始代码**：MIT License，© laogou717，其 MIT 条款原文完整保留在 [LICENSE](LICENSE) 中。
+
+详见 [LICENSE](LICENSE)。此前已按 MIT 发布的版本仍按 MIT 授权，本次变更仅适用于此后发布的版本。

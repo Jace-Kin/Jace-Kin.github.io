@@ -1,7 +1,46 @@
+本仓库包含三类分别授权的内容，请分别遵守。
+
+================================================================================
+一、文章内容 —— 保留所有权利（All Rights Reserved）
+================================================================================
+
+Copyright (c) 2026 Jace-Kin. All rights reserved.
+
+以下目录中的全部内容（包括文字、图片、图卡、排版与编排）：
+
+  - src/content/posts/**        （文章正文与 frontmatter）
+  - src/content/notes/**        （随笔）
+  - src/content/works/**        （作品介绍文案）
+  - public/wechat/**            （公众号文章图片与原图）
+  - public/works/**             （作品封面图与图集）
+
+均为本人原创内容，保留所有权利。未经书面许可，任何人不得以任何形式
+复制、转载、改编、汇编、公开发布、用于商业用途或用于训练机器学习模型。
+浏览本站网页不构成任何授权。
+
+================================================================================
+二、本仓库新增/修改的代码与设计 —— 保留所有权利（All Rights Reserved）
+================================================================================
+
+Copyright (c) 2026 Jace-Kin. All rights reserved.
+
+除上文第一部分内容外，本仓库中由 Jace-Kin 新增或修改的源代码、组件、
+样式、脚本、配置与设计（包括但不限于首页、作品集、游戏、评论后台、
+公众号导入、封面生成脚本与封面动画）均保留所有权利。
+
+未经书面许可，不得复制、修改、分发、再许可或用于商业用途。
+
+================================================================================
+三、上游项目 clay-blog 的原始代码 —— MIT License
+================================================================================
+
+本仓库派生自 https://github.com/laogou717/clay-blog。
+以下 MIT 条款仅适用于来自上游项目的原始代码，不适用于第一、二部分所述内容。
+上游代码的版权归 laogou717 所有；本仓库对其的修改部分见第二部分。
+
 MIT License
 
-Copyright (c) 2026 laogou717        (original project: clay-blog)
-Copyright (c) 2026 Jace-Kin         (modifications in this repository)
+Copyright (c) 2026 laogou717
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -20,3 +59,10 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+================================================================================
+说明
+================================================================================
+
+本 LICENSE 自 2026-12-09 起适用于本仓库此后发布的所有版本。
+此前已按 MIT 发布的版本仍按 MIT 条款授权，不受本次变更影响。
