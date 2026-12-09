@@ -157,16 +157,18 @@ export const getCategoryPath = (category: string) =>
 export const getTagPath = (tag: string) =>
   `/tags/${encodeURIComponent(tag)}/`;
 
+// 归档、分类、标签列表按时间倒序。sticky 只服务于首页精选，
+// 不参与这些列表的排序，避免置顶文章盖在时间最新文章之前。
 export const getPostsByCategory = (posts: BlogPost[], category: string) =>
-  sortPosts(posts).filter((post) => post.data.categories?.includes(category));
+  sortPostsByDate(posts).filter((post) => post.data.categories?.includes(category));
 
 export const getPostsByTag = (posts: BlogPost[], tag: string) =>
-  sortPosts(posts).filter((post) => getPostTags(post).includes(tag));
+  sortPostsByDate(posts).filter((post) => getPostTags(post).includes(tag));
 
 export const groupPostsByYear = (posts: BlogPost[]) => {
   const groups = new Map<string, BlogPost[]>();
 
-  for (const post of sortPosts(posts)) {
+  for (const post of sortPostsByDate(posts)) {
     const year = post.data.date?.getFullYear().toString() ?? '未注明日期';
     groups.set(year, [...(groups.get(year) ?? []), post]);
   }
