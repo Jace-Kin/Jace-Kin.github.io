@@ -2,6 +2,8 @@
 title: "大学转专业残酷底牌：你为何会输给那些\"不务正业\"的人？"
 description: "多所高校转专业新规取消原专业成绩门槛、面试双随机。当转出不再卡绩点，竞争主战场转入面试间。大一新生若还停留在刷绩点思维，可能正在输掉这场博弈"
 date: "2026-08-02"
+series: "daxue-zi-qu"
+series_order: 3
 cover: "/wechat/2026-08-02-da-xue-zhuan-zhuan-ye-can-ku-di-pai-ni-wei-he-hui-shu-gei-na-xie-bu-wu-zheng-ye-de-ren/cover.jpg"
 source: "https://mp.weixin.qq.com/s/qAdPzULQaI0PAEP-GTf3HQ"
 ---

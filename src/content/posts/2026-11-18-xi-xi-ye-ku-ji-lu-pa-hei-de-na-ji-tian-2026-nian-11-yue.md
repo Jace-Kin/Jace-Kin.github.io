@@ -2,6 +2,8 @@
 title: "汐汐夜哭记录 · 怕黑的那几天（2026年11月）"
 description: "这是给汐汐、也给我们自己留的一份成长记录。"
 date: "2026-11-18"
+series: "yuer-shouji"
+series_order: 3
 cover: "/wechat/2026-11-18-xi-xi-ye-ku-ji-lu-pa-hei-de-na-ji-tian-2026-nian-11-yue/cover.jpg"
 source: "https://mp.weixin.qq.com/s/7Bw9ta5k30sAa-a1Rr9QHA"
 sticky: 1

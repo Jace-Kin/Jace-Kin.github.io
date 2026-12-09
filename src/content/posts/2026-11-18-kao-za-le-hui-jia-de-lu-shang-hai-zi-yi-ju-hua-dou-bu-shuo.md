@@ -2,6 +2,8 @@
 title: "考砸了回家的路上，孩子一句话都不说"
 description: "出分那晚，孩子真正在意的，是考成这样，我是不是不行。 一个把成绩当成自我评价的孩子，考好了觉得自己行，考砸了觉得自己不行。这种反应来自长期的评价方式，考好了被夸，考砸了被说。把成绩看得太重，一次失手就受不了。 出分当晚 分数先放一放。你越追着问，孩子越慌，只能现编一套说辞糊弄你…"
 date: "2026-11-18"
+series: "gaokao-jiali"
+series_order: 3
 cover: "/wechat/2026-11-18-kao-za-le-hui-jia-de-lu-shang-hai-zi-yi-ju-hua-dou-bu-shuo/img-1.png"
 source: "https://mp.weixin.qq.com/s/arKaF37aYAVTBdbIBAlNJQ"
 gallery: true

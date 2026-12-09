@@ -2,6 +2,8 @@
 title: "那些“人人争抢”的好专业，正在悄悄淘汰大多数学生"
 description: "高薪、稳定、好考公的背后，藏着普通人扛不住的代价"
 date: "2026-05-26"
+series: "xuan-zhuan-ye"
+series_order: 3
 cover: "/wechat/2026-05-26-na-xie-ren-ren-zheng-qiang-de-hao-zhuan-ye-zheng-zai-qiao-qiao-tao-tai-da-duo-shu-xue-sheng/cover.jpg"
 source: "https://mp.weixin.qq.com/s/aCbkiMF0R5ljZj5lAe5SgA"
 ---

@@ -2,6 +2,8 @@
 title: "距离高考仅剩8天｜别让焦虑传染给孩子"
 description: "拆解双重焦虑：家长+孩子可落地减压全指南"
 date: "2026-05-29"
+series: "gaokao-jiali"
+series_order: 1
 cover: "/wechat/2026-05-29-ju-li-gao-kao-jin-sheng-8-tian-bie-rang-jiao-lv-chuan-ran-gei-hai-zi/cover.jpg"
 source: "https://mp.weixin.qq.com/s/UPazEXHyf2Cn9Zklbay8HA"
 ---

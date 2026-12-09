@@ -2,6 +2,8 @@
 title: "家长会散场，几位家长还围着老师不走"
 description: "家长会散场，几位家长还围着老师，问孩子多少名。 孩子考了六百分，在海淀排两千六百多名，换到全市约四千到五千三百名。同样六百分，在东城能排七百多名，换到全市约七千四百名。区排名跨区不能直接比。 2026届海淀，同样的区排名，二模比一模要多考五到十分。 换成全市位次，有区排名的能用…"
 date: "2026-11-25"
+series: "gaokao-jiali"
+series_order: 4
 cover: "/wechat/2026-11-25-jia-zhang-hui-san-chang-ji-wei-jia-zhang-hai-wei-zhe-lao-shi-bu-zou/img-1.png"
 source: "https://mp.weixin.qq.com/s/_L7xcgsrRxosuMsR5DZzQA"
 gallery: true

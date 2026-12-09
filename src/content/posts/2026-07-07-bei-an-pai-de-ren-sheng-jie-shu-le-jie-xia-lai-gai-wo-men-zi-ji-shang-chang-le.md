@@ -2,6 +2,8 @@
 title: "被安排的人生结束了，接下来，该我们自己上场了"
 description: "2026高考志愿填报结束，很多高三毕业家庭陷入了诡异的安静和冷战。填完志愿后家长和孩子该怎么相处？大一新生暑假该干什么？这篇文章不聊鸡汤，只为你拆解高考后家庭的心理转折，并提供实用的大学开学前心智软着陆指南。"
 date: "2026-07-07"
+series: "daxue-zi-qu"
+series_order: 1
 cover: "/wechat/2026-07-07-bei-an-pai-de-ren-sheng-jie-shu-le-jie-xia-lai-gai-wo-men-zi-ji-shang-chang-le/cover.jpg"
 source: "https://mp.weixin.qq.com/s/qHY3Zv_3bBa8TtRxGz924Q"
 ---

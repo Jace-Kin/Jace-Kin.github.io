@@ -2,6 +2,8 @@
 title: "看哪个专业都像要被淘汰的"
 description: "高考填志愿不知道怎么选专业？三个递进的判断，帮你看清AI时代不会被替代的方向。不用猜行业趋势，自己就能判断。"
 date: "2026-06-23"
+series: "xuan-zhuan-ye"
+series_order: 4
 cover: "/wechat/2026-06-23-kan-na-ge-zhuan-ye-dou-xiang-yao-bei-tao-tai-de/cover.jpg"
 source: "https://mp.weixin.qq.com/s/EZfacUHaRQOpu8Z71RSA2Q"
 ---

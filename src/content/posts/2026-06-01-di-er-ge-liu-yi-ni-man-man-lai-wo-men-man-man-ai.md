@@ -2,6 +2,8 @@
 title: "第二个六一｜你慢慢来，我们慢慢爱"
 description: "十个月朝夕相伴，是宝贝的到来，让我们读懂成长与温柔"
 date: "2026-06-01"
+series: "yuer-shouji"
+series_order: 2
 cover: "/wechat/2026-06-01-di-er-ge-liu-yi-ni-man-man-lai-wo-men-man-man-ai/cover.jpg"
 source: "https://mp.weixin.qq.com/s/4pfuOPqRsphjJe-cU3jfFw"
 ---

@@ -100,11 +100,11 @@
   --fs-small: 0.9rem;
   --fs-list: 1.06rem;
   --fs-lead: 1.3rem;
-  /* 阅读量度：中文一行 30–38 字最舒服（现在约 43 字，偏宽）。
-     用 em 而不是 ch —— ch 是「0」的宽度，中文一个字 ≈ 1em，
-     34ch 实际只有 17 个字。 */
-  --measure: 36em;
-  --measure-wide: 48em;
+  /* 阅读量度：中文一行 36 字（36 × 1.21rem ≈ 610px）。
+     用 rem 而不是 em：正文以外的元素（封面、figure）也要共用同一个宽度，
+     而 em 会按各自的字号解析，封面就会算出另一个数。 */
+  --measure: 43.56rem;
+  --measure-wide: 58rem;
   /* 章节纵向节奏跟视口高度走：矮屏收紧、高屏放开。
      全用 vw/rem 时，笔记本上显得挤、大屏上又显得散。 */
   --section-y: clamp(3rem, 7vh, 5.5rem);
@@ -2538,7 +2538,10 @@ button.icon-button:focus-visible {
      真实尺寸），所以加载前就占好高度，既不变形也不跳动。
      此前写死 16/10，1276×544 的横封面会被压成 1.6:1。 */
   height: auto;
+  /* 与正文/正文图片同宽（--measure），右边缘对齐，不留 27px 参差 */
+  max-width: var(--measure);
   margin-top: 2rem;
+  margin-right: auto;
   overflow: hidden;
   border: 1px solid var(--edge);
   border-radius: var(--radius);
@@ -2778,6 +2781,7 @@ button.icon-button:focus-visible {
 /* 带说明的图片：figure 占满整栏（比 36em 正文略宽），图注贴图片左沿。
    由 rehype-figures 生成，只有作者写了 ![](src "说明") 才会出现。 */
 .post-content figure {
+  max-width: var(--measure);
   margin: 2rem 0;
 }
 

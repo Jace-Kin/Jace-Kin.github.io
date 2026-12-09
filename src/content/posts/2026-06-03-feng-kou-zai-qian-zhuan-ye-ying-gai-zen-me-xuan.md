@@ -2,6 +2,8 @@
 title: "风口在前，专业应该怎么选？"
 description: "从顶层设计看高考志愿填报"
 date: "2026-06-03"
+series: "xuan-zhuan-ye"
+series_order: 2
 cover: "/wechat/2026-06-03-feng-kou-zai-qian-zhuan-ye-ying-gai-zen-me-xuan/cover.jpg"
 source: "https://mp.weixin.qq.com/s/2Zc64qMYRJJOU7HmT53Jww"
 ---

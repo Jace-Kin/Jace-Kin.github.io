@@ -2,6 +2,8 @@
 title: "大学顶级资源从来不是平均分配"
 description: "在今年刚刚过去的6月，全球计算机视觉顶级会议CVPR 2026在美国丹佛落下帷幕。在这场全球科技巨头和名校云集的舞台上，斩获最佳学生论文荣誉提名Top 0.03%的是两位来自广东工业大学的大三本科生，卢梁司和杨石。 他们成功不是因为运气，更不是因为学校的牌子。关键在于他们了解大…"
 date: "2026-07-23"
+series: "daxue-zi-qu"
+series_order: 2
 cover: "/wechat/2026-07-23-da-xue-ding-ji-zi-yuan-cong-lai-bu-shi-ping-jun-fen-pei/img-1.png"
 source: "https://mp.weixin.qq.com/s/auckT6uM3QIBg-ISsbJLWw"
 gallery: true

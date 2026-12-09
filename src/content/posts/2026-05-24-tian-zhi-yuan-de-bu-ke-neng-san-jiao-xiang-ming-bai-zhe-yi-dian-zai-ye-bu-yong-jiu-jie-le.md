@@ -2,6 +2,8 @@
 title: "填志愿的「不可能三角」：想明白这一点，再也不用纠结了"
 description: "资源有限的情况下，不可能完美兼顾所有目标，主动取舍才是最高效的决策"
 date: "2026-05-24"
+series: "xuan-zhuan-ye"
+series_order: 1
 cover: "/wechat/2026-05-24-tian-zhi-yuan-de-bu-ke-neng-san-jiao-xiang-ming-bai-zhe-yi-dian-zai-ye-bu-yong-jiu-jie-le/cover.jpg"
 source: "https://mp.weixin.qq.com/s/UqOmgMOvnf3ul_EY4X7_BA"
 ---

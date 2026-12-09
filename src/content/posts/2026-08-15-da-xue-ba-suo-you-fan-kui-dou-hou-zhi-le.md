@@ -2,6 +2,8 @@
 title: "大学把所有反馈都后置了"
 description: "每年开学季，学长学姐都会告诉大一新生‘先适应环境’。但大一的轻松不是错觉也不全是好事：大学把所有反馈都后置了，不努力的账单要到毕业才寄到。大学四年真正的起跑线：从适应环境到主动构建成长路径。"
 date: "2026-08-15"
+series: "daxue-zi-qu"
+series_order: 4
 cover: "/wechat/2026-08-15-da-xue-ba-suo-you-fan-kui-dou-hou-zhi-le/cover.jpg"
 source: "https://mp.weixin.qq.com/s/NL6FiPGoVlKNQobOdl8xcQ"
 ---

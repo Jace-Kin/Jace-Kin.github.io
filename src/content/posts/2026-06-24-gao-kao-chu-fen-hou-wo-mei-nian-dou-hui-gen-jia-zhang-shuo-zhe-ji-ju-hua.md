@@ -2,6 +2,8 @@
 title: "高考出分后，我每年都会跟家长说这几句话"
 description: "高考出分在即，家长和考生最该做什么？从位次换算到平行志愿录取规则，再到冲稳保策略，分享多年志愿填报经验中常见的踩坑案例，帮你理清出分后到填报前的每一步。"
 date: "2026-06-24"
+series: "gaokao-jiali"
+series_order: 2
 cover: "/wechat/2026-06-24-gao-kao-chu-fen-hou-wo-mei-nian-dou-hui-gen-jia-zhang-shuo-zhe-ji-ju-hua/cover.jpg"
 source: "https://mp.weixin.qq.com/s/uIlv2iaj9vdEoi2Yun4N5g"
 ---

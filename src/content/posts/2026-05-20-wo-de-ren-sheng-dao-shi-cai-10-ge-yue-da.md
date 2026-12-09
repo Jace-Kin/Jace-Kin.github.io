@@ -2,6 +2,8 @@
 title: "我的人生导师才10个月大"
 description: "那个让我重新活过一次的小生命"
 date: "2026-05-20"
+series: "yuer-shouji"
+series_order: 1
 cover: "/wechat/2026-05-20-wo-de-ren-sheng-dao-shi-cai-10-ge-yue-da/cover.jpg"
 source: "https://mp.weixin.qq.com/s/0QoFfehITSyxSlb9O_Bb5w"
 ---
