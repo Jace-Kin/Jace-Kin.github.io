@@ -19,8 +19,10 @@
 // chunk，运行时 import.meta.url 指向产物目录，fs 探测 public/ 会失败
 // （和 rehype-img-attrs 里踩过的坑一样）。
 import webpManifest from '../data/webp-manifest.json' with { type: 'json' };
+import imageSizes from '../data/image-sizes.json' with { type: 'json' };
 
 const WEBP_SET = new Set(webpManifest);
+const SIZE_MAP = imageSizes as Record<string, [number, number]>;
 
 const toWebp = (path) => path.replace(/\.(png|jpe?g)$/i, '.webp');
 
@@ -43,6 +45,15 @@ export function hasWebp(cover?: string | null): boolean {
   return /\.(png|jpe?g)$/i.test(cover) && WEBP_SET.has(toWebp(cover));
 }
 
-/** 原图长宽比（16:9 / 4:3 等），用于列表占位避免布局跳动。
- *  这里不读文件，只按常见微信封面比例给个保守默认值。 */
-export const COVER_ASPECT = '16 / 10';
+/** 原图长宽（构建期从 WebP 文件头读到的真实值）。
+ *  原图与 WebP 同分辨率，查不到时返回 null，由调用方决定是否省略属性。 */
+export function imageSize(path?: string | null): [number, number] | null {
+  if (!path) return null;
+  return SIZE_MAP[path] ?? SIZE_MAP[toWebp(path)] ?? null;
+}
+
+/** 详情页封面用的 width/height 属性：有真实尺寸就写，保持原图比例。 */
+export const coverAttrs = (cover?: string | null) => {
+  const size = imageSize(cover);
+  return size ? { width: size[0], height: size[1] } : {};
+};

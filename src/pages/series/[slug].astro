@@ -1,0 +1,56 @@
+---
+import { getCollection } from 'astro:content';
+import Icon from '../../components/Icon.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { formatDate, getReadingMinutes, getPostPath, sortPosts } from '../../lib/posts';
+import { getSeriesIndex, getSeriesPosts } from '../../lib/series';
+
+// getStaticPaths 会被提升到 frontmatter 之前执行，不能引用上面的变量，
+// 所以这里自己取一遍数据。
+export const getStaticPaths = async () => {
+  const all = sortPosts(await getCollection('posts'));
+  return getSeriesIndex(all).map((entry) => ({
+    params: { slug: entry.slug },
+    props: { entry },
+  }));
+};
+
+const posts = sortPosts(await getCollection('posts'));
+const { entry } = Astro.props;
+const entries = getSeriesPosts(posts, entry.slug);
+---
+
+<BaseLayout title={entry.title} description={entry.description} pageClass="content-page">
+  <article class="series-detail">
+    <a class="back-link" href="/series/">
+      <Icon name="arrow-right" size={16} class="back-link__arrow" />
+      全部系列
+    </a>
+
+    <header class="page-header">
+      <p class="eyebrow">Series · {entries.length} 篇</p>
+      <h1>{entry.title}</h1>
+      <p>{entry.description}</p>
+    </header>
+
+    <ol class="series-list">
+      {entries.map((post, index) => (
+        <li>
+          <a href={getPostPath(post)}>
+            <span class="series-list__num" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+            <span class="series-list__body">
+              <span class="series-list__title">{post.data.title}</span>
+              <span class="series-list__meta">
+                {post.data.date && (
+                  <time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time>
+                )}
+                <span>{getReadingMinutes(post)} 分钟</span>
+              </span>
+            </span>
+            <Icon name="arrow-right" size={16} class="series-list__arrow" />
+          </a>
+        </li>
+      ))}
+    </ol>
+  </article>
+</BaseLayout>

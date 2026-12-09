@@ -2,6 +2,8 @@
 title: "新高一选科，到底难在哪？"
 description: "新高一选科，很多家长还没开始就被吓慌了。12种、20种组合看着多，真问题就一个：物化留不留。看孩子、等数据、问学校，三件事做齐，选科真没那么难。"
 date: "2026-09-07"
+series: "xin-gao-yi-xuan-ke"
+series_order: 1
 cover: "/wechat/2026-09-07-xin-gao-yi-xuan-ke-dao-di-nan-zai-na/cover.jpg"
 source: "https://mp.weixin.qq.com/s/pAd9kUTZW0eQbCPtVFloig"
 ---

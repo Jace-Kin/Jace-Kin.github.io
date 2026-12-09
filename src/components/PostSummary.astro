@@ -1,5 +1,5 @@
 ---
-import { getPostCategory, getPostExcerpt, type BlogPost } from '../lib/posts';
+import { getPostCategory, getPostExcerpt, getReadingMinutes, type BlogPost } from '../lib/posts';
 
 interface Props {
   post: BlogPost;
@@ -13,6 +13,8 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const monthDay = date ? `${pad(date.getMonth() + 1)}·${pad(date.getDate())}` : '';
 const excerpt = compact ? undefined : getPostExcerpt(post);
 const category = getPostCategory(post);
+// 索引页的「规格前置」：归档这类密集列表在标题右侧标出阅读时长
+const reading = compact ? getReadingMinutes(post) : null;
 ---
 
 <article class:list={['post-row', compact && 'post-row--compact', !date && 'post-row--plain']}>
@@ -27,6 +29,7 @@ const category = getPostCategory(post);
       <div class="post-row__line">
         <h3>{post.data.title}</h3>
         {category && <span class="post-row__cat">{category}</span>}
+        {reading && <span class="post-row__read">{reading} 分钟</span>}
       </div>
       {excerpt && <p>{excerpt}</p>}
     </div>

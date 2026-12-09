@@ -76,7 +76,7 @@ export default {
   // 一律不在其中。
   tagNames: [
     'a', 'b', 'blockquote', 'br', 'code', 'dd', 'del', 'details', 'div', 'dl',
-    'dt', 'em', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'i', 'img', 'ins',
+    'dt', 'em', 'figure', 'figcaption', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'i', 'img', 'ins',
     'kbd', 'li', 'ol', 'p', 'pre', 'q', 'rp', 'rt', 'ruby', 's', 'samp',
     'small', 'span', 'strike', 'strong', 'sub', 'summary', 'sup', 'table',
     'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'tt', 'ul', 'var',
@@ -99,7 +99,9 @@ export default {
     code: [camelClassRule, lowercaseClassRule, ['dataLanguage', /^[a-z0-9+-]{1,30}$/i], ['data-language', /^[a-z0-9+-]{1,30}$/i]],
     del: [],
     h1: [idRule], h2: [idRule], h3: [idRule], h4: [idRule], h5: [idRule], h6: [idRule],
-    img: ['src', 'alt', 'title', imgStyleRule, camelClassRule, lowercaseClassRule, ['loading', 'lazy', 'eager'], ['referrerPolicy', 'no-referrer'], ['decoding', 'async', 'sync'], ['data-full', /^\/wechat\/[\p{L}\p{N}\-_./%]+$/u], ['dataFull', /^\/wechat\/[\p{L}\p{N}\-_./%]+$/u]],
+    img: ['src', 'alt', 'title', ['width', /^[0-9]{1,5}$/], ['height', /^[0-9]{1,5}$/], imgStyleRule, camelClassRule, lowercaseClassRule, ['loading', 'lazy', 'eager'], ['referrerPolicy', 'no-referrer'], ['decoding', 'async', 'sync'], ['data-full', /^\/wechat\/[\p{L}\p{N}\-_./%]+$/u], ['dataFull', /^\/wechat\/[\p{L}\p{N}\-_./%]+$/u]],
+    figure: [camelClassRule, lowercaseClassRule],
+    figcaption: [],
     ins: [],
     li: [camelClassRule, lowercaseClassRule],
     ol: [camelClassRule, lowercaseClassRule, ['start', /^[0-9]+$/]],

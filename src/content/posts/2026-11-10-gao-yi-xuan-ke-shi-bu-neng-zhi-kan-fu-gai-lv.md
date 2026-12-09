@@ -2,6 +2,8 @@
 title: "高一选科时不能只看覆盖率"
 description: "我们在网上或直播中看到的选科组合覆盖率，是机构根据各省选考科目要求清单中每个专业的选考科目要求，再加上各专业当年的招生计划人数统计出来的。 2026 年在京招生本科计划 60069 人，覆盖率最高的是物化政，98.38%。同含物化的组合之间差 1.17 个百分点，没有物理的组合…"
 date: "2026-11-10"
+series: "xin-gao-yi-xuan-ke"
+series_order: 5
 cover: "/wechat/2026-11-10-gao-yi-xuan-ke-shi-bu-neng-zhi-kan-fu-gai-lv/img-1.png"
 source: "https://mp.weixin.qq.com/s/WGohJYLn1S3PG3lTmx9mdg"
 gallery: true

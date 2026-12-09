@@ -1,0 +1,54 @@
+---
+import { getCollection } from 'astro:content';
+import Icon from '../../components/Icon.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { formatDate, getReadingMinutes, sortPosts } from '../../lib/posts';
+import { getSeriesIndex } from '../../lib/series';
+
+const posts = sortPosts(await getCollection('posts'));
+const series = getSeriesIndex(posts);
+---
+
+<BaseLayout
+  title="系列"
+  description="按主题成组、按顺序阅读的专栏 —— 单篇是横切，系列是纵读。"
+  pageClass="content-page"
+>
+  <article class="series-index">
+    <header class="page-header">
+      <p class="eyebrow">Series</p>
+      <h1>系列</h1>
+      <p>标签是横切的，读到哪算哪；系列是纵向的，从头读到尾。</p>
+    </header>
+
+    {series.length > 0 ? (
+      <div class="series-cards">
+        {series.map((entry) => {
+          const first = entry.posts[0];
+          const last = entry.posts[entry.posts.length - 1];
+          return (
+            <a class="series-card" href={`/series/${entry.slug}/`}>
+              <span class="series-card__top">
+                <span class="series-card__title">{entry.title}</span>
+                <span class="series-card__count">{entry.posts.length} 篇</span>
+              </span>
+              <span class="series-card__desc">{entry.description}</span>
+              <span class="series-card__meta">
+                {first.data.date && <time datetime={first.data.date.toISOString()}>{formatDate(first.data.date)}</time>}
+                {last.data.date && last !== first && (
+                  <>
+                    <span aria-hidden="true">—</span>
+                    <time datetime={last.data.date.toISOString()}>{formatDate(last.data.date)}</time>
+                  </>
+                )}
+                <Icon name="arrow-right" size={14} class="series-card__arrow" />
+              </span>
+            </a>
+          );
+        })}
+      </div>
+    ) : (
+      <p class="series-empty">还没有系列。在文章 frontmatter 里写 <code>series</code> 即可归入。</p>
+    )}
+  </article>
+</BaseLayout>

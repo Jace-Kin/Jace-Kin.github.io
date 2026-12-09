@@ -135,6 +135,12 @@ const routeMotion = {
       title={`${site.name} RSS`}
       href={absoluteUrl('/rss.xml')}
     />
+    <link
+      rel="alternate"
+      type="application/feed+json"
+      title={`${site.name} JSON Feed`}
+      href={absoluteUrl('/feed.json')}
+    />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content={type} />

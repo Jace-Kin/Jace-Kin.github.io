@@ -27,6 +27,9 @@ const posts = defineCollection({
       keywords: stringList,
       ai: stringList,
       sticky: z.coerce.number().optional(),
+      // 系列：同主题、有阅读顺序的一组文章（见 src/data/series.json）
+      series: z.string().optional(),
+      series_order: z.coerce.number().optional(),
       main_color: z.string().optional(),
       author: z.string().optional(),
     })

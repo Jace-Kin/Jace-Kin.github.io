@@ -3,6 +3,9 @@ import { getCollection, render } from 'astro:content';
 import CommentsBox from '../../components/CommentsBox.astro';
 import Icon from '../../components/Icon.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { coverAttrs } from '../../lib/images';
+import { getWordCount } from '../../lib/posts';
+import { getSeriesMeta, getSeriesNeighbors, getSeriesPosts } from '../../lib/series';
 import {
   absoluteUrl,
   formatDate,
@@ -36,7 +39,15 @@ const tags = getPostTags(post);
 const description = getPostDescription(post);
 const cover = getPostCover(post);
 const readingMinutes = getReadingMinutes(post);
-const { newer, older } = getAdjacentPosts(posts, post);
+const wordCount = getWordCount(post);
+// 系列内导航优先于全局时间线：系列讲的是顺序，不是「谁更新」
+const seriesMeta = getSeriesMeta(post.data.series);
+const seriesPosts = post.data.series ? getSeriesPosts(posts, post.data.series) : [];
+const seriesPosition = seriesPosts.findIndex((item) => item.id === post.id) + 1;
+const seriesNeighbors = getSeriesNeighbors(posts, post);
+const { newer, older } = seriesMeta
+  ? { newer: seriesNeighbors.next, older: seriesNeighbors.prev }
+  : getAdjacentPosts(posts, post);
 const relatedPosts = getRelatedPosts(posts, post);
 const tableOfContents = headings.filter((heading) => heading.depth >= 2 && heading.depth <= 3);
 
@@ -86,6 +97,13 @@ const articleSchema = {
     </a>
 
     <header class="article__header">
+      {seriesMeta && (
+        <p class="series-line">
+          <span class="series-line__label">系列</span>
+          <a href={`/series/${seriesMeta.slug}/`}>{seriesMeta.title}</a>
+          <span class="series-line__pos">· {seriesPosition} / {seriesPosts.length}</span>
+        </p>
+      )}
       <div class="post-meta">
         {category && <span>{category}</span>}
         {post.data.date && (
@@ -94,7 +112,7 @@ const articleSchema = {
         {post.data.updated && (
           <span>更新于 {formatDate(post.data.updated)}</span>
         )}
-        <span>{readingMinutes} 分钟阅读</span>
+        <span>{wordCount} 字 · {readingMinutes} 分钟阅读</span>
       </div>
       <h1>{post.data.title}</h1>
       <p>{description}</p>
@@ -120,6 +138,7 @@ const articleSchema = {
           loading="eager"
           fetchpriority="high"
           referrerpolicy="no-referrer"
+          {...coverAttrs(cover)}
         />
       )}
     </header>
@@ -135,6 +154,7 @@ const articleSchema = {
             loading="eager"
             fetchpriority="high"
             referrerpolicy="no-referrer"
+            {...coverAttrs(cover)}
           />
         )}
         <div class="post-content">

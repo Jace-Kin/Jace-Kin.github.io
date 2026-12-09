@@ -2,6 +2,8 @@
 title: "选科资料越查越多，越看越不知道怎么办"
 description: "选科这件事，全国就两种模式，先分清，再决定👇 📍 3+3：北京、天津、上海、山东、海南。语数外之外，从物理、化学、生物、历史、地理、政治里选 3 门。 📍 浙江：也是 3+3，但比较特殊——7 选 3（多一门技术），外语和选考科可以考两次。 📍 3+1+2：其余省份。物…"
 date: "2026-10-14"
+series: "xin-gao-yi-xuan-ke"
+series_order: 3
 cover: "/wechat/2026-10-14-xuan-ke-zi-liao-yue-cha-yue-duo-yue-kan-yue-bu-zhi-dao-zen-me-ban/img-1.png"
 source: "https://mp.weixin.qq.com/s/0e7IjSYEPPAqt6wPyPCSYg"
 gallery: true

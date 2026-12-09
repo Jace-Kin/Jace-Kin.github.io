@@ -2,6 +2,8 @@
 title: "孩子成绩中等，选科从哪一科抓起"
 description: "北京选考三门都赋分，按全市位次划五等再切 21 级，相邻两级差 3 分。同一张卷子，前 15% 是 88 分，中段只有 70 分，差 18 分。 📍 北京：五等 21 级 A 等 15%、B 等 40%、C 等 30%、D 等 14%、E 等 1%，前四等各分五级。最高 10…"
 date: "2026-11-03"
+series: "xin-gao-yi-xuan-ke"
+series_order: 4
 cover: "/wechat/2026-11-03-hai-zi-cheng-ji-zhong-deng-xuan-ke-cong-na-yi-ke-zhua-qi/img-1.png"
 source: "https://mp.weixin.qq.com/s/s394fqR_DOQkuHYUnCWfCA"
 gallery: true

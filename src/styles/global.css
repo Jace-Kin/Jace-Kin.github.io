@@ -70,6 +70,8 @@
   --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.76, 0, 0.24, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* 浮层专用：起步略缓、收尾几乎不减速，图片像"落"下来而不是"弹"出来 */
+  --ease-recede: cubic-bezier(0.23, 0.88, 0.26, 0.92);
   /* 形变专用：强 ease-in-out。参考站的 power3.out 只收缩 230px，前段快也看不出来；
      我们要收缩 990px，同样的前段速度会让横带在第一帧就「弹」成胶囊。
      起手慢、中段推进、收尾缓，才配得上这个距离。 */
@@ -1563,6 +1565,14 @@ button.icon-button:focus-visible {
   gap: 0.8rem;
 }
 
+/* 归档列表的规格列：阅读时长靠右，等宽数字，和日期列对齐成一条 */
+.post-row__read {
+  flex: 0 0 auto;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+}
+
 .post-row h3 {
   flex: 1;
   min-width: 0;
@@ -1912,6 +1922,179 @@ button.icon-button:focus-visible {
 }
 
 /* Year as a large outlined numeral in its own gutter, entries beside it */
+/* ---------- Series ---------- */
+/* 系列页与文章宽度对齐（44rem），列表用「序号 + 标题 + 日期」三列，
+   序号与日期用等宽 —— 顺序是这一页唯一的组织结构。 */
+.series-index,
+.series-detail {
+  width: min(100%, 44rem);
+  margin: 0 auto;
+}
+
+.series-cards {
+  display: flex;
+  flex-direction: column;
+}
+
+.series-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1.45rem 0;
+  border-top: 1px solid var(--hairline);
+  color: var(--text);
+}
+
+.series-card:last-child {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.series-card__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.series-card__title {
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  transition: color var(--t-fast) var(--ease-out);
+}
+
+.series-card__count {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+}
+
+.series-card__desc {
+  max-width: var(--measure);
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  line-height: 1.7;
+}
+
+.series-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-faint);
+  font-size: var(--fs-meta);
+}
+
+.series-card__arrow {
+  margin-left: auto;
+  opacity: 0;
+  translate: -4px 0;
+  transition: opacity var(--t-fast) var(--ease-out),
+    translate var(--t-fast) var(--ease-out);
+}
+
+.series-card:hover .series-card__title {
+  color: var(--brand);
+}
+
+.series-card:hover .series-card__arrow {
+  opacity: 1;
+  translate: 0 0;
+}
+
+/* 文章头的系列行：在朱红顶线的图注行之上，说明「这是第几篇」 */
+.series-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+  font-size: var(--fs-meta);
+}
+
+.series-line__label {
+  color: var(--brand);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.series-line a {
+  color: var(--text);
+  text-underline-offset: 0.22em;
+}
+
+.series-line a:hover {
+  color: var(--brand);
+}
+
+.series-line__pos {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+}
+
+.series-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.series-list li {
+  border-top: 1px solid var(--hairline);
+}
+
+.series-list li:last-child {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.series-list a {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 1.05rem 0;
+  color: var(--text);
+}
+
+.series-list__num {
+  flex: 0 0 2ch;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+}
+
+.series-list__body {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.series-list__title {
+  font-size: var(--fs-list);
+  font-weight: 700;
+  transition: color var(--t-fast) var(--ease-out);
+}
+
+.series-list__meta {
+  display: flex;
+  gap: 0.6rem;
+  color: var(--text-faint);
+  font-size: var(--fs-meta);
+}
+
+.series-list__arrow {
+  margin-left: auto;
+  flex: 0 0 auto;
+  color: var(--text-faint);
+  transition: color var(--t-fast) var(--ease-out);
+}
+
+.series-list a:hover .series-list__title {
+  color: var(--brand);
+}
+
+.series-empty {
+  color: var(--text-muted);
+}
+
 .archive-year {
   display: grid;
   grid-template-columns: 8.5rem minmax(0, 1fr);
@@ -2351,10 +2534,10 @@ button.icon-button:focus-visible {
 .article__cover {
   display: block;
   width: 100%;
-  /* 原本这里直接是 <img>，height:auto 靠图片自然尺寸撑高。
-     改用 .wc 组件后外层是 div，需要显式给比例，
-     否则图片加载前容器高度为 0，会塌陷再撑开。 */
-  aspect-ratio: 16 / 10;
+  /* 保持原图比例：宽高由模板写进 width/height 属性（构建期从文件头读到
+     真实尺寸），所以加载前就占好高度，既不变形也不跳动。
+     此前写死 16/10，1276×544 的横封面会被压成 1.6:1。 */
+  height: auto;
   margin-top: 2rem;
   overflow: hidden;
   border: 1px solid var(--edge);
@@ -2592,6 +2775,24 @@ button.icon-button:focus-visible {
   border-radius: var(--radius-sm);
 }
 
+/* 带说明的图片：figure 占满整栏（比 36em 正文略宽），图注贴图片左沿。
+   由 rehype-figures 生成，只有作者写了 ![](src "说明") 才会出现。 */
+.post-content figure {
+  margin: 2rem 0;
+}
+
+.post-content figure img {
+  margin: 0 auto;
+}
+
+.post-content figcaption {
+  margin-top: 0.55rem;
+  color: var(--text-faint);
+  font-size: 0.84rem;
+  line-height: 1.55;
+  letter-spacing: 0.01em;
+}
+
 .post-content img:not(.legacy-inline-image) {
   cursor: zoom-in;
 }
@@ -2686,7 +2887,7 @@ button.icon-button:focus-visible {
   -webkit-backdrop-filter: blur(24px) saturate(130%);
   cursor: zoom-out;
   opacity: 0;
-  transition: opacity var(--t-base) var(--ease-out);
+  transition: opacity 0.39s var(--ease-recede);
 }
 
 .lightbox.is-open {
@@ -2700,7 +2901,7 @@ button.icon-button:focus-visible {
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-lg);
   scale: 0.94;
-  transition: scale var(--t-base) var(--ease-out-soft);
+  transition: scale 0.39s var(--ease-recede);
 }
 
 .lightbox.is-open img {
@@ -4581,6 +4782,9 @@ button.icon-button:focus-visible {
    名字只在「首页精选大卡（作品）」和「作品页封面」上出现，同页唯一。
    object-fit 防止两张不同比例的封面在形变过程中被拉扁。 */
 .article__cover--work {
+  /* 作品封面是 div + SVG 图层（.wc 高度 100%），没有内在比例可依，
+     这里显式给回 16/10。 */
+  aspect-ratio: 16 / 10;
   view-transition-name: featured-cover;
 }
 

@@ -16,8 +16,12 @@
 // 全部失效。所以改为读取 scripts/gen-webp-manifest.mjs 预先生成的
 // 静态清单（src/data/webp-manifest.json）。
 import webpManifest from '../data/webp-manifest.json' with { type: 'json' };
+import imageSizes from '../data/image-sizes.json' with { type: 'json' };
 
 const WEBP_SET = new Set(webpManifest);
+// 真实宽高（构建期由 scripts/gen-webp-manifest.mjs 从文件头读出）。
+// 写进 width/height 后，图片没下载完时浏览器也能按原比例占位。
+const SIZES = imageSizes;
 
 const visit = (node, fn) => {
   if (!node) {
@@ -61,6 +65,15 @@ export default function rehypeImgAttrs() {
           node.properties.dataFull = src;
           node.properties.src = webpPath;
         }
+      }
+
+      // 宽高：优先查改写后的 WebP，其次查原始路径。已有属性不覆盖
+      // （作者手写过就尊重作者）。
+      const finalSrc = String(node.properties.src ?? src);
+      const size = SIZES[finalSrc] ?? SIZES[src];
+      if (size) {
+        node.properties.width ??= size[0];
+        node.properties.height ??= size[1];
       }
 
       if (isGallery) {

@@ -2,6 +2,8 @@
 title: "北京新高一选科：1个开关＋2道题"
 description: "开学没多久，身边新高一家长问得最多的一句话就是：物化生还是物化地？群里都说物化生覆盖面大，讲座老师说&quot;选错毁四年&quot;，越听越慌。 可他们说的全是别人的结论，孩子自己的情况，成绩怎么样、兴趣在哪、家里能帮上什么，一个字没有。 讲座、测评、规划包，卖的就是&quo…"
 date: "2026-10-10"
+series: "xin-gao-yi-xuan-ke"
+series_order: 2
 cover: "/wechat/2026-10-10-bei-jing-xin-gao-yi-xuan-ke-1-ge-kai-guan-2-dao-ti/img-1.png"
 source: "https://mp.weixin.qq.com/s/_KwmLG3Mmf1zs28B_s3VEg"
 gallery: true

@@ -8,6 +8,7 @@ import {
   themeBootstrapSource,
 } from './src/lib/client-scripts.mjs';
 import rehypeImgAttrs from './src/lib/rehype-img-attrs.mjs';
+import rehypeFigures from './src/lib/rehype-figures.mjs';
 import rehypeLegacyShortcodes from './src/lib/rehype-legacy-shortcodes.mjs';
 import rehypeRawReparse from './src/lib/rehype-raw-reparse.mjs';
 import rehypeFixBlankTargets from './src/lib/rehype-fix-blank-targets.mjs';
@@ -114,6 +115,7 @@ export default defineConfig({
         rehypeLegacyShortcodes,
         rehypeRawReparse,
         rehypeImgAttrs,
+        rehypeFigures,
         [rehypeSanitize, sanitizeSchema],
         rehypeFixBlankTargets,
       ],

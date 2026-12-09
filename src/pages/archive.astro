@@ -13,11 +13,13 @@ import {
   sortPosts,
 } from '../lib/posts';
 import siteConfig from '../data/site.config.json';
+import { getSeriesIndex } from '../lib/series';
 
 const posts = sortPosts(await getCollection('posts'));
 const categories = getCategories(posts);
 const tags = getTags(posts);
 const years = groupPostsByYear(posts);
+const series = getSeriesIndex(posts);
 
 // Show the frequently-used tags; collapse the long tail behind a toggle.
 const primaryTags = tags.slice(0, 16);
@@ -90,6 +92,19 @@ const restTags = tags.slice(16);
           </button>
         )}
       </div>
+      {series.length > 0 && (
+        <div class="taxonomy-panel">
+          <h2><Icon name="layers" size={16} />系列</h2>
+          <div class="term-list">
+            {series.map((entry) => (
+              <a href={`/series/${entry.slug}/`}>
+                <span>{entry.title}</span>
+                <small>{entry.posts.length}</small>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
 
     <div class="archive-years">
