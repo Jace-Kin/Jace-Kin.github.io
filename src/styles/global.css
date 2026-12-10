@@ -376,6 +376,20 @@ p {
   border-radius: 1.75rem;
 }
 
+/* 桌面/宽屏：胶囊比内容略宽一点，两端各留一段呼吸。
+   内容宽约 440px，这里给 448–588px 的区间随视口增长；
+   手机（≤460）和窄屏完全不受影响，仍是 max-content 的 331px。
+   宽度只加在 min-width 上，max-content 依然决定下限 ——
+   换字体、改导航项时不会出现内容被挤出胶囊。 */
+@media (min-width: 1025px) {
+  .site-nav.is-scrolled .site-nav__pill {
+    /* 下限 31.5rem（441px）≈ 现状内容宽，断点处不会跳变；
+       1280 起随视口增长，1920 封顶 40rem（560px）。
+       两端多出的空间由 justify-content: center 均分。 */
+    min-width: clamp(31.5rem, 36vw, 40rem);
+  }
+}
+
 .site-nav__pill::after {
   content: "";
   position: absolute;
