@@ -4381,8 +4381,11 @@ button.icon-button:focus-visible {
 @media (max-width: 460px) {
   .site-nav__pill {
     width: 100%;
-    /* 内容均分铺满，吃掉居中布局两侧浪费的空白 */
-    justify-content: space-between;
+    /* 窄屏也居中、且两种状态用同一个 gap：
+       整条态和胶囊态的内容左边缘因此完全一致，形变时标签零位移。
+       之前用 space-between 铺满整条，一收缩内容就会重新分布 ——
+       省下的十几像素白边，换来的是每次滚动标签都在横向移动。 */
+    justify-content: center;
     gap: 0;
     /* 整条状态贴边太紧，给两侧留一点呼吸 */
     padding-inline: 0.6rem;
@@ -4405,6 +4408,15 @@ button.icon-button:focus-visible {
    改为 pill 内部横向滑动，保留全部入口；加两端渐隐暗示可滑。
    注意：这里的 overflow 只作用于窄屏，桌面端不需要。 */
 @media (max-width: 340px) {
+  /* 这一档胶囊本来就撑满可用宽度（max-content 已超过视口），
+     再「收缩」只会让内容整体右移几像素。宽度保持不变，
+     只做高度/底色的形变；左右内边距也必须和整条态一致，
+     否则 0.6rem → 0.3rem 会把内容横向推 4.2px。 */
+  .site-nav.is-scrolled .site-nav__pill {
+    width: 100%;
+    padding-inline: 0.6rem;
+  }
+
   .site-nav {
     /* 让 pill 有完整的可用宽度，滑动区域不被内边距挤掉 */
     padding-inline: 0.5rem;
