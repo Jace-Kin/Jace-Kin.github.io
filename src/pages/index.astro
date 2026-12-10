@@ -207,6 +207,10 @@ const coverHue = (value: string) => {
       )}
     </aside>
 
+  </section>
+
+  {/* 精选区紧跟首屏之后：首屏只留标题与星云，往下滚才出现内容。 */}
+  <section class="picks-wrap" aria-label="精选">
     {heroPicks.length > 0 && (
       <aside class="hero__picks" aria-label="精选">
         <p class="hero__picks-label">精选</p>

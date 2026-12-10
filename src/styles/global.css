@@ -703,25 +703,28 @@ p {
 /* ---------- Hero: 12-column masthead ---------- */
 /* Intro occupies 7 columns, a quiet "now" ledger sits in 9–12, and the picks
    span the full width underneath. Below 1024px it collapses to one column. */
+/* 首屏 = 标题区 + 星云，占满一屏；精选区在第一屏之下，滚动才出现。
+   --hero-top 与 main 的 padding-top 对齐，so 首屏刚好吃掉剩余视口高度。 */
 .hero {
+  --hero-top: 8.25rem;
   position: relative;
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr) auto;
   column-gap: clamp(0.75rem, 1.8vw, 1.5rem);
-  row-gap: 2.25rem;
-  align-items: start;
-  margin-bottom: 4.5rem;
+  row-gap: clamp(1.5rem, 3vh, 2.5rem);
+  align-items: center;
+  min-height: calc(100svh - var(--hero-top));
+  margin-bottom: 3.5rem;
   padding-top: 0.75rem;
 }
 
-/* 首屏星座：占右半区（第 8–12 列），与左栏标题同一行。
-   纯装饰 —— 关掉指针事件，不挡标题和链接的点击。 */
+/* 星云画幅：铺满整个首屏（参考站的做法），星团集中在右半侧 —— 也就是
+   标题之外的那块空白。作为单独一层压在文字下面，不参与栅格。 */
 .hero__field {
-  position: relative;
-  grid-column: 8 / -1;
-  grid-row: 1;
-  align-self: stretch;
-  min-height: 20rem;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
   pointer-events: none;
 }
 
@@ -731,14 +734,12 @@ p {
   height: 100%;
 }
 
-@media (max-width: 1024px) {
-  .hero__field {
-    display: none;
-  }
-}
-
 .hero__intro {
-  grid-column: 1 / span 7;
+  position: relative;
+  z-index: 1;
+  grid-column: 1 / span 6;
+  grid-row: 1;
+  align-self: center;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -749,7 +750,10 @@ p {
    原先它是右侧 9–12 列的竖栏，占掉了首屏右半 —— 而那块现在留给星座。
    四项信息压成一行，既保住「最近更新 / 正在做」，又不再和标题抢版面。 */
 .hero__now {
+  position: relative;
+  z-index: 1;
   grid-column: 1 / -1;
+  grid-row: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -4182,15 +4186,27 @@ button.icon-button:focus-visible {
 /* The 12-column masthead needs ~900px of usable width before the "now"
    ledger has room beside the title; below that it becomes a strip. */
 @media (max-width: 1024px) {
+  /* 窄屏同样守「首屏只有标题 + 星云」：标题在上、星云占中间剩余高度、
+     NOW 条压底，精选区在首屏之外。 */
   .hero {
     grid-template-columns: minmax(0, 1fr);
-    row-gap: 1.75rem;
+    grid-template-rows: minmax(0, 1fr) auto;
+    row-gap: 1.5rem;
   }
 
-  .hero__intro,
-  .hero__now,
-  .hero__picks {
+  .hero__intro {
     grid-column: 1 / -1;
+    grid-row: 1;
+    align-self: start;
+  }
+
+  .hero__field {
+    inset: 0;
+  }
+
+  .hero__now {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
 
 }
@@ -4203,6 +4219,10 @@ button.icon-button:focus-visible {
 
   .home-page main {
     padding-top: 7rem;
+  }
+
+  .hero {
+    --hero-top: 7rem;
   }
 
   .site-footer__inner {

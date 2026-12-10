@@ -1,17 +1,20 @@
-// 首屏星座：每篇文章一个点，按系列聚成簇。
+// 首屏星云：每篇文章一颗星，按系列聚成星团。
 //
-// 取材自 openrouter.ai 首屏的做法 —— 背景不是装饰性的粒子，而是站点的
-// 真实数据（他们每个点是一个模型）。这里每个点对应一篇文章，簇对应系列。
-// 与参考站的差别：
-//   · 不画连线。连线会立刻变成「科技感网格」，和纸墨质感冲突；
-//   · 对比度再压一档（约 8%），只在余光里存在，不与标题抢注意力；
-//   · 只在桌面显示；手机上点阵会被挤成一团，静态反而干净。
+// 取材自 openrouter.ai 首屏 —— 他们的背景是有信息量的：每个点是一个模型，
+// 按厂商聚簇。这里同样：每颗星对应一篇文章，簇对应系列（含未归类一组）。
+// 所以整张图的密度、团数、每团的大小，都随文章更新自动变化。
+//
+// 为什么不是「尘点」：纯装饰的底噪没有信息，读者一眼就看出空洞。这里只画
+// 真实星（每篇一颗），密度靠两件事撑起来：
+//   · 每颗星带柔光晕（radial gradient），相邻星的光晕自然叠成云；
+//   · 每个系列簇再叠一层很淡的星云底 —— 圆心就是该簇星团的中心，
+//     团越大越亮，不是无意义噪点。
 //
 // 性能与降级：
-//   · DPR 上限 1.5，超过不放大位图；
-//   · IntersectionObserver 离屏即暂停 rAF；document.hidden 同样暂停；
-//   · prefers-reduced-motion 下只画一帧静态图；
-//   · 指针 120px 内的点提亮并轻微避让，离开后回落。
+//   · DPR 上限 1.5；
+//   · IntersectionObserver 离屏暂停 rAF；document.hidden 同样暂停；
+//   · prefers-reduced-motion 只画一帧静态；
+//   · 指针 130px 内的星提亮并轻微避让。
 (() => {
   const host = document.querySelector('[data-field]');
   if (!host) return;
@@ -31,81 +34,79 @@
   if (!ctx) return;
 
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const desktop = window.matchMedia('(min-width: 1025px)');
 
-  // 固定种子：每次加载生成的星图完全一致，不会「每次刷新换一张脸」。
+  // 固定种子：每次加载星图一致，不会刷新换脸。
   let seed = 0x2f6e2b1;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-
-  const makePoints = () => {
-    const total = groups.reduce((sum, n) => sum + n, 0);
-    const points = [];
-    // 尘点：纯纹理，不携带数据。43 个真实点撑不起星图的密度，
-    // 加一层极淡的底噪才读得出"星空"。亮度只有真实点的三分之一。
-    const dustCount = Math.min(260, Math.round((host.clientWidth * host.clientHeight) / 700));
-    for (let g = 0; g < groups.length; g += 1) {
-      const count = groups[g];
-      // 簇心沿一条缓慢的竖向弧线排开，不是等距网格。
-      const t = groups.length === 1 ? 0.5 : g / (groups.length - 1);
-      const cx = 0.28 + t * 0.44;
-      const cy = 0.5 + Math.sin(t * Math.PI * 1.4 + 0.6) * 0.2;
-      const spread = 0.055 + Math.sqrt(count) * 0.022;
-      for (let i = 0; i < count; i += 1) {
-        // 簇内用极坐标撒点，半径带平方根偏差，避免中心过密
-        const angle = rand() * Math.PI * 2;
-        const radius = Math.sqrt(rand()) * spread;
-        points.push({
-          // 归一化坐标，绘制时再乘画布尺寸
-          x: cx + Math.cos(angle) * radius,
-          y: cy + Math.sin(angle) * radius * 1.15,
-          // 每个点自己的呼吸相位与速度
-          phase: rand() * Math.PI * 2,
-          speed: 0.18 + rand() * 0.26,
-          amp: 0.55 + rand() * 0.9,
-          r: 0.7 + rand() * 0.7,
-          alpha: 0.1 + rand() * 0.12,
-        });
-      }
-    }
-
-    for (let i = 0; i < dustCount; i += 1) {
-      points.push({
-        x: rand(),
-        y: rand(),
-        phase: rand() * Math.PI * 2,
-        speed: 0.12 + rand() * 0.2,
-        amp: 0.4 + rand() * 0.7,
-        r: 0.45 + rand() * 0.5,
-        alpha: 0.03 + rand() * 0.035,
-        dust: true,
-      });
-    }
-
-    return { points, total };
-  };
-
-  const { points } = makePoints();
-  const count = points.length;
+  // 近似高斯（三次均匀分布相加）：避免簇内出现硬边圆盘
+  const gauss = () => (rand() + rand() + rand() - 1.5) / 1.5;
 
   let width = 0;
   let height = 0;
   let dpr = 1;
   let ink = '23, 24, 27';
+  let tint = '176, 83, 43';
 
   const readInk = () => {
-    const value = getComputedStyle(document.documentElement)
-      .getPropertyValue('--ink')
-      .trim();
-    const hex = value.replace('#', '');
+    const root = getComputedStyle(document.documentElement);
+    const hex = root.getPropertyValue('--ink').trim().replace('#', '');
     if (/^[0-9a-f]{6}$/i.test(hex)) {
-      ink = [0, 2, 4]
-        .map((i) => parseInt(hex.slice(i, i + 2), 16))
-        .join(', ');
+      ink = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ');
+    }
+    const brand = root.getPropertyValue('--brand').trim().replace('#', '');
+    if (/^[0-9a-f]{6}$/i.test(brand)) {
+      tint = [0, 2, 4].map((i) => parseInt(brand.slice(i, i + 2), 16)).join(', ');
     }
   };
+
+  // 星团布局：桌面上星团落在右半侧（标题之外），手机上落到下半屏
+  // （标题与 NOW 条之间），两种断点都不压文字。
+  const layout = () => {
+    const narrow = width < 1024;
+    for (let g = 0; g < groups.length; g += 1) {
+      const cluster = clusters[g];
+      const t = groups.length === 1 ? 0.5 : g / (groups.length - 1);
+      if (narrow) {
+        cluster.cx = 0.24 + t * 0.52;
+        cluster.cy = 0.66 + Math.sin(t * Math.PI * 1.5) * 0.12;
+      } else {
+        cluster.cx = 0.56 + t * 0.34;
+        cluster.cy = 0.46 + Math.sin(t * Math.PI * 1.55 - 0.5) * 0.2;
+      }
+    }
+  };
+
+  const clusters = [];
+  for (let g = 0; g < groups.length; g += 1) {
+    const count = groups[g];
+    const cluster = {
+      cx: 0.5,
+      cy: 0.5,
+      // 团越大铺得越开（单位：画幅短边的比例）
+      spread: 0.1 + Math.sqrt(count) * 0.032,
+      count,
+      stars: [],
+    };
+    for (let i = 0; i < count; i += 1) {
+      const angle = rand() * Math.PI * 2;
+      const radius = Math.abs(gauss());
+      cluster.stars.push({
+        // 相对簇心的偏移（单位是 spread），布局变了位置自动跟着走
+        ox: Math.cos(angle) * radius,
+        oy: Math.sin(angle) * radius * 0.92,
+        // 少数亮星 + 多数小星
+        r: 1 + Math.pow(rand(), 2) * 1.8,
+        phase: rand() * Math.PI * 2,
+        speed: 0.16 + rand() * 0.22,
+        amp: 0.5 + rand() * 0.8,
+        flash: 0.68 + Math.pow(rand(), 2) * 0.32,
+      });
+    }
+    clusters.push(cluster);
+  }
 
   const resize = () => {
     const rect = host.getBoundingClientRect();
@@ -115,42 +116,89 @@
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    layout();
   };
 
-  // 指针位置（相对画布中心，用于避让），以及当前强度 0→1
   const pointer = { x: -9999, y: -9999, force: 0 };
   let targetForce = 0;
 
   const draw = (time) => {
     ctx.clearRect(0, 0, width, height);
-    ctx.globalCompositeOperation = 'source-over';
     const t = time / 1000;
 
-    for (let i = 0; i < count; i += 1) {
-      const p = points[i];
-      const drift = Math.sin(t * p.speed + p.phase) * p.amp;
-      const driftY = Math.cos(t * p.speed * 0.8 + p.phase) * p.amp * 0.8;
-      let x = p.x * width + drift;
-      let y = p.y * height + driftY;
-      let alpha = p.alpha;
+    // 第一层：星云底。每簇一团柔光，圆心就是该系列星团中心，
+    // 半径与亮度都随该簇星数增长。
+    for (const cluster of clusters) {
+      const cx = cluster.cx * width;
+      const cy = cluster.cy * height;
+      const radius = (cluster.spread * 2.4 + 0.1) * Math.min(width, height) * 1.15;
+      const breathe = 1 + Math.sin(t * 0.22 + cluster.cx * 6) * 0.05;
+      const strength = Math.min(0.24, 0.09 + cluster.count * 0.011);
+      const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius * breathe);
+      gradient.addColorStop(0, `rgba(${ink}, ${strength})`);
+      gradient.addColorStop(0.55, `rgba(${ink}, ${strength * 0.42})`);
+      gradient.addColorStop(1, `rgba(${ink}, 0)`);
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * breathe, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
-      if (pointer.force > 0.01 && !p.dust) {
-        const dx = x - pointer.x;
-        const dy = y - pointer.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist < 120 && dist > 0.001) {
-          const near = 1 - dist / 120;
-          const push = near * near * 6 * pointer.force;
-          x += (dx / dist) * push;
-          y += (dy / dist) * push;
-          alpha += near * 0.22 * pointer.force;
+    // 第二层：星。核心 + 光晕，相邻光晕重叠处自然更亮。
+    for (const cluster of clusters) {
+      for (const star of cluster.stars) {
+        const drift = Math.sin(t * star.speed + star.phase) * star.amp;
+        const driftY = Math.cos(t * star.speed * 0.85 + star.phase) * star.amp * 0.8;
+        // 簇内偏移按「画幅短边」缩放：手机和桌面看到的团大小比例一致，
+        // 不会因为画幅变窄把星团压成一点。
+        const unit = Math.min(width, height);
+        let x = cluster.cx * width + star.ox * cluster.spread * unit + drift;
+        let y = cluster.cy * height + star.oy * cluster.spread * unit + driftY;
+        let boost = 0;
+
+        if (pointer.force > 0.01) {
+          const dx = x - pointer.x;
+          const dy = y - pointer.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 130 && dist > 0.001) {
+            const near = 1 - dist / 130;
+            const push = near * near * 5 * pointer.force;
+            x += (dx / dist) * push;
+            y += (dy / dist) * push;
+            boost = near * pointer.force;
+          }
+        }
+
+        // 极慢的明暗呼吸，避免整片同时变亮变暗
+        const twinkle = 0.86 + Math.sin(t * 0.7 + star.phase * 2.3) * 0.14;
+        const alpha = Math.min(0.95, (star.flash * 0.78 + boost * 0.4) * twinkle);
+
+        // 小屏像素少，星点按画幅短边放大，保证 1px 的星不会缩成亚像素
+        const scale = Math.max(1, Math.min(1.9, Math.min(width, height) / 420));
+        const core = star.r * scale;
+        const halo = core * 5.2;
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, halo);
+        glow.addColorStop(0, `rgba(${ink}, ${alpha * 0.55})`);
+        glow.addColorStop(0.35, `rgba(${ink}, ${alpha * 0.16})`);
+        glow.addColorStop(1, `rgba(${ink}, 0)`);
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(x, y, halo, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `rgba(${ink}, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(x, y, core, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 指针附近的星给一点暖色高光，和站点强调色呼应
+        if (boost > 0.02) {
+          ctx.fillStyle = `rgba(${tint}, ${boost * 0.55})`;
+          ctx.beginPath();
+          ctx.arc(x, y, core * 1.35, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
-
-      ctx.beginPath();
-      ctx.arc(x, y, p.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${ink}, ${alpha})`;
-      ctx.fill();
     }
   };
 
@@ -159,14 +207,13 @@
   let visible = false;
 
   const frame = (time) => {
-    // 指针强度缓动到目标，避免移入移出时闪烁
     pointer.force += (targetForce - pointer.force) * 0.08;
     draw(time);
     if (running) raf = requestAnimationFrame(frame);
   };
 
   const start = () => {
-    if (running || reduce || !desktop.matches) return;
+    if (running || reduce) return;
     running = true;
     raf = requestAnimationFrame(frame);
   };
@@ -177,11 +224,6 @@
   };
 
   const sync = () => {
-    if (!desktop.matches) {
-      stop();
-      ctx.clearRect(0, 0, width, height);
-      return;
-    }
     if (visible && !document.hidden && !reduce) start();
     else stop();
     if (reduce) draw(0);
@@ -192,11 +234,10 @@
   draw(0);
 
   if (typeof ResizeObserver === 'function') {
-    const ro = new ResizeObserver(() => {
+    new ResizeObserver(() => {
       resize();
       draw(performance.now());
-    });
-    ro.observe(host);
+    }).observe(host);
   } else {
     window.addEventListener('resize', () => {
       resize();
@@ -218,14 +259,11 @@
 
   document.addEventListener('visibilitychange', sync);
 
-  // 主题切换后 ink 变了要跟；同时重画一帧静态图
+  // 主题切换后 ink/brand 变了要跟
   new MutationObserver(() => {
     readInk();
     if (!running) draw(performance.now());
-  }).observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ['data-theme'],
-  });
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   window.addEventListener(
     'pointermove',
@@ -246,7 +284,6 @@
     { passive: true },
   );
 
-  // 初始状态：桌面且在视口内才启动
   visible = host.getBoundingClientRect().top < window.innerHeight;
   sync();
 })();
