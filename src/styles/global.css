@@ -86,11 +86,14 @@
   --font-display: "Blog Serif", "Songti SC", "Noto Serif CJK SC", SimSun, serif;
   /* 等宽只用于数字/代码：系统 mono，不额外下载字体 */
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  /* 字号对比往参考站靠：首屏 69px vs 正文 14.8px ≈ 4.7:1，
-     行高压到 0.98。上限不再是「为了不折行」的妥协值 —— 折行交给
-     fit-line.js 按列宽缩放，这里只是显示字号的上界。 */
+  /* 字号对比往参考站靠：首屏 69px vs 正文 14.8px ≈ 4.7:1。
+     上限不再是「为了不折行」的妥协值 —— 折行交给 fit-line.js 按列宽缩放，
+     这里只是显示字号的上界。
+     行高 1.12 而不是 0.98：0.98 是拉丁展示字的值（小写字母只占字身框一半），
+     中文衬线字形几乎占满字身框，0.98 时两行墨迹只差 1px，几乎贴在一起；
+     1.12 把墨迹间距放到约 0.16em，两行才分得开。 */
   --fs-display: clamp(2.75rem, 5.6vw, 5rem);
-  --lh-display: 0.98;
+  --lh-display: 1.12;
   /* 字号阶梯 —— 首页只允许用这几档，避免 0.72/0.74/0.93/0.95 这种
      相互只差 1px、肉眼分不出的尺寸堆在一起。
        标签 0.7 · 副信息 0.78 · 小字 0.9 · 列表标题 1.06 · 大卡标题 1.3
