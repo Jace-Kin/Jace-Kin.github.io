@@ -383,10 +383,12 @@ p {
    换字体、改导航项时不会出现内容被挤出胶囊。 */
 @media (min-width: 1025px) {
   .site-nav.is-scrolled .site-nav__pill {
-    /* 下限 31.5rem（441px）≈ 现状内容宽，断点处不会跳变；
-       1280 起随视口增长，1920 封顶 40rem（560px）。
-       两端多出的空间由 justify-content: center 均分。 */
-    min-width: clamp(31.5rem, 36vw, 40rem);
+    /* 从 1025 断点起就线性增长，中途没有平台期：
+       1025 ≈ 441px、1280 ≈ 490、1440 ≈ 520、1600 ≈ 550、1920 ≈ 610。
+       内容宽约 440px，多出的部分由 justify-content: center 均分到两端。
+       用 calc 而不是分段 clamp —— 分段会在 1280/1600 处出现"留白先小后大"
+       的突变，读者滚动改窗口时能看出胶囊宽度几乎不变。 */
+    min-width: clamp(31.5rem, calc(17.7rem + 18.9vw), 43.6rem);
   }
 }
 
