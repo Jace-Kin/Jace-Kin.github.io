@@ -48,9 +48,13 @@
   let height = 0;
   let dpr = 1;
   let ink = '23, 24, 27';
-  let tint = '176, 83, 43';
-  // 星云雾色：亮色是暖琥珀、暗色是冷光雾，由主题变量给出（不是反相）
-  let haze = '196, 156, 112';
+  // 星云配色：雾色 + 星色都由主题变量给出。
+  // 星星永远是发光体 —— 亮色主题下星是暖白（在暖雾里亮起来），
+  // 不是把暗色的白星反过来变成墨点。
+  let haze = '178, 128, 76';
+  let starColor = '255, 251, 239';
+  // 雾的基础浓度由主题给出：亮色主题更厚，白星才透得出来
+  let hazeAlpha = 0.2;
 
   const readInk = () => {
     const root = getComputedStyle(document.documentElement);
@@ -58,13 +62,17 @@
     if (/^[0-9a-f]{6}$/i.test(hex)) {
       ink = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ');
     }
-    const brand = root.getPropertyValue('--brand').trim().replace('#', '');
-    if (/^[0-9a-f]{6}$/i.test(brand)) {
-      tint = [0, 2, 4].map((i) => parseInt(brand.slice(i, i + 2), 16)).join(', ');
-    }
     const hazeRaw = root.getPropertyValue('--nebula-haze').trim();
     if (/^\d+\s+\d+\s+\d+$/.test(hazeRaw)) {
       haze = hazeRaw.split(/\s+/).join(', ');
+    }
+    const starRaw = root.getPropertyValue('--nebula-star').trim();
+    if (/^\d+\s+\d+\s+\d+$/.test(starRaw)) {
+      starColor = starRaw.split(/\s+/).join(', ');
+    }
+    const alphaRaw = parseFloat(root.getPropertyValue('--nebula-haze-alpha'));
+    if (Number.isFinite(alphaRaw) && alphaRaw > 0) {
+      hazeAlpha = alphaRaw;
     }
   };
 
@@ -140,10 +148,11 @@
       const cx = cluster.cx * width;
       const cy = cluster.cy * height;
       const edge = Math.min(cx, width - cx, cy, height - cy);
-      const radius = Math.min((cluster.spread * 2.6 + 0.12) * unit * 1.1, edge * 1.15);
+      const radius = Math.min((cluster.spread * 2.0 + 0.1) * unit * 1.05, edge * 1.15);
       if (radius <= 4) continue;
       const breathe = 1 + Math.sin(t * 0.2 + cluster.cx * 6) * 0.06;
-      const strength = Math.min(0.22, 0.07 + cluster.count * 0.01);
+      // 浓度 = 主题基数 + 该簇篇数带来的增量（团越大越厚）
+      const strength = Math.min(0.32, hazeAlpha + cluster.count * 0.011);
       const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius * breathe);
       gradient.addColorStop(0, `rgba(${haze}, ${strength})`);
       gradient.addColorStop(0.5, `rgba(${haze}, ${strength * 0.42})`);
@@ -181,7 +190,7 @@
 
         // 极慢的明暗呼吸，避免整片同时变亮变暗
         const twinkle = 0.86 + Math.sin(t * 0.7 + star.phase * 2.3) * 0.14;
-        const alpha = Math.min(0.95, (star.flash * 0.78 + boost * 0.4) * twinkle);
+        const alpha = Math.min(0.98, (star.flash * 0.9 + boost * 0.4) * twinkle);
 
         // 小屏像素少，星点按画幅短边放大，保证 1px 的星不会缩成亚像素
         const scale = Math.max(1, Math.min(1.9, Math.min(width, height) / 420));
@@ -190,25 +199,25 @@
         // 雾感靠相邻星的光晕自然叠出来，不铺整块渐变底。
         const halo = core * 6;
         const glow = ctx.createRadialGradient(x, y, 0, x, y, halo);
-        glow.addColorStop(0, `rgba(${ink}, ${alpha * 0.34})`);
-        glow.addColorStop(0.3, `rgba(${ink}, ${alpha * 0.11})`);
-        glow.addColorStop(0.65, `rgba(${ink}, ${alpha * 0.035})`);
-        glow.addColorStop(1, `rgba(${ink}, 0)`);
+        glow.addColorStop(0, `rgba(${starColor}, ${alpha * 0.5})`);
+        glow.addColorStop(0.3, `rgba(${starColor}, ${alpha * 0.16})`);
+        glow.addColorStop(0.65, `rgba(${starColor}, ${alpha * 0.05})`);
+        glow.addColorStop(1, `rgba(${starColor}, 0)`);
         ctx.fillStyle = glow;
         ctx.beginPath();
         ctx.arc(x, y, halo, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = `rgba(${ink}, ${alpha})`;
+        ctx.fillStyle = `rgba(${starColor}, ${alpha})`;
         ctx.beginPath();
         ctx.arc(x, y, core, 0, Math.PI * 2);
         ctx.fill();
 
-        // 指针附近的星给一点暖色高光，和站点强调色呼应
+        // 指针附近的星轻微放大发亮（星色提亮，不描深色边）
         if (boost > 0.02) {
-          ctx.fillStyle = `rgba(${tint}, ${boost * 0.55})`;
+          ctx.fillStyle = `rgba(${starColor}, ${boost * 0.6})`;
           ctx.beginPath();
-          ctx.arc(x, y, core * 1.35, 0, Math.PI * 2);
+          ctx.arc(x, y, core * 1.5, 0, Math.PI * 2);
           ctx.fill();
         }
       }
