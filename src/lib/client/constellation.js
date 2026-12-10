@@ -152,11 +152,13 @@
       if (radius <= 4) continue;
       const breathe = 1 + Math.sin(t * 0.2 + cluster.cx * 6) * 0.06;
       // 浓度 = 主题基数 + 该簇篇数带来的增量（团越大越厚）
-      const strength = Math.min(0.32, hazeAlpha + cluster.count * 0.011);
+      const strength = Math.min(0.3, hazeAlpha + cluster.count * 0.011);
       const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius * breathe);
+      // 近高斯衰减：中段不要骤降，否则整团看起来像一块圆形光斑
       gradient.addColorStop(0, `rgba(${haze}, ${strength})`);
-      gradient.addColorStop(0.5, `rgba(${haze}, ${strength * 0.42})`);
-      gradient.addColorStop(0.82, `rgba(${haze}, ${strength * 0.08})`);
+      gradient.addColorStop(0.28, `rgba(${haze}, ${strength * 0.72})`);
+      gradient.addColorStop(0.55, `rgba(${haze}, ${strength * 0.38})`);
+      gradient.addColorStop(0.8, `rgba(${haze}, ${strength * 0.1})`);
       gradient.addColorStop(1, `rgba(${haze}, 0)`);
       ctx.fillStyle = gradient;
       ctx.beginPath();

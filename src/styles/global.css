@@ -87,10 +87,10 @@
      星空里星星永远是"发光体"，没有暗色星。所以亮色主题不是把暗色版
      反过来做，而是：暖琥珀的尘雾 + 暖白色的星 —— 星在雾里亮起来，
      像灯光透过薄纱。 */
-  --nebula-haze: 178 128 76;
+  --nebula-haze: 186 143 100;
   /* 雾的基础浓度：亮色主题要更厚一些，白星才有对比可依
      （纸上能用的最亮值就是纸本身，星只能靠"雾更暗"来发亮）。 */
-  --nebula-haze-alpha: 0.13;
+  --nebula-haze-alpha: 0.12;
   --nebula-star: 255 251 239;
   --font-display: "Blog Serif", "Songti SC", "Noto Serif CJK SC", SimSun, serif;
   /* 等宽只用于数字/代码：系统 mono，不额外下载字体 */
