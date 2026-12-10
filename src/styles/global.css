@@ -704,6 +704,7 @@ p {
 /* Intro occupies 7 columns, a quiet "now" ledger sits in 9–12, and the picks
    span the full width underneath. Below 1024px it collapses to one column. */
 .hero {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   column-gap: clamp(0.75rem, 1.8vw, 1.5rem);
@@ -711,6 +712,29 @@ p {
   align-items: start;
   margin-bottom: 4.5rem;
   padding-top: 0.75rem;
+}
+
+/* 首屏星座：占右半区（第 8–12 列），与左栏标题同一行。
+   纯装饰 —— 关掉指针事件，不挡标题和链接的点击。 */
+.hero__field {
+  position: relative;
+  grid-column: 8 / -1;
+  grid-row: 1;
+  align-self: stretch;
+  min-height: 20rem;
+  pointer-events: none;
+}
+
+.hero__field canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 1024px) {
+  .hero__field {
+    display: none;
+  }
 }
 
 .hero__intro {
@@ -721,15 +745,26 @@ p {
   min-width: 0;
 }
 
+/* 站点近况：横跨整行的一条细带状「拜辞」。
+   原先它是右侧 9–12 列的竖栏，占掉了首屏右半 —— 而那块现在留给星座。
+   四项信息压成一行，既保住「最近更新 / 正在做」，又不再和标题抢版面。 */
 .hero__now {
-  grid-column: 9 / -1;
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 1.4rem;
   min-width: 0;
-  /* 与左栏「文案」对齐，而不是与头像对齐：
-     头像块高 4.5rem + 下边距 1.1rem = 5.6rem，正好是 eyebrow 的起点；
-     再减去本身上内边距 0.9rem，顶线就落在文案第一行上。 */
-  margin-top: calc(4.5rem + 1.1rem - 0.9rem);
-  padding-top: 0.9rem;
+  padding-top: 0.85rem;
   border-top: 1px solid var(--hairline);
+}
+
+.now__updated {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.45rem;
+  margin-top: 0;
 }
 
 .hero__avatar {
@@ -834,13 +869,6 @@ p {
   letter-spacing: 0.2em;
 }
 
-.now__updated {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  margin-top: 0.7rem;
-}
-
 /* Data stays in the sans: the serif period is a CJK glyph with a wide
    sidebearing, which turns "2026.12.06" into "2026. 12. 06". */
 .now__updated time {
@@ -858,18 +886,20 @@ p {
 }
 
 .now__stats {
-  display: grid;
-  gap: 0.55rem;
-  margin: 1.35rem 0 0;
+  display: flex;
+  gap: 1.25rem;
+  margin: 0;
 }
 
 .now__stats > div {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-bottom: 0.55rem;
-  border-bottom: 1px solid var(--hairline);
+  gap: 0.4rem;
+}
+
+.now__stats > div + div {
+  padding-left: 1.25rem;
+  border-left: 1px solid var(--hairline);
 }
 
 .now__stats dt {
@@ -4163,42 +4193,6 @@ button.icon-button:focus-visible {
     grid-column: 1 / -1;
   }
 
-  .hero__now {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.4rem 1.4rem;
-    /* 单栏的 NOW 是横向条，不需要对齐左栏文案 */
-    margin-top: 0;
-  }
-
-  .now__updated {
-    flex-direction: row;
-    align-items: baseline;
-    gap: 0.45rem;
-    margin-top: 0;
-  }
-
-  .now__stats {
-    display: flex;
-    gap: 1.25rem;
-    margin: 0;
-  }
-
-  .now__stats > div {
-    gap: 0.4rem;
-    padding-bottom: 0;
-    border-bottom: 0;
-  }
-
-  .now__stats > div + div {
-    padding-left: 1.25rem;
-    border-left: 1px solid var(--hairline);
-  }
-
-  .now__doing {
-    margin-top: 0;
-  }
 }
 
 @media (max-width: 860px) {

@@ -19,6 +19,7 @@ import imageMarkSource from '../lib/client/image-mark.js?raw';
 import pageControllerSource from '../lib/client/page-controller.js?raw';
 import revealSource from '../lib/client/reveal.js?raw';
 import fitLineSource from '../lib/client/fit-line.js?raw';
+import constellationSource from '../lib/client/constellation.js?raw';
 import searchHotkeysSource from '../lib/client/search-hotkeys.js?raw';
 import swSweepSource from '../lib/client/sw-sweep.js?raw';
 
@@ -33,7 +34,7 @@ interface Props {
   // 每页 43KB、占 HTML 一半 —— 列表页里的评论框（10KB）和图集轮播
   // （11KB）是纯死代码。这些脚本每个都以 querySelector 守卫开头，
   // 找不到目标就 return，所以按需加载不会引入任何报错风险。
-  uses?: Array<'article' | 'comments' | 'gallery' | 'share' | 'qr' | 'search' | 'fit'>;
+  uses?: Array<'article' | 'comments' | 'gallery' | 'share' | 'qr' | 'search' | 'fit' | 'field'>;
 }
 
 const {
@@ -53,6 +54,7 @@ const need = new Set(uses);
 const withArticle = need.has('article');
 const withSearch = need.has('search');
 const withFitLine = need.has('fit');
+const withField = need.has('field');
 
 const pageTitle = title === site.name ? title : `${title} - ${site.name}`;
 const canonicalUrl = absoluteUrl(Astro.url.pathname);
@@ -198,6 +200,7 @@ const routeMotion = {
         每个脚本都有 querySelector 守卫，按需注入不会带来额外风险。 */}
     <script is:inline data-astro-rerun set:html={revealSource} />
     {withFitLine && <script is:inline data-astro-rerun set:html={fitLineSource} />}
+    {withField && <script is:inline data-astro-rerun set:html={constellationSource} />}
     <script is:inline data-astro-rerun set:html={magneticSource} />
     <script is:inline data-astro-rerun set:html={cursorSource} />
     <script is:inline data-astro-rerun set:html={imageMarkSource} />

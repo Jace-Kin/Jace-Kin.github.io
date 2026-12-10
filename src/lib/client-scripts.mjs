@@ -20,6 +20,7 @@ export const themeBootstrapSource = read('theme-bootstrap.js');
 export const inlineScriptSources = [
   read('reveal.js'),
   read('fit-line.js'),
+  read('constellation.js'),
   read('magnetic.js'),
   read('cursor.js'),
   read('image-mark.js'),

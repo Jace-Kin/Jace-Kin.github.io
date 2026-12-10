@@ -15,6 +15,7 @@ import {
 } from '../lib/posts';
 import siteConfig from '../data/site.config.json';
 import WorkCover from '../components/WorkCover.astro';
+import { getSeriesIndex } from '../lib/series';
 
 const posts = sortPosts(await getCollection('posts'));
 const featuredPosts = posts.filter((post) => (post.data.sticky ?? 0) > 0);
@@ -111,6 +112,14 @@ const workPicks: Pick[] = workEntries.map((entry) => ({
 // 再补最新文章填满 5 个位置。
 const mergedPicks = [...workPicks, ...postPicks].sort((a, b) => b.weight - a.weight);
 
+// 首屏星座：每篇文章一个点，按系列聚簇（未归类的一组散点）。
+// 只传计数，坐标由脚本按固定种子生成 —— 布局在每次加载时一致。
+const seriesField = getSeriesIndex(posts);
+const fieldGroups = [
+  ...seriesField.map((entry) => entry.posts.length),
+  posts.length - seriesField.reduce((sum, entry) => sum + entry.posts.length, 0),
+].filter((n) => n > 0);
+
 const heroPicks: Pick[] = [
   ...mergedPicks,
   ...latestPosts
@@ -138,7 +147,7 @@ const coverHue = (value: string) => {
 
 ---
 
-<BaseLayout title={site.name} description={site.description} pageClass="home-page" uses={['fit']}>
+<BaseLayout title={site.name} description={site.description} pageClass="home-page" uses={['fit', 'field']}>
   <section class="hero">
     <div class="hero__intro" data-fit-room>
       <img
@@ -168,6 +177,11 @@ const coverHue = (value: string) => {
         </a>
         <SocialLinks items={siteConfig.social} class="hero__social" />
       </div>
+    </div>
+
+    {/* 首屏星座：每点一篇文章，按系列聚成簇。纯装饰，语义信息在下方 NOW 栏。 */}
+    <div class="hero__field" data-field={JSON.stringify(fieldGroups)} aria-hidden="true">
+      <canvas></canvas>
     </div>
 
     <aside class="hero__now" aria-label="站点近况">
