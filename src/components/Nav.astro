@@ -299,7 +299,7 @@ const isCurrent = (href: string) =>
     );
 
     type Box = {
-      width: number; marginTop: number;
+      width: number; marginTop: number; gap: number;
       paddingTop: number; paddingRight: number; paddingBottom: number; paddingLeft: number;
       radius: number;
     };
@@ -309,6 +309,9 @@ const isCurrent = (href: string) =>
       return {
         width: el.getBoundingClientRect().width,
         marginTop: parseFloat(cs.marginTop),
+        // 宽屏下项间距随视口变宽，必须一起动画：只动宽度不动 gap，
+        // 标签会在形变第一帧先弹开，再被收窄的胶囊挤回去。
+        gap: parseFloat(cs.columnGap) || 0,
         paddingTop: parseFloat(cs.paddingTop),
         paddingRight: parseFloat(cs.paddingRight),
         paddingBottom: parseFloat(cs.paddingBottom),
@@ -320,6 +323,7 @@ const isCurrent = (href: string) =>
     const frameOf = (b: Box): Keyframe => ({
       width: `${b.width}px`,
       marginTop: `${b.marginTop}px`,
+      gap: `${b.gap}px`,
       paddingTop: `${b.paddingTop}px`,
       paddingRight: `${b.paddingRight}px`,
       paddingBottom: `${b.paddingBottom}px`,
