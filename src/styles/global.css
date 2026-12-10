@@ -4402,6 +4402,13 @@ button.icon-button:focus-visible {
     width: 1.85rem;
     height: 1.85rem;
   }
+
+  /* 窄屏胶囊左右各留 0.9rem：内容只有约 322px，原来 0.3rem 的内边距
+     让文字几乎贴着圆角。左右对称加宽不影响居中内容的位置，
+     形变仍为零位移。340 以下那一档会覆盖回 0.6rem（宽度锁 100%）。 */
+  .site-nav.is-scrolled .site-nav__pill {
+    padding-inline: 0.9rem;
+  }
 }
 
 /* 320px 及以下（iPhone SE 一代等）：压缩后仍需 321px，放不下。
