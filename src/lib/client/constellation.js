@@ -126,24 +126,6 @@
     ctx.clearRect(0, 0, width, height);
     const t = time / 1000;
 
-    // 第一层：星云底。每簇一团柔光，圆心就是该系列星团中心，
-    // 半径与亮度都随该簇星数增长。
-    for (const cluster of clusters) {
-      const cx = cluster.cx * width;
-      const cy = cluster.cy * height;
-      const radius = (cluster.spread * 2.4 + 0.1) * Math.min(width, height) * 1.15;
-      const breathe = 1 + Math.sin(t * 0.22 + cluster.cx * 6) * 0.05;
-      const strength = Math.min(0.24, 0.09 + cluster.count * 0.011);
-      const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius * breathe);
-      gradient.addColorStop(0, `rgba(${ink}, ${strength})`);
-      gradient.addColorStop(0.55, `rgba(${ink}, ${strength * 0.42})`);
-      gradient.addColorStop(1, `rgba(${ink}, 0)`);
-      ctx.fillStyle = gradient;
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius * breathe, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
     // 第二层：星。核心 + 光晕，相邻光晕重叠处自然更亮。
     for (const cluster of clusters) {
       for (const star of cluster.stars) {
@@ -176,10 +158,13 @@
         // 小屏像素少，星点按画幅短边放大，保证 1px 的星不会缩成亚像素
         const scale = Math.max(1, Math.min(1.9, Math.min(width, height) / 420));
         const core = star.r * scale;
-        const halo = core * 5.2;
+        // 光晕 6 倍：再大核心就被糊成一团雾，星点失去"点"的形状；
+        // 雾感靠相邻星的光晕自然叠出来，不铺整块渐变底。
+        const halo = core * 6;
         const glow = ctx.createRadialGradient(x, y, 0, x, y, halo);
-        glow.addColorStop(0, `rgba(${ink}, ${alpha * 0.55})`);
-        glow.addColorStop(0.35, `rgba(${ink}, ${alpha * 0.16})`);
+        glow.addColorStop(0, `rgba(${ink}, ${alpha * 0.34})`);
+        glow.addColorStop(0.3, `rgba(${ink}, ${alpha * 0.11})`);
+        glow.addColorStop(0.65, `rgba(${ink}, ${alpha * 0.035})`);
         glow.addColorStop(1, `rgba(${ink}, 0)`);
         ctx.fillStyle = glow;
         ctx.beginPath();
