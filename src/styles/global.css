@@ -83,6 +83,10 @@
   /* Display typography — masthead only. Root is 14px, so 4.5rem ≈ 63px.
      --ink sits one step below --text so the serif keeps its weight on paper. */
   --ink: #17181b;
+  /* 星云雾色（rgb 三元组，供 canvas 读取）。
+     亮色主题不是"深色星云"——纸上不能压一团墨云，所以用暖琥珀雾，
+     比纸底深一点点，像阳光下的浮尘。 */
+  --nebula-haze: 196 156 112;
   --font-display: "Blog Serif", "Songti SC", "Noto Serif CJK SC", SimSun, serif;
   /* 等宽只用于数字/代码：系统 mono，不额外下载字体 */
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
@@ -158,6 +162,9 @@ html[data-theme="dark"] {
     inset 0 -1px 1px rgba(255, 255, 255, 0.05),
     inset 0 0 18px rgba(255, 255, 255, 0.05);
   --ink: #f3f4f7;
+  /* 暗色主题用冷调光雾：深底上是一层冷白星云，和亮色的暖尘区分开，
+     不是把同一个颜色反过来用。 */
+  --nebula-haze: 150 176 214;
 }
 
 * {

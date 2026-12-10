@@ -49,6 +49,8 @@
   let dpr = 1;
   let ink = '23, 24, 27';
   let tint = '176, 83, 43';
+  // 星云雾色：亮色是暖琥珀、暗色是冷光雾，由主题变量给出（不是反相）
+  let haze = '196, 156, 112';
 
   const readInk = () => {
     const root = getComputedStyle(document.documentElement);
@@ -59,6 +61,10 @@
     const brand = root.getPropertyValue('--brand').trim().replace('#', '');
     if (/^[0-9a-f]{6}$/i.test(brand)) {
       tint = [0, 2, 4].map((i) => parseInt(brand.slice(i, i + 2), 16)).join(', ');
+    }
+    const hazeRaw = root.getPropertyValue('--nebula-haze').trim();
+    if (/^\d+\s+\d+\s+\d+$/.test(hazeRaw)) {
+      haze = hazeRaw.split(/\s+/).join(', ');
     }
   };
 
@@ -125,6 +131,29 @@
   const draw = (time) => {
     ctx.clearRect(0, 0, width, height);
     const t = time / 1000;
+    const unit = Math.min(width, height);
+
+    // 第一层：星云底。每个系列一团柔光，圆心就是该簇星团的中心，
+    // 亮度随篇数增长。半径夹在「到画布边缘的距离」之内 —— 超过边界
+    // 会被画布硬裁出一条直边，整块变成灰矩形（上一版就是这样翻车的）。
+    for (const cluster of clusters) {
+      const cx = cluster.cx * width;
+      const cy = cluster.cy * height;
+      const edge = Math.min(cx, width - cx, cy, height - cy);
+      const radius = Math.min((cluster.spread * 2.6 + 0.12) * unit * 1.1, edge * 1.15);
+      if (radius <= 4) continue;
+      const breathe = 1 + Math.sin(t * 0.2 + cluster.cx * 6) * 0.06;
+      const strength = Math.min(0.22, 0.07 + cluster.count * 0.01);
+      const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius * breathe);
+      gradient.addColorStop(0, `rgba(${haze}, ${strength})`);
+      gradient.addColorStop(0.5, `rgba(${haze}, ${strength * 0.42})`);
+      gradient.addColorStop(0.82, `rgba(${haze}, ${strength * 0.08})`);
+      gradient.addColorStop(1, `rgba(${haze}, 0)`);
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * breathe, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // 第二层：星。核心 + 光晕，相邻光晕重叠处自然更亮。
     for (const cluster of clusters) {
@@ -133,7 +162,6 @@
         const driftY = Math.cos(t * star.speed * 0.85 + star.phase) * star.amp * 0.8;
         // 簇内偏移按「画幅短边」缩放：手机和桌面看到的团大小比例一致，
         // 不会因为画幅变窄把星团压成一点。
-        const unit = Math.min(width, height);
         let x = cluster.cx * width + star.ox * cluster.spread * unit + drift;
         let y = cluster.cy * height + star.oy * cluster.spread * unit + driftY;
         let boost = 0;
