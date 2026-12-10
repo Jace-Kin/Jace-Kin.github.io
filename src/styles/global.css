@@ -696,6 +696,10 @@ p {
 .hero__now {
   grid-column: 9 / -1;
   min-width: 0;
+  /* 与左栏「文案」对齐，而不是与头像对齐：
+     头像块高 4.5rem + 下边距 1.1rem = 5.6rem，正好是 eyebrow 的起点；
+     再减去本身上内边距 0.9rem，顶线就落在文案第一行上。 */
+  margin-top: calc(4.5rem + 1.1rem - 0.9rem);
   padding-top: 0.9rem;
   border-top: 1px solid var(--hairline);
 }
@@ -4136,6 +4140,8 @@ button.icon-button:focus-visible {
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0.4rem 1.4rem;
+    /* 单栏的 NOW 是横向条，不需要对齐左栏文案 */
+    margin-top: 0;
   }
 
   .now__updated {
