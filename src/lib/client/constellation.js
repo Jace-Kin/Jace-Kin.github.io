@@ -279,6 +279,7 @@
   let starLightCtx = null;
   let glUniforms = null;
   let glScale = 0.5;
+  let glChecked = false;
 
   const VERT = `attribute vec2 aPos;
 void main() {
@@ -301,7 +302,9 @@ uniform sampler2D uColors;
 uniform sampler2D uStarLight;
 
 float hash21(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+  p = fract(p * vec2(443.897, 441.423));
+  p += dot(p, p.yx + 19.19);
+  return fract((p.x + p.y) * p.x);
 }
 
 float vnoise(vec2 p) {
@@ -598,8 +601,10 @@ void main() {
     gl.uniform2f(glUniforms.shift, camera.yaw * 0.12, -camera.pitch * 0.12);
     gl.uniform1f(glUniforms.rot, camera.yaw * 0.18);
     gl.uniform1f(glUniforms.count, active);
-    gl.uniform1f(glUniforms.alpha, isDark ? 0.88 : 0.62);
-    gl.uniform1f(glUniforms.sat, isDark ? 1.2 : 1.3);
+    // 手机亮色纸白更亮、屏幕更小，星云会被吞掉：单独提浓度/饱和
+    const mobile = window.innerWidth <= 1024;
+    gl.uniform1f(glUniforms.alpha, isDark ? (mobile ? 0.95 : 0.88) : (mobile ? 0.92 : 0.62));
+    gl.uniform1f(glUniforms.sat, isDark ? 1.2 : (mobile ? 1.55 : 1.3));
     gl.uniform1f(glUniforms.bright, 1.0);
 
 
@@ -885,6 +890,36 @@ void main() {
     }
   };
 
+  // 首帧后检查 WebGL 是否真的画出了东西：部分手机 GPU 会「编译通过但输出全透明」。
+  // 空白就切回 2D 回落；正常则标记 ready，隐藏 CSS 静态星云兜底。
+  const checkGlOutput = () => {
+    if (!gl || glChecked) return;
+    glChecked = true;
+    try {
+      const w = cloudCanvas.width;
+      const h = cloudCanvas.height;
+      gl.finish();
+      const pixels = new Uint8Array(w * h * 4);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      let maxAlpha = 0;
+      for (let i = 3; i < pixels.length; i += 16) {
+        if (pixels[i] > maxAlpha) maxAlpha = pixels[i];
+      }
+      if (maxAlpha < 8) {
+        // 输出空白：停用 WebGL，改走 Canvas 2D 画法
+        gl = null;
+        resize();
+        draw(performance.now());
+      }
+    } catch {
+      gl = null;
+      resize();
+      draw(performance.now());
+    }
+    document.documentElement.dataset.nebulaReady = 'true';
+    document.documentElement.dataset.nebulaMode = gl ? 'gl' : '2d';
+  };
+
   const draw = (time) => {
     const t = time / 1000;
     // 相机缓动与闲置呼吸；拖拽中直接跟手，不被缓动拉回
@@ -901,6 +936,7 @@ void main() {
     }
 
     if (!gl) {
+      document.documentElement.dataset.nebulaMode = '2d';
       ctx.clearRect(0, 0, width, height);
       drawClouds2D(t);
       drawCores2D(t);
@@ -909,6 +945,7 @@ void main() {
     } else {
       drawGl(t);
       drawStars(t);
+      checkGlOutput();
     }
   };
 

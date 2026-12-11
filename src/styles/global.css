@@ -769,6 +769,48 @@ body.nebula-dragging * {
   cursor: grabbing;
 }
 
+.hero__field::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  /* 首帧/WebGL 失败时的静态星云兜底；真正渲染成功后淡出 */
+  background:
+    radial-gradient(42% 34% at 50% 58%, rgba(92, 128, 178, 0.5), rgba(92, 128, 178, 0) 72%),
+    radial-gradient(34% 28% at 44% 48%, rgba(78, 152, 152, 0.38), rgba(78, 152, 152, 0) 74%),
+    radial-gradient(30% 24% at 58% 70%, rgba(176, 110, 156, 0.3), rgba(176, 110, 156, 0) 76%);
+  opacity: 1;
+  transition: opacity 0.45s ease;
+}
+
+html[data-theme="light"] .hero__field::before {
+  background:
+    radial-gradient(42% 34% at 50% 58%, rgba(143, 166, 196, 0.36), rgba(143, 166, 196, 0) 72%),
+    radial-gradient(34% 28% at 44% 48%, rgba(143, 184, 178, 0.28), rgba(143, 184, 178, 0) 74%),
+    radial-gradient(30% 24% at 58% 70%, rgba(199, 154, 164, 0.22), rgba(199, 154, 164, 0) 76%);
+}
+
+@media (min-width: 1025px) {
+  .hero__field::before {
+    background:
+      radial-gradient(34% 30% at 72% 44%, rgba(92, 128, 178, 0.5), rgba(92, 128, 178, 0) 72%),
+      radial-gradient(28% 24% at 64% 40%, rgba(78, 152, 152, 0.36), rgba(78, 152, 152, 0) 74%),
+      radial-gradient(26% 22% at 80% 56%, rgba(176, 110, 156, 0.28), rgba(176, 110, 156, 0) 76%);
+  }
+
+  html[data-theme="light"] .hero__field::before {
+    background:
+      radial-gradient(34% 30% at 72% 44%, rgba(143, 166, 196, 0.34), rgba(143, 166, 196, 0) 72%),
+      radial-gradient(28% 24% at 64% 40%, rgba(143, 184, 178, 0.26), rgba(143, 184, 178, 0) 74%),
+      radial-gradient(26% 22% at 80% 56%, rgba(199, 154, 164, 0.2), rgba(199, 154, 164, 0) 76%);
+  }
+}
+
+html[data-nebula-ready="true"] .hero__field::before {
+  opacity: 0;
+}
+
 .hero__field canvas {
   position: absolute;
   inset: 0;
