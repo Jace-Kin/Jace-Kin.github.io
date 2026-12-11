@@ -389,7 +389,8 @@ void main() {
   col = mix(col, cCore, coreZone * (0.3 + 0.12 * uTheme));
   col *= 0.78 + detail * 0.44;
   float alpha = smoothstep(0.03, 0.82, dens);
-  alpha *= 0.42 + detail * 1.05;
+  // 亮色放缓高频起伏，避免纸上出现粉尘颗粒；暗色保留强对比
+  alpha *= mix(0.72 + detail * 0.5, 0.42 + detail * 1.05, uTheme);
   alpha = clamp(alpha + coreZone * 0.03, 0.0, 1.0);
 
   float lane = smoothstep(0.5, 0.8, n2) * clamp(dens * 3.0, 0.0, 1.0);
@@ -576,8 +577,8 @@ void main() {
     gl.uniform2f(glUniforms.shift, camera.yaw * 0.12, -camera.pitch * 0.12);
     gl.uniform1f(glUniforms.rot, camera.yaw * 0.18);
     gl.uniform1f(glUniforms.count, active);
-    gl.uniform1f(glUniforms.alpha, isDark ? 0.88 : 0.7);
-    gl.uniform1f(glUniforms.sat, isDark ? 1.08 : 1.24);
+    gl.uniform1f(glUniforms.alpha, isDark ? 0.88 : 0.62);
+    gl.uniform1f(glUniforms.sat, isDark ? 1.15 : 1.3);
     gl.uniform1f(glUniforms.bright, 1.0);
 
 
