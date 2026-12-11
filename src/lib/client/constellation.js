@@ -123,7 +123,7 @@
         // 第二大的在中部，其余均匀铺开 —— 上半屏不再只剩小团。
         const yT = (r * 0.61803398875) % 1;
         cluster.cx = 0.5 + Math.cos(angle) * rad * 0.27;
-        cluster.cy = 0.16 + yT * 0.58;
+        cluster.cy = 0.08 + yT * 0.66;
       } else {
         cluster.cx = 0.32 + t * 0.56;
         cluster.cy = 0.46 + (i % 2 ? 0.15 : -0.13) + Math.sin(t * Math.PI * 1.4 - 0.4) * 0.05;
