@@ -366,21 +366,22 @@ void main() {
   vec3 cRose = texture2D(uColors, vec2(0.21875, 0.5)).rgb;
   vec3 cCore = texture2D(uColors, vec2(0.28125, 0.5)).rgb;
 
-  float zone = smoothstep(0.34, 0.66, fbm(q * 1.3 + vec2(7.3, 2.1)));
-  vec3 col = mix(cBlue, cTeal, zone);
-  // 玫瑰用独立的中频噪声成片出现（不与蓝/青同一套场），
-  // 才真的能在蓝青之间看到粉色块，而不是单色渐变。
-  float roseField = fbm(q * 1.65 + vec2(4.1, 9.7));
-  float roseMask = smoothstep(0.43, 0.56, roseField);
-  col = mix(col, cRose, roseMask * 0.78);
-  // 金：只在 detail 的高频尖峰出现，面积极小
-  col = mix(col, cGold, smoothstep(0.68, 0.8, detail) * 0.2);
+  // 只保留三个色相，且都是低频、成片的区域，不再用小碎块拼色：
+  // 蓝与青互相过渡，玫瑰占其中一片，紫色只是两者混合的过渡。
+  float zone = smoothstep(0.52, 0.64, fbm(q * 0.9 + vec2(7.3, 2.1)));
+  vec3 col = mix(cBlue, cTeal, zone * 0.85);
+  float roseField = fbm(q * 1.05 + vec2(4.1, 9.7));
+  float roseMask = smoothstep(0.47, 0.57, roseField);
+  col = mix(col, cRose, roseMask * 0.85);
+  col = mix(col, cGold, smoothstep(0.8, 0.9, detail) * 0.1);
 
   // 中心冷白核：只做很轻的一层，不形成明显的球
   float coreZone = smoothstep(0.6, 1.6, core);
   col = mix(col, cCore, coreZone * (0.3 + 0.12 * uTheme));
   col *= 0.78 + detail * 0.44;
-  float alpha = smoothstep(0.02, 0.72, dens) + coreZone * 0.03;
+  float alpha = smoothstep(0.03, 0.82, dens);
+  alpha *= 0.42 + detail * 1.05;
+  alpha = clamp(alpha + coreZone * 0.03, 0.0, 1.0);
 
   float lane = smoothstep(0.5, 0.8, n2) * clamp(dens * 3.0, 0.0, 1.0);
   float laneCol = mix(0.1, 0.52, uTheme);
@@ -566,8 +567,8 @@ void main() {
     gl.uniform2f(glUniforms.shift, camera.yaw * 0.12, -camera.pitch * 0.12);
     gl.uniform1f(glUniforms.rot, camera.yaw * 0.18);
     gl.uniform1f(glUniforms.count, active);
-    gl.uniform1f(glUniforms.alpha, isDark ? 0.95 : 0.95);
-    gl.uniform1f(glUniforms.sat, isDark ? 1.02 : 1.45);
+    gl.uniform1f(glUniforms.alpha, isDark ? 0.88 : 0.7);
+    gl.uniform1f(glUniforms.sat, isDark ? 1.08 : 1.24);
     gl.uniform1f(glUniforms.bright, 1.0);
 
 
