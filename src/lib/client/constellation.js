@@ -125,7 +125,7 @@
       rot: rand() * Math.PI * 2,
       stars: [],
       lobes: [],
-      filaments: [],
+      dust: [],
       lanes: [],
     };
 
@@ -143,29 +143,32 @@
       });
     }
 
-    // 丝状结构：弧线控制点都在 spread 单位内，绘制时再乘画幅。
-    for (let f = 0; f < 4; f += 1) {
-      cluster.filaments.push({
-        a0: rand() * Math.PI * 2,
-        arc: 0.6 + rand() * 1.1,
-        r0: 0.3 + rand() * 0.45,
-        r1: 0.35 + rand() * 0.5,
-        bulge: 0.9 + rand() * 0.5,
-        width: 0.9 + rand() * 1.1,
-        hue: 1 + Math.floor(rand() * 4),
+    // 尘埃纹理：围绕簇心的高斯散布小颗粒，给云团颗粒感。
+    // 不再画任何弧线 —— 上版的丝带会被看成「圆弧线」，像手绘线条而不是星云。
+    const dustCount = count >= 8 ? 46 : 22;
+    for (let d = 0; d < dustCount; d += 1) {
+      const angle = rand() * Math.PI * 2;
+      const radius = Math.sqrt(rand()) * (0.45 + rand() * 0.75);
+      cluster.dust.push({
+        ox: Math.cos(angle) * radius,
+        oy: Math.sin(angle) * radius * 0.9,
+        size: 0.5 + Math.pow(rand(), 2) * 1.8,
+        alpha: 0.05 + rand() * 0.1,
+        hue: 1 + Math.floor(rand() * 5),
         phase: rand() * Math.PI * 2,
       });
     }
 
-    // 暗色主题的暗尘带：压在云上做吸收感，亮色不画。
-    for (let d = 0; d < 2; d += 1) {
+    // 暗色主题的暗尘带：只给大团一条，压在云上做吸收感。
+    // 太宽太浓会看成「波纹/网格」，所以后面绘制时分三层柔边、低不透明度。
+    if (count >= 8) {
       cluster.lanes.push({
         a0: rand() * Math.PI * 2,
-        arc: 0.8 + rand() * 1.2,
-        r0: 0.25 + rand() * 0.4,
-        r1: 0.3 + rand() * 0.45,
-        bulge: 0.8 + rand() * 0.5,
-        width: 6 + rand() * 10,
+        arc: 0.8 + rand() * 1.0,
+        r0: 0.2 + rand() * 0.3,
+        r1: 0.25 + rand() * 0.35,
+        bulge: 0.7 + rand() * 0.4,
+        width: 12 + rand() * 10,
       });
     }
 
@@ -211,16 +214,17 @@
     let local = palette.slice(1);
     let shift = cluster.hueShift;
     if (cluster.kind === 'works') {
-      // 作品：金色为主，珊瑚与淡金做边
+      // 作品：同一暖色系（金 / 珊瑚 / 沙），不和冷色混成灰褐
       local = [palette[1], palette[2], palette[0]];
       shift = 0;
     } else if (cluster.kind === 'code') {
-      // 开源：青蓝为主，雾蓝与青色做边
-      local = [palette[3], palette[5], palette[2]];
+      // 开源：同一冷色系（青 / 雾蓝 / 淡紫）
+      local = [palette[3], palette[5], palette[4]];
       shift = 0;
     } else if (cluster.kind === 'loose') {
-      // 未归类：雾蓝 + 金 + 紫，大团里也看得到暖色
-      local = [palette[5], palette[1], palette[4]];
+      // 未归类大团：统一冷调（雾蓝 / 淡紫 / 青绿），
+      // 暖冷混叠在纸上会变成土褐，看起来发脏
+      local = [palette[5], palette[4], palette[3]];
       shift = 0;
     }
     return local[(lobeHue + shift) % local.length];
@@ -229,7 +233,7 @@
   const starColorOf = (hue) => (isDark ? STAR_DARK : STAR_LIGHT)[hue % 4] ?? starTint;
 
   const drawClouds = (t) => {
-    ctx.globalCompositeOperation = isDark ? 'lighter' : 'multiply';
+    ctx.globalCompositeOperation = isDark ? 'lighter' : 'source-over';
     for (const cluster of clusters) {
       const spreadPx = cluster.spread * Math.min(width, height);
       // 团越大雾越厚；上限防止大团糊成一块
@@ -295,57 +299,80 @@
           Math.cos(a1) * lane.r1 * spreadPx,
           Math.sin(a1) * lane.r1 * spreadPx * 0.9,
         );
-        ctx.lineWidth = lane.width;
-        ctx.strokeStyle = 'rgba(8, 10, 16, 0.09)';
-        ctx.stroke();
+        for (const pass of [
+          { w: 2.4, a: 0.018 },
+          { w: 1.4, a: 0.024 },
+          { w: 1, a: 0.028 },
+        ]) {
+          ctx.lineWidth = lane.width * pass.w;
+          ctx.strokeStyle = `rgba(8, 10, 16, ${pass.a})`;
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }
   };
 
-  const drawFilaments = (t) => {
-    ctx.globalCompositeOperation = isDark ? 'lighter' : 'multiply';
-    const passes = [
-      { w: 9, a: 0.1 },
-      { w: 3.5, a: 0.22 },
-      { w: 1, a: 0.55 },
-    ];
+  // 亮核：大团中心提亮，像照片里恒星照亮的那团气体。
+  // 暗色用 additive 的白热光；亮色用 destination-out 把纸白提出来，
+  // 不是压深，所以不会给画面添脏。
+  const drawCores = (t) => {
+    for (const cluster of clusters) {
+      if (cluster.count < 4) continue;
+      const spreadPx = cluster.spread * Math.min(width, height);
+      const cx = cluster.cx * width;
+      const cy = cluster.cy * height;
+      const edge = Math.min(cx, width - cx, cy, height - cy);
+      const radius = Math.min(spreadPx * 0.5, edge / 1.3);
+      if (radius <= 12) continue;
+      const breathe = 1 + Math.sin(t * 0.12 + cluster.rot) * 0.06;
+      const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius * breathe);
+
+      if (isDark) {
+        ctx.globalCompositeOperation = 'lighter';
+        grad.addColorStop(0, 'rgba(255, 242, 226, 0.18)');
+        grad.addColorStop(0.32, 'rgba(255, 228, 206, 0.07)');
+        grad.addColorStop(0.7, 'rgba(255, 220, 198, 0.02)');
+        grad.addColorStop(1, 'rgba(255, 220, 198, 0)');
+      } else {
+        ctx.globalCompositeOperation = 'destination-out';
+        grad.addColorStop(0, 'rgba(0, 0, 0, 0.16)');
+        grad.addColorStop(0.4, 'rgba(0, 0, 0, 0.07)');
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      }
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * breathe, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  };
+
+  // 尘埃纹理：散点颗粒随云团一起缓慢公转，填补大团内部的层次。
+  // 没有描边路径，不会出现「圆弧线」。
+  const drawDust = (t) => {
+    ctx.globalCompositeOperation = isDark ? 'lighter' : 'source-over';
     for (const cluster of clusters) {
       const spreadPx = cluster.spread * Math.min(width, height);
       const cx = cluster.cx * width;
       const cy = cluster.cy * height;
-      const rot = t * 0.012 * cluster.dir + cluster.rot;
-      const filamentCount = window.innerWidth <= 1024 ? 3 : 4;
-      const baseAlpha = isDark ? 0.5 : 0.18;
+      const rot = t * 0.01 * cluster.dir + cluster.rot;
+      const cos = Math.cos(rot);
+      const sin = Math.sin(rot);
 
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(rot);
-      ctx.lineCap = 'round';
-      for (let f = 0; f < filamentCount; f += 1) {
-        const filament = cluster.filaments[f];
-        const a1 = filament.a0 + filament.arc;
-        const mid = (filament.a0 + a1) / 2;
-        const color = colorOf(cluster, filament.hue);
-        const alpha = baseAlpha * (0.7 + Math.sin(t * 0.4 + filament.phase) * 0.3);
+      for (const dust of cluster.dust) {
+        const dx = dust.ox * spreadPx;
+        const dy = dust.oy * spreadPx;
+        const x = cx + dx * cos - dy * sin;
+        const y = cy + dx * sin + dy * cos;
+        const twinkle = 0.7 + Math.sin(t * 0.5 + dust.phase) * 0.3;
+        const color = colorOf(cluster, dust.hue);
+        ctx.fillStyle = `rgba(${color}, ${dust.alpha * twinkle * (isDark ? 0.8 : 0.7)})`;
         ctx.beginPath();
-        ctx.moveTo(
-          Math.cos(filament.a0) * filament.r0 * spreadPx,
-          Math.sin(filament.a0) * filament.r0 * spreadPx * 0.9,
-        );
-        ctx.quadraticCurveTo(
-          Math.cos(mid) * filament.bulge * spreadPx,
-          Math.sin(mid) * filament.bulge * spreadPx * 0.9,
-          Math.cos(a1) * filament.r1 * spreadPx,
-          Math.sin(a1) * filament.r1 * spreadPx * 0.9,
-        );
-        for (const pass of passes) {
-          ctx.lineWidth = filament.width * pass.w;
-          ctx.strokeStyle = `rgba(${color}, ${alpha * pass.a})`;
-          ctx.stroke();
-        }
+        ctx.arc(x, y, dust.size, 0, Math.PI * 2);
+        ctx.fill();
       }
-      ctx.restore();
     }
     ctx.globalCompositeOperation = 'source-over';
   };
@@ -387,8 +414,8 @@
         const clearR = core * 3.6;
         ctx.globalCompositeOperation = 'destination-out';
         const clear = ctx.createRadialGradient(x, y, 0, x, y, clearR);
-        clear.addColorStop(0, 'rgba(0, 0, 0, 0.4)');
-        clear.addColorStop(0.45, 'rgba(0, 0, 0, 0.2)');
+        clear.addColorStop(0, `rgba(0, 0, 0, ${isDark ? 0.26 : 0.4})`);
+        clear.addColorStop(0.45, `rgba(0, 0, 0, ${isDark ? 0.12 : 0.2})`);
         clear.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = clear;
         ctx.beginPath();
@@ -444,8 +471,9 @@
     ctx.clearRect(0, 0, width, height);
     const t = time / 1000;
     drawClouds(t);
+    drawCores(t);
     drawLanes(t);
-    drawFilaments(t);
+    drawDust(t);
     drawStars(t);
   };
 

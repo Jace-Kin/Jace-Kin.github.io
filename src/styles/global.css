@@ -83,17 +83,16 @@
   /* Display typography — masthead only. Root is 14px, so 4.5rem ≈ 63px.
      --ink sits one step below --text so the serif keeps its weight on paper. */
   --ink: #17181b;
-  /* 星云配色（rgb 三元组，供 canvas 读取）。
-     亮色是"水彩星云"：纸上的多色晕染，不是把暗色版反过来做。
-     五色相在低透明度下叠加，像湿画法里颜料自然混开；
-     星是暖白发光点，靠云色衬托，不用墨色描边。 */
-  --nebula-base: 205 178 140;
-  --nebula-a: 214 178 118;
-  --nebula-b: 214 146 132;
-  --nebula-c: 132 170 154;
-  --nebula-d: 158 142 180;
-  --nebula-e: 138 166 196;
-  --nebula-cloud-alpha: 0.16;
+  /* 亮色是"水彩星云"：纸上的多色晕染，不是把暗色版反过来做。
+     五色相都保持在高明度、低饱和，叠加用 source-over —— 不让颜色
+     相乘变深，画面才不会发灰发脏；星是暖白发光点。 */
+  --nebula-base: 232 214 186;
+  --nebula-a: 238 208 154;
+  --nebula-b: 240 190 178;
+  --nebula-c: 186 210 194;
+  --nebula-d: 204 190 222;
+  --nebula-e: 184 204 226;
+  --nebula-cloud-alpha: 0.13;
   --nebula-star: 255 251 239;
   --font-display: "Blog Serif", "Songti SC", "Noto Serif CJK SC", SimSun, serif;
   /* 等宽只用于数字/代码：系统 mono，不额外下载字体 */
