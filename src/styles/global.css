@@ -84,13 +84,16 @@
      --ink sits one step below --text so the serif keeps its weight on paper. */
   --ink: #17181b;
   /* 星云配色（rgb 三元组，供 canvas 读取）。
-     星空里星星永远是"发光体"，没有暗色星。所以亮色主题不是把暗色版
-     反过来做，而是：暖琥珀的尘雾 + 暖白色的星 —— 星在雾里亮起来，
-     像灯光透过薄纱。 */
-  --nebula-haze: 186 143 100;
-  /* 雾的基础浓度：亮色主题要更厚一些，白星才有对比可依
-     （纸上能用的最亮值就是纸本身，星只能靠"雾更暗"来发亮）。 */
-  --nebula-haze-alpha: 0.12;
+     亮色是"水彩星云"：纸上的多色晕染，不是把暗色版反过来做。
+     五色相在低透明度下叠加，像湿画法里颜料自然混开；
+     星是暖白发光点，靠云色衬托，不用墨色描边。 */
+  --nebula-base: 205 178 140;
+  --nebula-a: 214 178 118;
+  --nebula-b: 214 146 132;
+  --nebula-c: 132 170 154;
+  --nebula-d: 158 142 180;
+  --nebula-e: 138 166 196;
+  --nebula-cloud-alpha: 0.16;
   --nebula-star: 255 251 239;
   --font-display: "Blog Serif", "Songti SC", "Noto Serif CJK SC", SimSun, serif;
   /* 等宽只用于数字/代码：系统 mono，不额外下载字体 */
@@ -167,9 +170,15 @@ html[data-theme="dark"] {
     inset 0 -1px 1px rgba(255, 255, 255, 0.05),
     inset 0 0 18px rgba(255, 255, 255, 0.05);
   --ink: #f3f4f7;
-  /* 暗色主题：冷调光雾 + 冷白星，和亮色的暖尘分属两套配色 */
-  --nebula-haze: 150 176 214;
-  --nebula-haze-alpha: 0.1;
+  /* 暗色是"深空照片"：玫瑰（H-alpha）、金（尘埃）、青（OIII）、紫、天蓝。
+     云瓣用 lighter 叠加，重叠处自然混出第三种颜色；星是冷白发光体。 */
+  --nebula-base: 88 108 148;
+  --nebula-a: 255 110 140;
+  --nebula-b: 246 193 119;
+  --nebula-c: 79 209 197;
+  --nebula-d: 139 124 246;
+  --nebula-e: 90 169 255;
+  --nebula-cloud-alpha: 0.22;
   --nebula-star: 236 242 253;
 }
 

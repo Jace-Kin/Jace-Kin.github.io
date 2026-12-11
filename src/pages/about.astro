@@ -13,27 +13,12 @@ const firstYear = posts.reduce((min, post) => {
 }, new Date().getFullYear());
 
 // ---- 开源项目：构建时从 GitHub API 自动同步 ----
-// 优先请求实时数据（5 秒超时）；API 不可达时回退到本地缓存
-// src/data/github-projects.json（用以下命令刷新缓存，将 <用户名> 换成 site.config.json 的 githubUser：
-// curl -s "https://api.github.com/users/<用户名>/repos?per_page=100" -o src/data/github-projects.json）
-interface GhRepo {
-  name: string;
-  description: string | null;
-  html_url: string;
-  stargazers_count: number;
-  language: string | null;
-  topics: string[];
-  fork: boolean;
-}
-
-import cachedRepos from '../data/github-projects.json';
+// 请求、超时与缓存回退都在 src/lib/github.ts（首页星云也用同一份数据）。
+import { githubUser, getOpenSourceRepos } from '../lib/github';
 import siteConfig from '../data/site.config.json';
 import starFillIcon from '@phosphor-icons/core/assets/fill/star-fill.svg?raw';
 
-const GITHUB_USER = String(siteConfig.githubUser ?? '').trim();
-// GitHub 用户名只允许字母数字和连字符，且不能以连字符开头/结尾（最长 39）。
-// 校验通不过就不发请求，直接用本地缓存，避免拼出畸形 URL。
-const hasValidGithubUser = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(GITHUB_USER);
+const GITHUB_USER = githubUser;
 
 // 项目名 → 博客文章链接（site.config.json 的 projectOverrides.article）；
 // 没有对应文章的项目不显示「笔记」按钮。
@@ -50,34 +35,7 @@ const iconByRepo: Record<string, string> = Object.fromEntries(
     .map(([name, v]) => [name, v.icon as string]),
 );
 
-const fetchGithubRepos = async (): Promise<GhRepo[]> => {
-  if (!hasValidGithubUser) return cachedRepos as GhRepo[];
-
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
-    const res = await fetch(
-      `https://api.github.com/users/${encodeURIComponent(GITHUB_USER)}/repos?per_page=100&sort=pushed&type=source`,
-      {
-        headers: {
-          'User-Agent': 'personal-blog/astro',
-          Accept: 'application/vnd.github+json',
-        },
-        signal: controller.signal,
-      },
-    );
-    clearTimeout(timer);
-    if (!res.ok) return cachedRepos as GhRepo[];
-    const repos = (await res.json()) as GhRepo[];
-    return repos.length ? repos : (cachedRepos as GhRepo[]);
-  } catch {
-    return cachedRepos as GhRepo[];
-  }
-};
-
-const githubRepos = (await fetchGithubRepos())
-  .filter((repo) => !repo.fork)
-  .sort((a, b) => b.stargazers_count - a.stargazers_count);
+const githubRepos = await getOpenSourceRepos();
 
 const openSourceItems = githubRepos.map((repo) => ({
   title: repo.name,

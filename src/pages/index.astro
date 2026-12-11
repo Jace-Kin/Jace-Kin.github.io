@@ -16,6 +16,7 @@ import {
 import siteConfig from '../data/site.config.json';
 import WorkCover from '../components/WorkCover.astro';
 import { getSeriesIndex } from '../lib/series';
+import { getOpenSourceRepos } from '../lib/github';
 
 const posts = sortPosts(await getCollection('posts'));
 const featuredPosts = posts.filter((post) => (post.data.sticky ?? 0) > 0);
@@ -112,13 +113,19 @@ const workPicks: Pick[] = workEntries.map((entry) => ({
 // 再补最新文章填满 5 个位置。
 const mergedPicks = [...workPicks, ...postPicks].sort((a, b) => b.weight - a.weight);
 
-// 首屏星座：每篇文章一个点，按系列聚簇（未归类的一组散点）。
-// 只传计数，坐标由脚本按固定种子生成 —— 布局在每次加载时一致。
+// 首屏星云：一篇文章 / 一个作品 / 一个开源项目各一颗星，
+// 文章按系列聚簇，作品与开源各自成团（专属色系），未归类一组散星。
+// 只传类型和计数，坐标与配色由脚本按固定种子生成 —— 每次加载一致。
 const seriesField = getSeriesIndex(posts);
+const looseCount =
+  posts.length - seriesField.reduce((sum, entry) => sum + entry.posts.length, 0);
+const openSourceRepos = await getOpenSourceRepos();
 const fieldGroups = [
-  ...seriesField.map((entry) => entry.posts.length),
-  posts.length - seriesField.reduce((sum, entry) => sum + entry.posts.length, 0),
-].filter((n) => n > 0);
+  ...seriesField.map((entry) => ({ kind: 'series', count: entry.posts.length })),
+  ...(looseCount > 0 ? [{ kind: 'loose', count: looseCount }] : []),
+  ...(allWorks.length > 0 ? [{ kind: 'works', count: allWorks.length }] : []),
+  ...(openSourceRepos.length > 0 ? [{ kind: 'code', count: openSourceRepos.length }] : []),
+].filter((group) => group.count > 0);
 
 const heroPicks: Pick[] = [
   ...mergedPicks,
