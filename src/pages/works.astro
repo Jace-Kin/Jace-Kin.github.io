@@ -89,7 +89,7 @@ const isExternal = (href) => /^https?:\/\//i.test(href);
                     <article class="work" data-work={entry.id}>
                       {work.cover ? (
                         <a class="work__cover" href={href} aria-label={work.title}>
-                          <WorkCover cover={work.cover} animated />
+                          <WorkCover cover={work.cover} animated={work.cover_animated ?? false} />
                         </a>
                       ) : (
                         <div class="work__cover work__cover--empty" aria-hidden="true">

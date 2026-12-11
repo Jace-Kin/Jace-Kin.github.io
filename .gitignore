@@ -22,4 +22,5 @@ pnpm-debug.log*
 
 # Local browser automation logs / design research scratch
 .playwright-mcp/
-design-references/
+# 只忽略仓库根目录下的本地研究副本，别误伤 public/works/design-references/
+/design-references/

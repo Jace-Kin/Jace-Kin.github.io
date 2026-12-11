@@ -10,6 +10,8 @@ tags:
   - 数据平台
   - 全栈
 cover: /works/industry-data-platform/cover.webp
+# 这张封面的几何与 work-cover-graph.json 绑定，可以叠图谱构建动画
+cover_animated: true
 highlights:
   - 四大模块：实时监测、产业洞察中心、行业-专业知识图谱、小易 AI 问答
   - 七维分析模型，给产业链做前瞻性洞察

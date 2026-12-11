@@ -68,7 +68,7 @@ const titleLines = (() => {
 //
 // 两边字段名不同、链接规则也不同（文章 /posts/<id>/，作品 /works/<id>/），
 // 模板里若逐处判断会很啰嗦且容易漏。这里统一归一成一个 pick 结构：
-//   { kind, href, title, desc, cover, meta, badge, weight }
+//   { kind, href, title, desc, cover, coverAnimated, meta, badge, weight }
 // 模板只认这个结构，不再关心来源是文章还是作品。
 type Pick = {
   kind: 'post' | 'work';
@@ -76,6 +76,8 @@ type Pick = {
   title: string;
   desc: string;
   cover?: string;
+  // 只有绑定图谱几何的作品封面才叠动画（见 content.config.ts）
+  coverAnimated?: boolean;
   // 副信息：文章用分类，作品用状态（内测中 / 已上线）
   meta?: string;
   // 文章的发布日期，作品没有就留空
@@ -104,6 +106,7 @@ const workPicks: Pick[] = workEntries.map((entry) => ({
   title: entry.data.title,
   desc: entry.data.summary,
   cover: entry.data.cover,
+  coverAnimated: entry.data.cover_animated ?? false,
   meta: entry.data.status ?? undefined,
   badge: '作品',
   weight: (entry.data.featured ?? 0) * 10,
@@ -233,7 +236,7 @@ const coverHue = (value: string) => {
                 class="pick-hero__thumb"
                 style={heroPicks[0].kind === 'work' ? 'view-transition-name: featured-cover' : undefined}
               >
-                <WorkCover cover={heroPicks[0].cover} priority animated={heroPicks[0].kind === 'work'} />
+                <WorkCover cover={heroPicks[0].cover} priority animated={heroPicks[0].coverAnimated ?? false} />
                 <span class="pick-hero__cue" aria-hidden="true">
                   <Icon name="arrow-right" size={16} />
                 </span>
@@ -267,7 +270,7 @@ const coverHue = (value: string) => {
                     <a class="pick-side__item" href={pick.href}>
                       {pick.cover ? (
                         <span class="pick-side__thumb">
-                          <WorkCover cover={pick.cover} animated={pick.kind === 'work'} />
+                          <WorkCover cover={pick.cover} animated={pick.coverAnimated ?? false} />
                         </span>
                       ) : (
                         <span

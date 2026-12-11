@@ -78,6 +78,10 @@ const works = defineCollection({
           }),
         )
         .optional(),
+      // 封面是否叠加「知识图谱构建」动画。动画坐标绑定产业数据平台的
+      // 封面（src/data/work-cover-graph.json），只对那张图开启；
+      // 其他封面保持静态，避免无关的节点与连线画在画面上。
+      cover_animated: z.boolean().optional(),
       // 详情页：演示视频地址（页面里只放行 http/https）
       video: z.string().optional(),
       // 详情页：图集，复用文章页的全屏查看
