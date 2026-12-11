@@ -102,32 +102,36 @@
     if (gl) uploadGlColors();
   };
 
-  // 星团布局：桌面上云团落在标题右侧（x 0.54–0.84），手机落到标题下方；
-  // 相邻团上下错开，避免挤成一条线。
+  const smoothstep = (a, b, x) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+
+  // 星团布局：桌面上云团落在标题右侧，手机铺满整屏；
+  // 两套布局按视口宽度连续插值，不设突变断点。
   const layout = () => {
     const n = clusters.length;
-    // 断点按视口判断：画布宽度受 main 的 63rem 上限约束，永远不到 1024。
-    const narrow = window.innerWidth <= 1024;
-    // 竖屏：黄金角螺旋散布 —— 最大的团在中心，越小的团越靠外，
-    // 形成一团松散的椭圆星云，而不是一条纵带或底部一团。
+    // desk: 0 = 手机铺满布局，1 = 桌面右侧布局；中间连续过渡
+    const desk = smoothstep(880, 1320, window.innerWidth);
     const byCount = clusters.map((_, i) => i).sort((a, b) => clusters[b].count - clusters[a].count);
     const rank = new Map(byCount.map((idx, r) => [idx, r]));
     for (let i = 0; i < n; i += 1) {
       const cluster = clusters[i];
       const t = n === 1 ? 0.5 : i / (n - 1);
-      if (narrow) {
-        const r = rank.get(i) ?? i;
-        const angle = r * 2.399963;
-        const rad = Math.sqrt((r + 0.5) / n);
-        // 竖屏铺满整屏：纵向用低差异序列，最大的团落在上部，
-        // 第二大的在中部，其余均匀铺开 —— 上半屏不再只剩小团。
-        const yT = (r * 0.61803398875) % 1;
-        cluster.cx = 0.5 + Math.cos(angle) * rad * 0.27;
-        cluster.cy = 0.08 + yT * 0.66;
-      } else {
-        cluster.cx = 0.32 + t * 0.56;
-        cluster.cy = 0.46 + (i % 2 ? 0.15 : -0.13) + Math.sin(t * Math.PI * 1.4 - 0.4) * 0.05;
-      }
+      // 手机：黄金角 + 低差异纵向散布，最大团在顶部
+      const r = rank.get(i) ?? i;
+      const angle = r * 2.399963;
+      const rad = Math.sqrt((r + 0.5) / n);
+      const yT = (r * 0.61803398875) % 1;
+      const mcx = 0.5 + Math.cos(angle) * rad * 0.27;
+      const mcy = 0.08 + yT * 0.66;
+      // 桌面：沿标题右侧上下错开的弧
+      const dcx = 0.32 + t * 0.56;
+      const dcy = 0.46 + (i % 2 ? 0.15 : -0.13) + Math.sin(t * Math.PI * 1.4 - 0.4) * 0.05;
+      cluster.cx = mcx + (dcx - mcx) * desk;
+      cluster.cy = mcy + (dcy - mcy) * desk;
+      // 手机端云团铺开程度略小，随宽度连续放大
+      cluster.spread = cluster.baseSpread * (0.7 + 0.3 * desk);
     }
   };
 
@@ -145,7 +149,7 @@
   // 每篇文章仍然只对应一颗星，只是不再让一个超大团压过其他团。
   const renderGroups = [];
   for (const group of groups) {
-    if (window.innerWidth <= 1024 && group.count > 10) {
+    if (group.count > 10) {
       const parts = Math.min(3, Math.ceil(group.count / 8));
       let remaining = group.count;
       for (let part = 0; part < parts; part += 1) {
@@ -168,7 +172,8 @@
       cx: 0.5,
       cy: 0.5,
       // 团越大铺得越开（单位：画幅短边的比例）
-      spread: (0.1 + Math.sqrt(count) * 0.032) * (window.innerWidth <= 1024 ? 0.7 : 1),
+      baseSpread: 0.1 + Math.sqrt(count) * 0.032,
+      spread: 0.1 + Math.sqrt(count) * 0.032,
       z: (rand() - 0.5) * 140,
       hueShift: g,
       hueIndex: g,
@@ -591,21 +596,23 @@ void main() {
     drawStarLight(t);
     const active = Math.min(clusters.length, 16);
     const data = new Uint8Array(16 * 4);
-    const radiusFactor = window.innerWidth <= 1024 ? (isDark ? 0.68 : 0.8) : 1.3;
+    // 半径/权重也随宽度连续插值，不再在 1024 处跳变
+    const desk = smoothstep(880, 1320, window.innerWidth);
+    const mobile = 1 - desk;
+    const mobileRadius = isDark ? 0.68 : 0.8;
+    const radiusFactor = mobileRadius + (1.3 - mobileRadius) * desk;
     for (let i = 0; i < active; i += 1) {
       const cluster = clusters[i];
       const p = project(cluster.cx * width, cluster.cy * height, cluster.z);
       const radius = Math.min(0.62, Math.max(0.03, cluster.spread * radiusFactor * p.scale));
-      // 手机端拉平各团权重：小团也要在亮色下可见，避免只剩中心大团。
-      // 亮色纸白对比低，权重几乎取平，让椭圆散布完整显出来。
-      let weight = window.innerWidth <= 1024
-        ? (isDark ? 0.5 + Math.min(0.5, cluster.count * 0.012) : 0.68 + Math.min(0.08, cluster.count * 0.004))
-        : 0.35 + Math.min(0.65, cluster.count * 0.02);
+      const mobileWeight = isDark
+        ? 0.5 + Math.min(0.5, cluster.count * 0.012)
+        : 0.68 + Math.min(0.08, cluster.count * 0.004);
+      const desktopWeight = 0.35 + Math.min(0.65, cluster.count * 0.02);
+      let weight = desktopWeight + (mobileWeight - desktopWeight) * mobile;
       // 手机端上半屏的团轻一点，避免压住头像/标题
-      if (window.innerWidth <= 1024) {
-        const upper = Math.min(1, Math.max(0, (cluster.cy - 0.12) / 0.45));
-        weight *= 0.92 + 0.08 * upper;
-      }
+      const upper = Math.min(1, Math.max(0, (cluster.cy - 0.12) / 0.45));
+      weight *= 1 - mobile * 0.08 * (1 - upper);
       data[i * 4] = Math.round((p.x / width) * 255);
       data[i * 4 + 1] = Math.round((p.y / height) * 255);
       data[i * 4 + 2] = Math.round(radius * 255);
@@ -623,13 +630,11 @@ void main() {
     gl.uniform2f(glUniforms.shift, camera.yaw * 0.12, -camera.pitch * 0.12);
     gl.uniform1f(glUniforms.rot, camera.yaw * 0.18);
     gl.uniform1f(glUniforms.count, active);
-    // 手机亮色纸白更亮、屏幕更小，星云会被吞掉：单独提浓度/饱和
-    const mobile = window.innerWidth <= 1024;
-    gl.uniform1f(glUniforms.alpha, isDark ? (mobile ? 1.0 : 0.88) : (mobile ? 0.95 : 0.62));
-    gl.uniform1f(glUniforms.sat, isDark ? 1.2 : (mobile ? 1.55 : 1.3));
+    // 浓度/饱和/顶部柔化都随宽度连续插值
+    gl.uniform1f(glUniforms.alpha, isDark ? 0.88 + 0.12 * mobile : 0.62 + 0.33 * mobile);
+    gl.uniform1f(glUniforms.sat, isDark ? 1.2 : 1.3 + 0.25 * mobile);
     gl.uniform1f(glUniforms.bright, 1.0);
-    gl.uniform1f(glUniforms.narrow, window.innerWidth <= 1024 ? 1 : 0);
-    gl.uniform1f(glUniforms.narrow, window.innerWidth <= 1024 ? 1 : 0);
+    gl.uniform1f(glUniforms.narrow, mobile);
 
 
     gl.activeTexture(gl.TEXTURE0);
@@ -985,7 +990,8 @@ void main() {
 
     if (gl) {
       // 窄屏用更高的云层分辨率，否则丝状结构会被放大糊掉
-      glScale = width < 600 ? 0.75 : dpr >= 1.5 ? 0.6 : 0.55;
+      const mobileAmt = 1 - smoothstep(880, 1320, width);
+      glScale = Math.min(0.78, 0.55 + 0.2 * mobileAmt + (dpr >= 1.5 ? 0.03 : 0));
       cloudCanvas.width = Math.max(1, Math.round(width * glScale));
       cloudCanvas.height = Math.max(1, Math.round(height * glScale));
       if (starLightCanvas) {
