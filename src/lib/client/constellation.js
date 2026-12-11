@@ -112,8 +112,8 @@
       const cluster = clusters[i];
       const t = n === 1 ? 0.5 : i / (n - 1);
       if (narrow) {
-        cluster.cx = 0.2 + t * 0.6 + Math.sin(i * 1.7) * 0.02;
-        cluster.cy = 0.5 + (i % 2) * 0.19 + Math.sin(t * Math.PI) * 0.02;
+        cluster.cx = 0.34 + t * 0.32 + Math.sin(i * 1.7) * 0.012;
+        cluster.cy = 0.55 + (i % 2) * 0.12 + Math.sin(t * Math.PI) * 0.015;
       } else {
         cluster.cx = 0.32 + t * 0.56;
         cluster.cy = 0.46 + (i % 2 ? 0.15 : -0.13) + Math.sin(t * Math.PI * 1.4 - 0.4) * 0.05;
@@ -141,7 +141,7 @@
       cx: 0.5,
       cy: 0.5,
       // 团越大铺得越开（单位：画幅短边的比例）
-      spread: 0.1 + Math.sqrt(count) * 0.032,
+      spread: (0.1 + Math.sqrt(count) * 0.032) * (window.innerWidth <= 1024 ? 0.72 : 1),
       z: (rand() - 0.5) * 140,
       hueShift: g,
       hueIndex: g,
@@ -554,7 +554,7 @@ void main() {
     drawStarLight(t);
     const active = Math.min(clusters.length, 16);
     const data = new Uint8Array(16 * 4);
-    const radiusFactor = window.innerWidth <= 1024 ? 0.95 : 1.3;
+    const radiusFactor = window.innerWidth <= 1024 ? 0.8 : 1.3;
     for (let i = 0; i < active; i += 1) {
       const cluster = clusters[i];
       const p = project(cluster.cx * width, cluster.cy * height, cluster.z);
@@ -971,17 +971,25 @@ void main() {
       if (down) {
         const dx = event.clientX - down.x;
         const dy = event.clientY - down.y;
-        if (!down.dragging && Math.hypot(dx, dy) > 10 && event.pointerType === 'mouse') {
+        // 鼠标：移动 10px 即旋转；触屏：横向意图明确时才旋转，
+        // 纵向手势交给浏览器滚动，避免抢走页面滚动。
+        const horizontal = Math.abs(dx) > Math.abs(dy) * 1.15;
+        if (!down.dragging && Math.hypot(dx, dy) > 10 &&
+            (event.pointerType === 'mouse' || horizontal)) {
           down.dragging = true;
           camera.dragging = true;
           setDragLock(true);
         }
         if (down.dragging) {
-          camera.yaw += event.movementX * 0.0018;
-          camera.pitch += event.movementY * 0.0014;
+          const mdx = event.clientX - down.lastX;
+          const mdy = event.clientY - down.lastY;
+          camera.yaw += mdx * 0.0018;
+          camera.pitch += mdy * 0.0014;
           camera.yaw = Math.max(-0.42, Math.min(0.42, camera.yaw));
           camera.pitch = Math.max(-0.3, Math.min(0.3, camera.pitch));
         }
+        down.lastX = event.clientX;
+        down.lastY = event.clientY;
       } else if (width > 0 && pointer.inside) {
         camera.targetYaw = (pointer.x / width - 0.5) * 0.18;
         camera.targetPitch = (pointer.y / height - 0.5) * 0.12;
@@ -995,11 +1003,14 @@ void main() {
     (event) => {
       if (event.button !== 0 && event.pointerType === 'mouse') return;
       if (isInteractive(event.target) || !inHero(event.clientX, event.clientY)) return;
-      // 鼠标在星云画幅上按下时，不要开始选文字（触屏保持默认以支持滚动）
+      // 鼠标在星云画幅上按下时，不要开始选文字；
+      // 触屏不 preventDefault，纵向滚动仍由浏览器处理。
       if (event.pointerType === 'mouse') event.preventDefault();
       down = {
         x: event.clientX,
         y: event.clientY,
+        lastX: event.clientX,
+        lastY: event.clientY,
         t0: performance.now(),
         dragging: false,
         type: event.pointerType,

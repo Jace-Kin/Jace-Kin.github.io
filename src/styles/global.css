@@ -784,6 +784,16 @@ body.nebula-dragging * {
 
 .hero__stars {
   z-index: 1;
+  /* 背景层可交互：横向拖动旋转星云，纵向手势仍交给页面滚动 */
+  pointer-events: auto;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+@media (hover: none) {
+  .hero__stars {
+    cursor: default;
+  }
 }
 
 .hero__intro {
