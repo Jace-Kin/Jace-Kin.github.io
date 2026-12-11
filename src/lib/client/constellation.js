@@ -357,18 +357,24 @@ void main() {
   float mist = smoothstep(0.4, 0.82, n1) * 0.05;
   dens += mist;
 
-  // 颜色由低频噪声分区，而不是到中心的距离：蓝/紫/青各占一片，
-  // 玫瑰只在很小的噪声口袋里出现；没有同心色带，也没有大面积暖色。
+  // 四色相由不同频率的噪声分别控制，各占一小片、互相穿插：
+  // 蓝/青打底，玫瑰在中频噪声里成片，金色只在高频细节的尖峰里出现。
+  // 没有任何一个色相能铺满整片，也不会按到中心的距离形成色带。
   vec3 cBlue = texture2D(uColors, vec2(0.03125, 0.5)).rgb;
-  vec3 cViolet = texture2D(uColors, vec2(0.09375, 0.5)).rgb;
+  vec3 cGold = texture2D(uColors, vec2(0.09375, 0.5)).rgb;
   vec3 cTeal = texture2D(uColors, vec2(0.15625, 0.5)).rgb;
   vec3 cRose = texture2D(uColors, vec2(0.21875, 0.5)).rgb;
   vec3 cCore = texture2D(uColors, vec2(0.28125, 0.5)).rgb;
 
-  float zone = smoothstep(0.3, 0.72, fbm(q * 0.85 + vec2(7.3, 2.1)));
-  vec3 col = mix(cBlue, cViolet, zone);
-  col = mix(col, cTeal, smoothstep(0.52, 0.8, n2) * 0.55);
-  col = mix(col, cRose, smoothstep(0.7, 0.86, detail) * 0.4);
+  float zone = smoothstep(0.34, 0.66, fbm(q * 1.3 + vec2(7.3, 2.1)));
+  vec3 col = mix(cBlue, cTeal, zone);
+  // 玫瑰用独立的中频噪声成片出现（不与蓝/青同一套场），
+  // 才真的能在蓝青之间看到粉色块，而不是单色渐变。
+  float roseField = fbm(q * 1.65 + vec2(4.1, 9.7));
+  float roseMask = smoothstep(0.43, 0.56, roseField);
+  col = mix(col, cRose, roseMask * 0.78);
+  // 金：只在 detail 的高频尖峰出现，面积极小
+  col = mix(col, cGold, smoothstep(0.68, 0.8, detail) * 0.2);
 
   // 中心冷白核：只做很轻的一层，不形成明显的球
   float coreZone = smoothstep(0.6, 1.6, core);
