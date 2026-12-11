@@ -583,14 +583,15 @@ void main() {
     drawStarLight(t);
     const active = Math.min(clusters.length, 16);
     const data = new Uint8Array(16 * 4);
-    const radiusFactor = window.innerWidth <= 1024 ? 0.68 : 1.3;
+    const radiusFactor = window.innerWidth <= 1024 ? (isDark ? 0.68 : 0.8) : 1.3;
     for (let i = 0; i < active; i += 1) {
       const cluster = clusters[i];
       const p = project(cluster.cx * width, cluster.cy * height, cluster.z);
       const radius = Math.min(0.62, Math.max(0.03, cluster.spread * radiusFactor * p.scale));
-      // 手机端拉平各团权重：小团也要在亮色下可见，避免只剩中心大团
+      // 手机端拉平各团权重：小团也要在亮色下可见，避免只剩中心大团。
+      // 亮色纸白对比低，权重几乎取平，让椭圆散布完整显出来。
       const weight = window.innerWidth <= 1024
-        ? 0.5 + Math.min(0.5, cluster.count * 0.012)
+        ? (isDark ? 0.5 + Math.min(0.5, cluster.count * 0.012) : 0.68 + Math.min(0.08, cluster.count * 0.004))
         : 0.35 + Math.min(0.65, cluster.count * 0.02);
       data[i * 4] = Math.round((p.x / width) * 255);
       data[i * 4 + 1] = Math.round((p.y / height) * 255);
