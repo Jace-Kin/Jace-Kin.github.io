@@ -881,8 +881,9 @@ html[data-nebula-ready="true"] .hero__field::before {
   margin-bottom: 1.1rem;
   border-radius: 50%;
   object-fit: cover;
-  border: 3px solid var(--bg);
-  box-shadow: 0 0 0 1px var(--border), var(--shadow);
+  /* 不要外轮廓/描边：无边框、无 1px ring，只留柔和投影 */
+  border: 0;
+  box-shadow: var(--shadow);
   transition: rotate var(--t-base) var(--ease-spring),
     scale var(--t-base) var(--ease-spring);
 }
