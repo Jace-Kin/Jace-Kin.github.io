@@ -119,8 +119,10 @@
         const r = rank.get(i) ?? i;
         const angle = r * 2.399963;
         const rad = Math.sqrt((r + 0.5) / n);
-        cluster.cx = 0.5 + Math.cos(angle) * rad * 0.26;
-        cluster.cy = 0.56 + Math.sin(angle) * rad * 0.17;
+        // 竖屏也铺满整屏：纵向从标题上方延伸到下三分之一，
+        // 上半屏不再是空白。
+        cluster.cx = 0.5 + Math.cos(angle) * rad * 0.27;
+        cluster.cy = 0.44 + Math.sin(angle) * rad * 0.3;
       } else {
         cluster.cx = 0.32 + t * 0.56;
         cluster.cy = 0.46 + (i % 2 ? 0.15 : -0.13) + Math.sin(t * Math.PI * 1.4 - 0.4) * 0.05;
@@ -590,9 +592,14 @@ void main() {
       const radius = Math.min(0.62, Math.max(0.03, cluster.spread * radiusFactor * p.scale));
       // 手机端拉平各团权重：小团也要在亮色下可见，避免只剩中心大团。
       // 亮色纸白对比低，权重几乎取平，让椭圆散布完整显出来。
-      const weight = window.innerWidth <= 1024
+      let weight = window.innerWidth <= 1024
         ? (isDark ? 0.5 + Math.min(0.5, cluster.count * 0.012) : 0.68 + Math.min(0.08, cluster.count * 0.004))
         : 0.35 + Math.min(0.65, cluster.count * 0.02);
+      // 手机端上半屏的团轻一点，避免压住头像/标题
+      if (window.innerWidth <= 1024) {
+        const upper = Math.min(1, Math.max(0, (cluster.cy - 0.12) / 0.45));
+        weight *= isDark ? 0.86 + 0.14 * upper : 0.72 + 0.28 * upper;
+      }
       data[i * 4] = Math.round((p.x / width) * 255);
       data[i * 4 + 1] = Math.round((p.y / height) * 255);
       data[i * 4 + 2] = Math.round(radius * 255);
