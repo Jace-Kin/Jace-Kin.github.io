@@ -115,7 +115,7 @@
         cluster.cx = 0.2 + t * 0.6 + Math.sin(i * 1.7) * 0.02;
         cluster.cy = 0.5 + (i % 2) * 0.19 + Math.sin(t * Math.PI) * 0.02;
       } else {
-        cluster.cx = 0.36 + t * 0.5;
+        cluster.cx = 0.32 + t * 0.58;
         cluster.cy = 0.46 + (i % 2 ? 0.15 : -0.13) + Math.sin(t * Math.PI * 1.4 - 0.4) * 0.05;
       }
     }
@@ -589,8 +589,8 @@ void main() {
     gl.uniform2f(glUniforms.shift, camera.yaw * 0.12, -camera.pitch * 0.12);
     gl.uniform1f(glUniforms.rot, camera.yaw * 0.18);
     gl.uniform1f(glUniforms.count, active);
-    gl.uniform1f(glUniforms.alpha, isDark ? 0.95 : 0.89);
-    gl.uniform1f(glUniforms.sat, isDark ? 1.02 : 1.3);
+    gl.uniform1f(glUniforms.alpha, isDark ? 0.95 : 0.95);
+    gl.uniform1f(glUniforms.sat, isDark ? 1.02 : 1.45);
     gl.uniform1f(glUniforms.bright, 1.0);
 
     gl.uniform2f(glUniforms.center, centerX, centerY);
