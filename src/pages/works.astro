@@ -75,21 +75,28 @@ const isExternal = (href) => /^https?:\/\//i.test(href);
     {
       works.length > 0 ? (
         <div class="works">
-          {groups.map((group) => (
+          {groups.map((group, groupIndex) => (
             <section class="proj-section" aria-labelledby={`year-${group.year}`}>
               <div class="proj-section__head">
                 <h2 class="proj-section__label" id={`year-${group.year}`}>{group.year}</h2>
               </div>
 
               <div class="works__grid">
-                {group.items.map((entry) => {
+                {group.items.map((entry, itemIndex) => {
                   const work = entry.data;
                   const href = workPath(entry);
+                  // 第一张封面在首屏内，必须立即请求：默认 lazy 会等布局与
+                  // 客户端脚本就绪后才发起，慢网下要白等好几秒。
+                  const firstCard = groupIndex === 0 && itemIndex === 0;
                   return (
                     <article class="work" data-work={entry.id}>
                       {work.cover ? (
                         <a class="work__cover" href={href} aria-label={work.title}>
-                          <WorkCover cover={work.cover} animated={work.cover_animated ?? false} />
+                          <WorkCover
+                            cover={work.cover}
+                            priority={firstCard}
+                            animated={work.cover_animated ?? false}
+                          />
                         </a>
                       ) : (
                         <div class="work__cover work__cover--empty" aria-hidden="true">
