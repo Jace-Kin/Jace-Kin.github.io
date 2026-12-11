@@ -118,13 +118,15 @@
     for (let i = 0; i < n; i += 1) {
       const cluster = clusters[i];
       const t = n === 1 ? 0.5 : i / (n - 1);
-      // 手机：黄金角 + 低差异纵向散布，最大团在顶部
+      // 手机：初始化时固定下来的随机极坐标 —— 有疏密、有团块，
+      // 不是等距螺旋；最大的团固定落在上部，保证上半屏有云气。
       const r = rank.get(i) ?? i;
-      const angle = r * 2.399963;
-      const rad = Math.sqrt((r + 0.5) / n);
-      const yT = (r * 0.61803398875) % 1;
-      const mcx = 0.5 + Math.cos(angle) * rad * 0.27;
-      const mcy = 0.08 + yT * 0.66;
+      const mcx = r === 0
+        ? 0.5 + cluster.jx
+        : 0.5 + Math.cos(cluster.mAngle) * cluster.mRad * 0.28 + cluster.jx;
+      const mcy = r === 0
+        ? 0.16 + cluster.jy
+        : 0.42 + Math.sin(cluster.mAngle) * cluster.mRad * 0.32 + cluster.jy;
       // 桌面：沿标题右侧上下错开的弧
       const dcx = 0.32 + t * 0.56;
       const dcy = 0.46 + (i % 2 ? 0.15 : -0.13) + Math.sin(t * Math.PI * 1.4 - 0.4) * 0.05;
@@ -177,6 +179,11 @@
       z: (rand() - 0.5) * 140,
       hueShift: g,
       hueIndex: g,
+      // 固定的随机极坐标：形成有疏密的团簇，而不是等距螺旋
+      mAngle: rand() * Math.PI * 2,
+      mRad: Math.pow(rand(), 0.72),
+      jx: (rand() - 0.5) * 0.03,
+      jy: (rand() - 0.5) * 0.03,
       color: clusterColor(group.kind, g),
       dir: g % 2 === 0 ? 1 : -1,
       rot: rand() * Math.PI * 2,
