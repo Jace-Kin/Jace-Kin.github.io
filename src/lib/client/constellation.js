@@ -108,14 +108,19 @@
     const n = clusters.length;
     // 断点按视口判断：画布宽度受 main 的 63rem 上限约束，永远不到 1024。
     const narrow = window.innerWidth <= 1024;
+    // 竖屏：黄金角螺旋散布 —— 最大的团在中心，越小的团越靠外，
+    // 形成一团松散的椭圆星云，而不是一条纵带或底部一团。
+    const byCount = clusters.map((_, i) => i).sort((a, b) => clusters[b].count - clusters[a].count);
+    const rank = new Map(byCount.map((idx, r) => [idx, r]));
     for (let i = 0; i < n; i += 1) {
       const cluster = clusters[i];
       const t = n === 1 ? 0.5 : i / (n - 1);
       if (narrow) {
-        // 竖屏：从标题下沿到下三分之一铺一条蛇形纵带，
-        // 左右有摆动、上下有纵深，而不是缩在底部中央的一团。
-        cluster.cx = 0.5 + Math.sin(i * 2.2) * 0.1;
-        cluster.cy = 0.38 + t * 0.36 + Math.sin(i * 1.3) * 0.012;
+        const r = rank.get(i) ?? i;
+        const angle = r * 2.399963;
+        const rad = Math.sqrt((r + 0.5) / n);
+        cluster.cx = 0.5 + Math.cos(angle) * rad * 0.26;
+        cluster.cy = 0.56 + Math.sin(angle) * rad * 0.17;
       } else {
         cluster.cx = 0.32 + t * 0.56;
         cluster.cy = 0.46 + (i % 2 ? 0.15 : -0.13) + Math.sin(t * Math.PI * 1.4 - 0.4) * 0.05;
