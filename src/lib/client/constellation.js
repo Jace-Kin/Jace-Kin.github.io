@@ -588,7 +588,10 @@ void main() {
       const cluster = clusters[i];
       const p = project(cluster.cx * width, cluster.cy * height, cluster.z);
       const radius = Math.min(0.62, Math.max(0.03, cluster.spread * radiusFactor * p.scale));
-      const weight = 0.35 + Math.min(0.65, cluster.count * 0.02);
+      // 手机端拉平各团权重：小团也要在亮色下可见，避免只剩中心大团
+      const weight = window.innerWidth <= 1024
+        ? 0.5 + Math.min(0.5, cluster.count * 0.012)
+        : 0.35 + Math.min(0.65, cluster.count * 0.02);
       data[i * 4] = Math.round((p.x / width) * 255);
       data[i * 4 + 1] = Math.round((p.y / height) * 255);
       data[i * 4 + 2] = Math.round(radius * 255);
