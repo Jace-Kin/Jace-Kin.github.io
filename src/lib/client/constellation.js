@@ -277,8 +277,8 @@ uniform float uCount;
 uniform float uAlpha;
 uniform float uSat;
 uniform float uBright;
-uniform float uDom;
-uniform vec3 uBase;
+uniform vec2 uCenter;
+uniform float uRadius;
 uniform sampler2D uClusters;
 uniform sampler2D uColors;
 uniform sampler2D uStarLight;
@@ -327,11 +327,8 @@ void main() {
   float n1 = fbm(q + warp * 0.75);
   float n2 = fbm(q * 2.0 + vec2(uTime * 0.006, -uTime * 0.011));
   // 高频细节：让云团内部出现丝状纹理，而不是一块均匀的雾
-  float detail = fbm(q * 5.0 + warp * 0.6);
+  float detail = fbm(q * 6.0 + warp * 0.6);
 
-  vec3 col = vec3(0.0);
-  vec3 bestCol = vec3(0.0);
-  float bestW = 0.0;
   float dens = 0.0;
   float core = 0.0;
 
@@ -339,7 +336,6 @@ void main() {
     float fi = float(i);
     float active = step(fi, uCount - 0.5);
     vec4 data = texture2D(uClusters, vec2((fi + 0.5) / 16.0, 0.5));
-    vec3 tint = texture2D(uColors, vec2((fi + 0.5) / 16.0, 0.5)).rgb;
     vec2 d = (uv - data.xy) * vec2(aspect, 1.0);
     float r = max(0.02, data.z);
     // 每团拉成不同方向的椭圆，再叠一个偏心子团：像被潮汐/星风拉开的云
@@ -354,29 +350,55 @@ void main() {
     float shape = smoothstep(0.3, 0.68, n1 + g * 0.45);
     shape *= 0.42 + detail * 1.08;
     float w = g * shape * data.w * active;
-    col += tint * w;
     dens += w;
-    if (w > bestW) {
-      bestW = w;
-      bestCol = tint;
-    }
     core += exp(-dot(d, d) / (r * r * 0.04)) * data.w * active;
   }
 
   // 团与团之间的稀薄介质，避免星云只像几个孤立的圆
   float mist = smoothstep(0.4, 0.82, n1) * 0.05;
-  col += uBase * mist;
   dens += mist;
 
-  if (dens > 0.0001) col /= dens;
-  // 以最强的团色为主（0.62），其余颜色只做过渡 —— 多团重叠时不会变灰
-  col = mix(col, bestCol, uDom);
+  // 星云核心：在最大团中心补一团密度，蓝白核才有实体可依
+  vec2 cd = (uv - uCenter) * vec2(aspect, 1.0);
+  float coreDens = exp(-dot(cd, cd) / max(0.0001, uRadius * uRadius * 0.075));
+  coreDens *= 0.45 + 0.35 * uTheme;
+  dens += coreDens;
+
+  // 蟹状星云式径向色场：颜色只随到星云中心的距离变化。
+  // 没有逐团配色，也就不存在团与团之间的色块接缝。
+  float rt = clamp(
+    length((uv - uCenter) * vec2(aspect, 1.0)) / max(0.05, uRadius),
+    0.0, 1.0
+  );
+  rt = clamp(rt + (n1 - 0.5) * 0.34 + (detail - 0.5) * 0.18, 0.0, 1.0);
+
+  vec3 cCore = texture2D(uColors, vec2(0.03125, 0.5)).rgb;
+  vec3 cTeal = texture2D(uColors, vec2(0.09375, 0.5)).rgb;
+  vec3 cGold = texture2D(uColors, vec2(0.15625, 0.5)).rgb;
+  vec3 cWarm = texture2D(uColors, vec2(0.21875, 0.5)).rgb;
+  vec3 col;
+  if (rt < 0.3) {
+    col = mix(cCore, cTeal, smoothstep(0.0, 0.3, rt));
+  } else if (rt < 0.62) {
+    col = mix(cTeal, cGold, smoothstep(0.3, 0.62, rt));
+  } else {
+    col = mix(cGold, cWarm, smoothstep(0.62, 1.0, rt));
+  }
+  // 中心蓝白核：即使噪声把 rt 推高，核心仍保持冷色
+  float coreZone = 1.0 - smoothstep(0.0, 0.32, rt);
+  col = mix(col, cCore, coreZone * (0.72 + 0.12 * uTheme));
   // 亮度也随高频细节起伏：核心不糊成一块均匀色，丝状纹理才看得出来
-  col *= 0.7 + detail * 0.66;
-  float alpha = smoothstep(0.02, 0.82, dens);
-  float lane = smoothstep(0.55, 0.84, n2) * clamp(dens * 3.0, 0.0, 1.0) * uTheme;
-  col *= 1.0 - lane * 0.52;
-  alpha *= 1.0 - lane * 0.32;
+  col *= 0.8 + detail * 0.4;
+  float alpha = smoothstep(0.02, 0.82, dens) + coreZone * 0.06;
+  float lane = smoothstep(0.5, 0.8, n2) * clamp(dens * 3.0, 0.0, 1.0);
+  float laneCol = mix(0.1, 0.52, uTheme);
+  float laneAlpha = mix(0.4, 0.34, uTheme);
+  col *= 1.0 - lane * laneCol;
+  alpha *= 1.0 - lane * laneAlpha;
+  // 细纤维：用高频细节刻出细丝，避免只剩一大团雾
+  float threads = smoothstep(0.52, 0.78, detail);
+  col *= 1.0 - threads * 0.24;
+  alpha *= 1.0 - threads * 0.1;
 
   // 星光照亮周围气体：星不是浮在云上的贴片，而是嵌在云里
   vec4 slTex = texture2D(uStarLight, uv);
@@ -408,7 +430,8 @@ void main() {
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
     if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-      // 着色器失败时静默回落 2D，不把错误噪声留到控制台之外
+      // 着色器失败时回落 2D；把编译错误留在控制台，便于定位
+      console.warn('[nebula] shader compile failed:', gl.getShaderInfoLog(shader));
       gl.deleteShader(shader);
       return null;
     }
@@ -442,6 +465,7 @@ void main() {
     gl.attachShader(glProgram, fs);
     gl.linkProgram(glProgram);
     if (!gl.getProgramParameter(glProgram, gl.LINK_STATUS)) {
+      console.warn('[nebula] program link failed:', gl.getProgramInfoLog(glProgram));
       gl = null;
       return false;
     }
@@ -492,9 +516,9 @@ void main() {
       count: gl.getUniformLocation(glProgram, 'uCount'),
       alpha: gl.getUniformLocation(glProgram, 'uAlpha'),
       sat: gl.getUniformLocation(glProgram, 'uSat'),
-      dom: gl.getUniformLocation(glProgram, 'uDom'),
       bright: gl.getUniformLocation(glProgram, 'uBright'),
-      base: gl.getUniformLocation(glProgram, 'uBase'),
+      center: gl.getUniformLocation(glProgram, 'uCenter'),
+      radius: gl.getUniformLocation(glProgram, 'uRadius'),
       clusters: gl.getUniformLocation(glProgram, 'uClusters'),
       colors: gl.getUniformLocation(glProgram, 'uColors'),
       starLight: gl.getUniformLocation(glProgram, 'uStarLight'),
@@ -511,9 +535,10 @@ void main() {
   const uploadGlColors = () => {
     if (!gl || !glColorTex) return;
     const data = new Uint8Array(16 * 4);
+    // 槽位 0-3：核心蓝白 / 青 / 金 / 橙红外缘 —— 着色器按距离采样
+    const roles = [palette[5], palette[3], palette[2], palette[1]];
     for (let i = 0; i < 16; i += 1) {
-      const cluster = clusters[i];
-      const color = cluster ? cluster.color : [0, 0, 0];
+      const color = roles[i] || [0, 0, 0];
       data[i * 4] = color[0];
       data[i * 4 + 1] = color[1];
       data[i * 4 + 2] = color[2];
@@ -528,16 +553,29 @@ void main() {
     drawStarLight(t);
     const active = Math.min(clusters.length, 16);
     const data = new Uint8Array(16 * 4);
+    const radiusFactor = window.innerWidth <= 1024 ? 1.15 : 1.7;
+    const projected = [];
     for (let i = 0; i < active; i += 1) {
       const cluster = clusters[i];
       const p = project(cluster.cx * width, cluster.cy * height, cluster.z);
-      const radiusFactor = window.innerWidth <= 1024 ? 1.15 : 1.7;
       const radius = Math.min(0.62, Math.max(0.03, cluster.spread * radiusFactor * p.scale));
       const weight = 0.35 + Math.min(0.65, cluster.count * 0.02);
       data[i * 4] = Math.round((p.x / width) * 255);
       data[i * 4 + 1] = Math.round((p.y / height) * 255);
       data[i * 4 + 2] = Math.round(radius * 255);
       data[i * 4 + 3] = Math.round(Math.min(1, weight) * 255);
+      projected.push({ x: p.x / width, y: p.y / height });
+    }
+    let centerIndex = 0;
+    for (let i = 1; i < active; i += 1) {
+      if (clusters[i].count > clusters[centerIndex].count) centerIndex = i;
+    }
+    const centerX = projected[centerIndex]?.x ?? 0.7;
+    const centerY = projected[centerIndex]?.y ?? 0.45;
+    const aspect = width / height;
+    let maxR = 0;
+    for (const p of projected) {
+      maxR = Math.max(maxR, Math.hypot((p.x - centerX) * aspect, p.y - centerY));
     }
     gl.bindTexture(gl.TEXTURE_2D, glClusterTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 16, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
@@ -551,11 +589,12 @@ void main() {
     gl.uniform2f(glUniforms.shift, camera.yaw * 0.12, -camera.pitch * 0.12);
     gl.uniform1f(glUniforms.rot, camera.yaw * 0.18);
     gl.uniform1f(glUniforms.count, active);
-    gl.uniform1f(glUniforms.alpha, 1.0);
+    gl.uniform1f(glUniforms.alpha, isDark ? 1.0 : 0.9);
     gl.uniform1f(glUniforms.sat, isDark ? 1.18 : 1.74);
-    gl.uniform1f(glUniforms.dom, window.innerWidth <= 1024 ? 0.42 : 0.18);
     gl.uniform1f(glUniforms.bright, isDark ? 1.02 : 1.06);
-    gl.uniform3f(glUniforms.base, palette[0][0] / 255, palette[0][1] / 255, palette[0][2] / 255);
+
+    gl.uniform2f(glUniforms.center, centerX, centerY);
+    gl.uniform1f(glUniforms.radius, Math.max(0.16, maxR * 1.22));
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, glClusterTex);
@@ -773,8 +812,8 @@ void main() {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   };
 
-  const drawStars = (t) => {
-    ctx.clearRect(0, 0, width, height);
+  const drawStars = (t, clear = true) => {
+    if (clear) ctx.clearRect(0, 0, width, height);
     for (const cluster of clusters) {
       for (const star of cluster.stars) {
         const state = starState(cluster, star, t);
@@ -856,10 +895,11 @@ void main() {
       drawClouds2D(t);
       drawCores2D(t);
       drawDust2D(t);
+      drawStars(t, false);
     } else {
       drawGl(t);
+      drawStars(t);
     }
-    drawStars(t);
   };
 
   // ---------- 尺寸 ----------

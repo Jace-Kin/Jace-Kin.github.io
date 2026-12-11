@@ -86,12 +86,13 @@
   /* 亮色是"水彩星云"：纸上的多色晕染，不是把暗色版反过来做。
      五色相都保持在高明度、低饱和，叠加用 source-over —— 不让颜色
      相乘变深，画面才不会发灰发脏；星是暖白发光点。 */
-  --nebula-base: 236 210 172;
-  --nebula-a: 241 168 148;
-  --nebula-b: 237 196 130;
-  --nebula-c: 158 206 190;
-  --nebula-d: 198 178 218;
-  --nebula-e: 176 196 226;
+  --nebula-base: 236 214 186;
+  /* 蟹状星云式径向配色：e 蓝白核心 → c 青绿中层 → b 金 → a 橙红外缘 */
+  --nebula-a: 240 152 112;
+  --nebula-b: 236 192 124;
+  --nebula-c: 156 204 190;
+  --nebula-d: 196 182 216;
+  --nebula-e: 174 208 242;
   --nebula-cloud-alpha: 0.16;
   --nebula-star: 255 251 239;
   --font-display: "Blog Serif", "Songti SC", "Noto Serif CJK SC", SimSun, serif;
@@ -171,12 +172,13 @@ html[data-theme="dark"] {
   --ink: #f3f4f7;
   /* 暗色是"深空照片"：玫瑰（H-alpha）、金（尘埃）、青（OIII）、紫、天蓝。
      云瓣用 lighter 叠加，重叠处自然混出第三种颜色；星是冷白发光体。 */
-  --nebula-base: 70 90 130;
-  --nebula-a: 255 112 116;
-  --nebula-b: 246 192 120;
-  --nebula-c: 86 214 202;
-  --nebula-d: 148 130 236;
-  --nebula-e: 92 170 246;
+  --nebula-base: 40 50 70;
+  /* 蟹状星云：蓝白核心、青绿中层、金色尘埃、橙红外缘 */
+  --nebula-a: 245 120 78;
+  --nebula-b: 240 188 104;
+  --nebula-c: 70 205 190;
+  --nebula-d: 140 130 230;
+  --nebula-e: 150 205 255;
   --nebula-cloud-alpha: 0.22;
   --nebula-star: 236 242 253;
 }
