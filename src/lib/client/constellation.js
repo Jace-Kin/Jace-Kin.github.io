@@ -366,14 +366,23 @@ void main() {
   vec3 cRose = texture2D(uColors, vec2(0.21875, 0.5)).rgb;
   vec3 cCore = texture2D(uColors, vec2(0.28125, 0.5)).rgb;
 
-  // 只保留三个色相，且都是低频、成片的区域，不再用小碎块拼色：
-  // 蓝与青互相过渡，玫瑰占其中一片，紫色只是两者混合的过渡。
-  float zone = smoothstep(0.52, 0.64, fbm(q * 0.9 + vec2(7.3, 2.1)));
-  vec3 col = mix(cBlue, cTeal, zone * 0.85);
-  float roseField = fbm(q * 1.05 + vec2(4.1, 9.7));
-  float roseMask = smoothstep(0.47, 0.57, roseField);
-  col = mix(col, cRose, roseMask * 0.85);
-  col = mix(col, cGold, smoothstep(0.8, 0.9, detail) * 0.1);
+  // 一条连续的色相梯度穿过整片星云：蓝 → 青 → 玫瑰。
+  // 空间位置给一个很缓的偏移，低频噪声只做轻微扰动，
+  // 所以相邻像素的色相总是接近的，不会出现独立色块或碎块拼接。
+  float hueT = clamp(
+    0.5 +
+    (uv.x - 0.5) * 0.72 +
+    (uv.y - 0.5) * 0.24 +
+    (n1 - 0.5) * 0.55 +
+    (detail - 0.5) * 0.12,
+    0.0, 1.0
+  );
+  vec3 col;
+  if (hueT < 0.5) {
+    col = mix(cBlue, cTeal, smoothstep(0.0, 0.5, hueT));
+  } else {
+    col = mix(cTeal, cRose, smoothstep(0.5, 1.0, hueT));
+  }
 
   // 中心冷白核：只做很轻的一层，不形成明显的球
   float coreZone = smoothstep(0.6, 1.6, core);
