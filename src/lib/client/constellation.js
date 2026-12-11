@@ -6,24 +6,30 @@
 //   · works：作品，金色小团；
 //   · code：GitHub 开源项目，青蓝小团。
 //
-// 视觉目标不是「底噪」，而是天文望远镜照片式的星云：
-//   1. 云：每团 3 个偏心椭圆云瓣，颜色取自主题五色相；暗色用 lighter
-//      叠加混出第三种颜色（像发射线），亮色用 multiply 做水彩晕染；
-//   2. 丝：每团 4 条弧状丝带，宽→窄三遍描边伪造柔光，绕团心缓慢公转；
-//   3. 星：每颗星有独立色温（暖白/冰蓝/金/玫瑰白），最亮的带 4 芒星芒；
-//   4. 流动：云瓣与丝带以约 0.012 rad/s 公转，肉眼可见但不干扰阅读。
+// 渲染分成两层，各取所长：
+//   · 云层（.hero__clouds）：WebGL 片元着色器，域扭曲 FBM + 每团高斯密度，
+//     半分辨率渲染再放大，得到真正有丝状结构和体积感的星云；
+//   · 星点（.hero__stars）：Canvas 2D，一颗星对应一条内容，保留清晰星核、
+//     星芒和指针交互。两层叠在同一画幅里，互不抢分辨率。
+//
+// 3D 与交互：
+//   · 每颗星有景深 z，鼠标移动带动虚拟相机 yaw/pitch，近大远小、层间视差；
+//   · 鼠标按住拖拽可旋转整片星云，松开后缓慢回正；
+//   · 指针靠近时星星被轻引力吸过去并提亮；点击/轻触释放一圈冲击波；
+//   · 云层同样接收相机参数，团心与噪声域一起位移，形成真视差。
 //
 // 性能与降级：
-//   · DPR 上限 1.5；窄屏云瓣 3→2、丝带 4→3；
+//   · 云层 0.5–0.6 倍分辨率，DPR 上限 1.5；星点全分辨率；
 //   · IntersectionObserver 离屏暂停；document.hidden 暂停；
 //   · prefers-reduced-motion 只画静态一帧；
-//   · 指针 130px 内的星提亮并轻微避让。
+//   · WebGL 不可用时自动回落到 Canvas 2D 云层（保留旧版径向渐变画法）。
 (() => {
   const host = document.querySelector('[data-field]');
   if (!host) return;
 
-  const canvas = host.querySelector('canvas');
-  if (!canvas) return;
+  const cloudCanvas = host.querySelector('canvas.hero__clouds') || host.querySelector('canvas');
+  const starCanvas = host.querySelector('canvas.hero__stars') || cloudCanvas;
+  if (!cloudCanvas || !starCanvas) return;
 
   let groups;
   try {
@@ -37,7 +43,7 @@
     .filter((group) => group && group.count > 0);
   if (!groups.length) return;
 
-  const ctx = canvas.getContext('2d');
+  const ctx = starCanvas.getContext('2d');
   if (!ctx) return;
 
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -56,38 +62,44 @@
   let dpr = 1;
   let isDark = false;
   let palette = [
-    '205, 178, 140',
-    '214, 178, 118',
-    '214, 146, 132',
-    '132, 170, 154',
-    '158, 142, 180',
-    '138, 166, 196',
+    [238, 210, 168],
+    [246, 204, 118],
+    [247, 178, 160],
+    [158, 208, 180],
+    [200, 174, 234],
+    [156, 198, 242],
   ];
   let cloudAlpha = 0.16;
-  let starTint = '255, 251, 239';
+  let starTint = [255, 251, 239];
 
   // 星色没走 CSS token：不同主题的「星温」是绘制语义，放在这里更直观。
   const STAR_LIGHT = ['255, 255, 255', '255, 244, 224', '228, 240, 255', '255, 231, 236'];
   const STAR_DARK = ['236, 242, 253', '214, 232, 255', '255, 238, 205', '255, 216, 229'];
 
+  const parseRgb = (raw, fallback) => {
+    const list = String(raw).trim().split(/\s+/).map(Number);
+    return list.length === 3 && list.every((n) => Number.isFinite(n)) ? list : fallback;
+  };
+
   const readTheme = () => {
     const root = getComputedStyle(document.documentElement);
     isDark = document.documentElement.dataset.theme === 'dark';
-    const token = (name, fallback) => {
-      const raw = root.getPropertyValue(name).trim();
-      return /^\d+\s+\d+\s+\d+$/.test(raw) ? raw.split(/\s+/).join(', ') : fallback;
-    };
+    const token = (name, fallback) => parseRgb(root.getPropertyValue(name), fallback);
     palette = [
-      token('--nebula-base', '205, 178, 140'),
-      token('--nebula-a', '214, 178, 118'),
-      token('--nebula-b', '214, 146, 132'),
-      token('--nebula-c', '132, 170, 154'),
-      token('--nebula-d', '158, 142, 180'),
-      token('--nebula-e', '138, 166, 196'),
+      token('--nebula-base', [238, 210, 168]),
+      token('--nebula-a', [246, 204, 118]),
+      token('--nebula-b', [247, 178, 160]),
+      token('--nebula-c', [158, 208, 180]),
+      token('--nebula-d', [200, 174, 234]),
+      token('--nebula-e', [156, 198, 242]),
     ];
     const alphaRaw = parseFloat(root.getPropertyValue('--nebula-cloud-alpha'));
     if (Number.isFinite(alphaRaw) && alphaRaw > 0) cloudAlpha = alphaRaw;
-    starTint = token('--nebula-star', '255, 251, 239');
+    starTint = token('--nebula-star', [255, 251, 239]);
+    for (const cluster of clusters) {
+      cluster.color = clusterColor(cluster.kind, cluster.hueIndex);
+    }
+    if (gl) uploadGlColors();
   };
 
   // 星团布局：桌面上云团落在标题右侧（x 0.54–0.84），手机落到标题下方；
@@ -101,12 +113,20 @@
       const t = n === 1 ? 0.5 : i / (n - 1);
       if (narrow) {
         cluster.cx = 0.2 + t * 0.6 + Math.sin(i * 1.7) * 0.02;
-        cluster.cy = 0.6 + (i % 2) * 0.12 + Math.sin(t * Math.PI) * 0.03;
+        cluster.cy = 0.5 + (i % 2) * 0.19 + Math.sin(t * Math.PI) * 0.02;
       } else {
         cluster.cx = 0.54 + t * 0.3;
         cluster.cy = 0.46 + (i % 2 ? 0.15 : -0.13) + Math.sin(t * Math.PI * 1.4 - 0.4) * 0.05;
       }
     }
+  };
+
+  // 每团的云色：一个团只用同色系，不在团内混冷暖，避免叠成灰褐。
+  const clusterColor = (kind, index) => {
+    if (kind === 'works') return palette[1];
+    if (kind === 'code') return palette[3];
+    if (kind === 'loose') return palette[5];
+    return palette[1 + (index % 5)];
   };
 
   const clusters = [];
@@ -120,7 +140,10 @@
       cy: 0.5,
       // 团越大铺得越开（单位：画幅短边的比例）
       spread: 0.1 + Math.sqrt(count) * 0.032,
+      z: (rand() - 0.5) * 140,
       hueShift: g,
+      hueIndex: g,
+      color: clusterColor(group.kind, g),
       dir: g % 2 === 0 ? 1 : -1,
       rot: rand() * Math.PI * 2,
       stars: [],
@@ -129,8 +152,7 @@
       lanes: [],
     };
 
-    // 云瓣：偏心椭圆，三瓣错开角度与色相；公转时整团像在缓慢翻涌。
-    // 这里固定生成 3 个，窄屏绘制时只用前 2 个（见 drawClouds）。
+    // 云瓣：只在 WebGL 不可用时作为 2D 回落的近似形状。
     for (let l = 0; l < 3; l += 1) {
       cluster.lobes.push({
         angle: rand() * Math.PI * 2,
@@ -144,7 +166,6 @@
     }
 
     // 尘埃纹理：围绕簇心的高斯散布小颗粒，给云团颗粒感。
-    // 不再画任何弧线 —— 上版的丝带会被看成「圆弧线」，像手绘线条而不是星云。
     const dustCount = count >= 8 ? 46 : 22;
     for (let d = 0; d < dustCount; d += 1) {
       const angle = rand() * Math.PI * 2;
@@ -160,7 +181,6 @@
     }
 
     // 暗色主题的暗尘带：只给大团一条，压在云上做吸收感。
-    // 太宽太浓会看成「波纹/网格」，所以后面绘制时分三层柔边、低不透明度。
     if (count >= 8) {
       cluster.lanes.push({
         a0: rand() * Math.PI * 2,
@@ -182,6 +202,8 @@
         // 相对簇心的偏移（单位是 spread），布局变了位置自动跟着走
         ox: Math.cos(angle) * radius,
         oy: Math.sin(angle) * radius * 0.92,
+        // 景深：团内再分前后，相机摆动时同一团里也有层次
+        z: cluster.z + (rand() - 0.5) * 90,
         // 少数亮星 + 多数小星
         r: 1.05 + Math.pow(rand(), 2) * 1.9,
         phase: rand() * Math.PI * 2,
@@ -195,64 +217,343 @@
     clusters.push(cluster);
   }
 
-  const resize = () => {
-    const rect = host.getBoundingClientRect();
-    width = Math.max(1, Math.round(rect.width));
-    height = Math.max(1, Math.round(rect.height));
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    layout();
+  // 相机：指针悬停给一个小角度，拖拽给大角度；松手后缓慢回正。
+  const camera = {
+    yaw: 0,
+    pitch: 0,
+    targetYaw: 0,
+    targetPitch: 0,
+    dragging: false,
+  };
+  const pointer = { x: -9999, y: -9999, inside: false };
+  const ripples = [];
+  const FOCAL = 720;
+
+  const pivot = () => ({ x: width * 0.68, y: height * 0.46 });
+
+  const project = (x, y, z) => {
+    const p = pivot();
+    const dx = x - p.x;
+    const dy = y - p.y;
+    const cy = Math.cos(camera.yaw);
+    const sy = Math.sin(camera.yaw);
+    const x1 = dx * cy + z * sy;
+    const z1 = -dx * sy + z * cy;
+    const cp = Math.cos(camera.pitch);
+    const sp = Math.sin(camera.pitch);
+    const y1 = dy * cp - z1 * sp;
+    const z2 = dy * sp + z1 * cp;
+    const scale = FOCAL / Math.max(160, FOCAL - z2);
+    return { x: p.x + x1 * scale, y: p.y + y1 * scale, scale };
   };
 
-  const pointer = { x: -9999, y: -9999, force: 0 };
-  let targetForce = 0;
+  // ---------- WebGL 云层 ----------
+  let gl = null;
+  let glProgram = null;
+  let glBuffer = null;
+  let glClusterTex = null;
+  let glColorTex = null;
+  let glUniforms = null;
+  let glScale = 0.5;
 
-  const colorOf = (cluster, lobeHue) => {
-    // 系列团用五色相轮转（不含底色），保证五个系列各不相同
-    let local = palette.slice(1);
-    let shift = cluster.hueShift;
-    if (cluster.kind === 'works') {
-      // 作品：同一暖色系（金 / 珊瑚 / 沙），不和冷色混成灰褐
-      local = [palette[1], palette[2], palette[0]];
-      shift = 0;
-    } else if (cluster.kind === 'code') {
-      // 开源：同一冷色系（青 / 雾蓝 / 淡紫）
-      local = [palette[3], palette[5], palette[4]];
-      shift = 0;
-    } else if (cluster.kind === 'loose') {
-      // 未归类大团：统一冷调（雾蓝 / 淡紫 / 青绿），
-      // 暖冷混叠在纸上会变成土褐，看起来发脏
-      local = [palette[5], palette[4], palette[3]];
-      shift = 0;
+  const VERT = `attribute vec2 aPos;
+void main() {
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}`;
+
+  const FRAG = `precision mediump float;
+
+uniform vec2 uRes;
+uniform float uTime;
+uniform float uTheme;
+uniform vec2 uShift;
+uniform float uRot;
+uniform float uCount;
+uniform float uAlpha;
+uniform float uSat;
+uniform float uBright;
+uniform float uDom;
+uniform vec3 uBase;
+uniform sampler2D uClusters;
+uniform sampler2D uColors;
+
+float hash21(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash21(i);
+  float b = hash21(i + vec2(1.0, 0.0));
+  float c = hash21(i + vec2(0.0, 1.0));
+  float d = hash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float fbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * vnoise(p);
+    p = p * 2.03 + vec2(1.7, -2.3);
+    a *= 0.5;
+  }
+  return v;
+}
+
+vec2 rot2(vec2 p, float a) {
+  float c = cos(a);
+  float s = sin(a);
+  return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes;
+  uv.y = 1.0 - uv.y;
+  float aspect = uRes.x / uRes.y;
+  vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
+  p = rot2(p, uRot) + uShift;
+
+  vec2 q = p * 3.1 + vec2(uTime * 0.012, -uTime * 0.009);
+  float warp = fbm(q * 0.75);
+  float n1 = fbm(q + warp * 0.75);
+  float n2 = fbm(q * 2.0 + vec2(uTime * 0.006, -uTime * 0.011));
+  // 高频细节：让云团内部出现丝状纹理，而不是一块均匀的雾
+  float detail = fbm(q * 5.0 + warp * 0.6);
+
+  vec3 col = vec3(0.0);
+  vec3 bestCol = vec3(0.0);
+  float bestW = 0.0;
+  float dens = 0.0;
+  float core = 0.0;
+
+  for (int i = 0; i < 16; i++) {
+    float fi = float(i);
+    float active = step(fi, uCount - 0.5);
+    vec4 data = texture2D(uClusters, vec2((fi + 0.5) / 16.0, 0.5));
+    vec3 tint = texture2D(uColors, vec2((fi + 0.5) / 16.0, 0.5)).rgb;
+    vec2 d = (uv - data.xy) * vec2(aspect, 1.0);
+    float r = max(0.02, data.z);
+    float g = exp(-dot(d, d) / (r * r));
+    g *= g;
+    float shape = smoothstep(0.3, 0.68, n1 + g * 0.45);
+    shape *= 0.42 + detail * 1.08;
+    float w = g * shape * data.w * active;
+    col += tint * w;
+    dens += w;
+    if (w > bestW) {
+      bestW = w;
+      bestCol = tint;
     }
-    return local[(lobeHue + shift) % local.length];
+    core += exp(-dot(d, d) / (r * r * 0.04)) * data.w * active;
+  }
+
+  // 团与团之间的稀薄介质，避免星云只像几个孤立的圆
+  float mist = smoothstep(0.4, 0.82, n1) * 0.05;
+  col += uBase * mist;
+  dens += mist;
+
+  if (dens > 0.0001) col /= dens;
+  // 以最强的团色为主（0.62），其余颜色只做过渡 —— 多团重叠时不会变灰
+  col = mix(col, bestCol, uDom);
+  // 亮度也随高频细节起伏：核心不糊成一块均匀色，丝状纹理才看得出来
+  col *= 0.72 + detail * 0.64;
+  float alpha = smoothstep(0.02, 0.82, dens);
+  float lane = smoothstep(0.58, 0.85, n2) * clamp(dens * 3.0, 0.0, 1.0) * uTheme;
+  col *= 1.0 - lane * 0.3;
+  alpha *= 1.0 - lane * 0.18;
+
+  // 恒星照亮的那团气体：核心向暖白提亮
+  vec3 warm = vec3(1.0, 0.95, 0.88);
+  col = mix(col, warm, clamp(core * (uTheme * 0.3 + 0.18), 0.0, 0.65));
+  alpha = clamp(alpha + core * 0.1, 0.0, 1.0);
+
+  float lum = dot(col, vec3(0.299, 0.587, 0.114));
+  col = mix(vec3(lum), col, uSat);
+  col = clamp(col * uBright, 0.0, 1.0);
+  // 细节同时作用在透明度上：纸上的云才有厚薄，不是一层均匀色膜
+  alpha *= 0.76 + detail * 0.5;
+  alpha *= uAlpha;
+
+  gl_FragColor = vec4(col, alpha);
+}`;
+
+  const compile = (type, source) => {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      // 着色器失败时静默回落 2D，不把错误噪声留到控制台之外
+      gl.deleteShader(shader);
+      return null;
+    }
+    return shader;
   };
 
-  const starColorOf = (hue) => (isDark ? STAR_DARK : STAR_LIGHT)[hue % 4] ?? starTint;
+  const initGl = () => {
+    if (cloudCanvas === starCanvas) return false;
+    try {
+      gl = cloudCanvas.getContext('webgl', {
+        alpha: true,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        premultipliedAlpha: false,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      gl = null;
+    }
+    if (!gl) return false;
 
-  const drawClouds = (t) => {
+    const vs = compile(gl.VERTEX_SHADER, VERT);
+    const fs = compile(gl.FRAGMENT_SHADER, FRAG);
+    if (!vs || !fs) {
+      gl = null;
+      return false;
+    }
+    glProgram = gl.createProgram();
+    gl.attachShader(glProgram, vs);
+    gl.attachShader(glProgram, fs);
+    gl.linkProgram(glProgram);
+    if (!gl.getProgramParameter(glProgram, gl.LINK_STATUS)) {
+      gl = null;
+      return false;
+    }
+    gl.useProgram(glProgram);
+
+    glBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, glBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const aPos = gl.getAttribLocation(glProgram, 'aPos');
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+    glClusterTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, glClusterTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 16, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(16 * 4));
+
+    glColorTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, glColorTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 16, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(16 * 4));
+
+    glUniforms = {
+      res: gl.getUniformLocation(glProgram, 'uRes'),
+      time: gl.getUniformLocation(glProgram, 'uTime'),
+      theme: gl.getUniformLocation(glProgram, 'uTheme'),
+      shift: gl.getUniformLocation(glProgram, 'uShift'),
+      rot: gl.getUniformLocation(glProgram, 'uRot'),
+      count: gl.getUniformLocation(glProgram, 'uCount'),
+      alpha: gl.getUniformLocation(glProgram, 'uAlpha'),
+      sat: gl.getUniformLocation(glProgram, 'uSat'),
+      dom: gl.getUniformLocation(glProgram, 'uDom'),
+      bright: gl.getUniformLocation(glProgram, 'uBright'),
+      base: gl.getUniformLocation(glProgram, 'uBase'),
+      clusters: gl.getUniformLocation(glProgram, 'uClusters'),
+      colors: gl.getUniformLocation(glProgram, 'uColors'),
+    };
+
+    gl.disable(gl.DEPTH_TEST);
+    // 单次全屏三角形，直接写 straight alpha；开混合会把颜色预乘一次
+    gl.disable(gl.BLEND);
+    gl.clearColor(0, 0, 0, 0);
+    uploadGlColors();
+    return true;
+  };
+
+  const uploadGlColors = () => {
+    if (!gl || !glColorTex) return;
+    const data = new Uint8Array(16 * 4);
+    for (let i = 0; i < 16; i += 1) {
+      const cluster = clusters[i];
+      const color = cluster ? cluster.color : [0, 0, 0];
+      data[i * 4] = color[0];
+      data[i * 4 + 1] = color[1];
+      data[i * 4 + 2] = color[2];
+      data[i * 4 + 3] = 255;
+    }
+    gl.bindTexture(gl.TEXTURE_2D, glColorTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 16, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  };
+
+  const drawGl = (t) => {
+    if (!gl) return;
+    const active = Math.min(clusters.length, 16);
+    const data = new Uint8Array(16 * 4);
+    for (let i = 0; i < active; i += 1) {
+      const cluster = clusters[i];
+      const p = project(cluster.cx * width, cluster.cy * height, cluster.z);
+      const radiusFactor = window.innerWidth <= 1024 ? 1.15 : 1.7;
+      const radius = Math.min(0.62, Math.max(0.03, cluster.spread * radiusFactor * p.scale));
+      const weight = 0.35 + Math.min(0.65, cluster.count * 0.02);
+      data[i * 4] = Math.round((p.x / width) * 255);
+      data[i * 4 + 1] = Math.round((p.y / height) * 255);
+      data[i * 4 + 2] = Math.round(radius * 255);
+      data[i * 4 + 3] = Math.round(Math.min(1, weight) * 255);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, glClusterTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 16, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+
+    gl.useProgram(glProgram);
+    gl.viewport(0, 0, cloudCanvas.width, cloudCanvas.height);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform2f(glUniforms.res, cloudCanvas.width, cloudCanvas.height);
+    gl.uniform1f(glUniforms.time, t);
+    gl.uniform1f(glUniforms.theme, isDark ? 1 : 0);
+    gl.uniform2f(glUniforms.shift, camera.yaw * 0.12, -camera.pitch * 0.12);
+    gl.uniform1f(glUniforms.rot, camera.yaw * 0.18);
+    gl.uniform1f(glUniforms.count, active);
+    gl.uniform1f(glUniforms.alpha, 1.0);
+    gl.uniform1f(glUniforms.sat, isDark ? 1.18 : 1.74);
+    gl.uniform1f(glUniforms.dom, window.innerWidth <= 1024 ? 0.42 : 0.18);
+    gl.uniform1f(glUniforms.bright, isDark ? 1.02 : 1.06);
+    gl.uniform3f(glUniforms.base, palette[0][0] / 255, palette[0][1] / 255, palette[0][2] / 255);
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, glClusterTex);
+    gl.uniform1i(glUniforms.clusters, 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, glColorTex);
+    gl.uniform1i(glUniforms.colors, 1);
+
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+
+  // ---------- 2D 云层回落 ----------
+  const colorOf = (cluster, lobeHue) => {
+    if (cluster.kind === 'works') return palette[1].join(', ');
+    if (cluster.kind === 'code') return palette[3].join(', ');
+    if (cluster.kind === 'loose') return palette[5].join(', ');
+    return palette[1 + ((cluster.hueShift + lobeHue) % 5)].join(', ');
+  };
+
+  const drawClouds2D = (t) => {
     ctx.globalCompositeOperation = isDark ? 'lighter' : 'source-over';
     for (const cluster of clusters) {
       const spreadPx = cluster.spread * Math.min(width, height);
-      // 团越大雾越厚；上限防止大团糊成一块
       const strength = Math.min(
         isDark ? 0.38 : 0.24,
         cloudAlpha * (0.72 + Math.min(1.1, cluster.count * 0.03)),
       );
       const lobeCount = window.innerWidth <= 1024 ? 2 : 3;
-
       for (let l = 0; l < lobeCount; l += 1) {
         const lobe = cluster.lobes[l];
         const ang = lobe.angle + t * 0.014 * lobe.dir + Math.sin(t * 0.11 + lobe.phase) * 0.06;
         const cx = cluster.cx * width + Math.cos(ang) * spreadPx * lobe.dist;
         const cy = cluster.cy * height + Math.sin(ang) * spreadPx * lobe.dist * 0.85;
         const edge = Math.min(cx, width - cx, cy, height - cy);
-        // 椭圆最远伸到 1.4r；半径夹在边界内，避免画布把云裁出直边。
         const radius = Math.min(spreadPx * lobe.size, edge / 1.45);
         if (radius <= 8) continue;
-
         const breathe = 1 + Math.sin(t * 0.16 + lobe.phase) * 0.08;
         const color = colorOf(cluster, lobe.hue);
         const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * breathe);
@@ -261,7 +562,6 @@
         grad.addColorStop(0.62, `rgba(${color}, ${strength * 0.26})`);
         grad.addColorStop(0.85, `rgba(${color}, ${strength * 0.06})`);
         grad.addColorStop(1, `rgba(${color}, 0)`);
-
         ctx.save();
         ctx.translate(cx, cy);
         ctx.rotate(lobe.tilt + ang * 0.35);
@@ -276,47 +576,7 @@
     ctx.globalCompositeOperation = 'source-over';
   };
 
-  const drawLanes = (t) => {
-    if (!isDark) return;
-    ctx.globalCompositeOperation = 'source-over';
-    for (const cluster of clusters) {
-      const spreadPx = cluster.spread * Math.min(width, height);
-      const cx = cluster.cx * width;
-      const cy = cluster.cy * height;
-      const rot = t * 0.012 * cluster.dir + cluster.rot;
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(rot);
-      ctx.lineCap = 'round';
-      for (const lane of cluster.lanes) {
-        const a1 = lane.a0 + lane.arc;
-        const mid = (lane.a0 + a1) / 2;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(lane.a0) * lane.r0 * spreadPx, Math.sin(lane.a0) * lane.r0 * spreadPx * 0.9);
-        ctx.quadraticCurveTo(
-          Math.cos(mid) * lane.bulge * spreadPx,
-          Math.sin(mid) * lane.bulge * spreadPx * 0.9,
-          Math.cos(a1) * lane.r1 * spreadPx,
-          Math.sin(a1) * lane.r1 * spreadPx * 0.9,
-        );
-        for (const pass of [
-          { w: 2.4, a: 0.018 },
-          { w: 1.4, a: 0.024 },
-          { w: 1, a: 0.028 },
-        ]) {
-          ctx.lineWidth = lane.width * pass.w;
-          ctx.strokeStyle = `rgba(8, 10, 16, ${pass.a})`;
-          ctx.stroke();
-        }
-      }
-      ctx.restore();
-    }
-  };
-
-  // 亮核：大团中心提亮，像照片里恒星照亮的那团气体。
-  // 暗色用 additive 的白热光；亮色用 destination-out 把纸白提出来，
-  // 不是压深，所以不会给画面添脏。
-  const drawCores = (t) => {
+  const drawCores2D = (t) => {
     for (const cluster of clusters) {
       if (cluster.count < 4) continue;
       const spreadPx = cluster.spread * Math.min(width, height);
@@ -327,7 +587,6 @@
       if (radius <= 12) continue;
       const breathe = 1 + Math.sin(t * 0.12 + cluster.rot) * 0.06;
       const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius * breathe);
-
       if (isDark) {
         ctx.globalCompositeOperation = 'lighter';
         grad.addColorStop(0, 'rgba(255, 242, 226, 0.18)');
@@ -340,7 +599,6 @@
         grad.addColorStop(0.4, 'rgba(0, 0, 0, 0.07)');
         grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       }
-
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(cx, cy, radius * breathe, 0, Math.PI * 2);
@@ -349,9 +607,7 @@
     ctx.globalCompositeOperation = 'source-over';
   };
 
-  // 尘埃纹理：散点颗粒随云团一起缓慢公转，填补大团内部的层次。
-  // 没有描边路径，不会出现「圆弧线」。
-  const drawDust = (t) => {
+  const drawDust2D = (t) => {
     ctx.globalCompositeOperation = isDark ? 'lighter' : 'source-over';
     for (const cluster of clusters) {
       const spreadPx = cluster.spread * Math.min(width, height);
@@ -360,7 +616,6 @@
       const rot = t * 0.01 * cluster.dir + cluster.rot;
       const cos = Math.cos(rot);
       const sin = Math.sin(rot);
-
       for (const dust of cluster.dust) {
         const dx = dust.ox * spreadPx;
         const dy = dust.oy * spreadPx;
@@ -377,80 +632,89 @@
     ctx.globalCompositeOperation = 'source-over';
   };
 
+  // ---------- 星点 ----------
+  const starColorOf = (hue) => (isDark ? STAR_DARK : STAR_LIGHT)[hue % 4] ?? starTint.join(', ');
+
+  const shockBoost = (x, y) => {
+    let boost = 0;
+    for (const ripple of ripples) {
+      const age = (performance.now() - ripple.t0) / 1000;
+      if (age < 0 || age > 1.1) continue;
+      const radius = 24 + Math.pow(age, 0.7) * 230;
+      const dist = Math.hypot(x - ripple.x, y - ripple.y);
+      const band = Math.abs(dist - radius);
+      if (band < 34) {
+        boost += (1 - age / 1.1) * (1 - band / 34) * 0.9;
+      }
+    }
+    return boost;
+  };
+
   const drawStars = (t) => {
-    const starAlphaScale = isDark ? 1 : 0.95;
+    ctx.clearRect(0, 0, width, height);
+    const unit = Math.min(width, height);
     for (const cluster of clusters) {
       for (const star of cluster.stars) {
         const drift = Math.sin(t * star.speed + star.phase) * star.amp;
         const driftY = Math.cos(t * star.speed * 0.85 + star.phase) * star.amp * 0.8;
-        // 簇内偏移按「画幅短边」缩放：手机和桌面看到的团大小比例一致。
-        let x = cluster.cx * width + star.ox * cluster.spread * Math.min(width, height) + drift;
-        let y = cluster.cy * height + star.oy * cluster.spread * Math.min(width, height) + driftY;
+        let worldX = cluster.cx * width + star.ox * cluster.spread * unit + drift;
+        let worldY = cluster.cy * height + star.oy * cluster.spread * unit + driftY;
+        const p = project(worldX, worldY, star.z);
+        let x = p.x;
+        let y = p.y;
         let boost = 0;
 
-        if (pointer.force > 0.01) {
+        // 指针引力：星星被轻轻吸向指针，并绕出一个很小的切线位移
+        if (pointer.inside && !camera.dragging) {
           const dx = x - pointer.x;
           const dy = y - pointer.y;
           const dist = Math.hypot(dx, dy);
-          if (dist < 130 && dist > 0.001) {
-            const near = 1 - dist / 130;
-            const push = near * near * 5 * pointer.force;
-            x += (dx / dist) * push;
-            y += (dy / dist) * push;
-            boost = near * pointer.force;
+          if (dist < 170 && dist > 0.001) {
+            const near = 1 - dist / 170;
+            const pull = near * near * 7;
+            x -= (dx / dist) * pull;
+            y -= (dy / dist) * pull;
+            x += (-dy / dist) * pull * 0.55;
+            y += (dx / dist) * pull * 0.55;
+            boost = near * 0.55;
           }
         }
 
+        boost += shockBoost(x, y);
+
         const twinkle = 0.86 + Math.sin(t * 0.7 + star.phase * 2.3) * 0.14;
-        const alpha = Math.min(0.98, (star.flash * 0.9 + boost * 0.4) * twinkle) * starAlphaScale;
+        const alpha = Math.min(0.99, (star.flash * 0.9 + boost * 0.45) * twinkle) * (isDark ? 1 : 1);
         const color = starColorOf(star.hue);
+        const baseScale = Math.max(1, Math.min(1.9, unit / 420)) * (isDark ? 1 : 1.06);
+        const core = star.r * baseScale * p.scale;
 
-        // 小屏像素少，星点按画幅短边放大，保证 1px 的星不会缩成亚像素
-        const scale = Math.max(1, Math.min(1.9, Math.min(width, height) / 420));
-        const core = star.r * scale;
-
-        // 星核周围轻擦掉一层云：星点不会被雾糊成一团。
-        // 亮色下擦出的是纸白（像提亮的光晕），暗色下露出深空底。
-        const clearR = core * 3.6;
-        ctx.globalCompositeOperation = 'destination-out';
-        const clear = ctx.createRadialGradient(x, y, 0, x, y, clearR);
-        clear.addColorStop(0, `rgba(0, 0, 0, ${isDark ? 0.26 : 0.4})`);
-        clear.addColorStop(0.45, `rgba(0, 0, 0, ${isDark ? 0.12 : 0.2})`);
-        clear.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = clear;
+        // 星核周围留一点亮晕（不再擦除云层：云和星分属两张画布）
+        const halo = core * 5.4;
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, halo);
+        glow.addColorStop(0, `rgba(${color}, ${alpha * (isDark ? 0.45 : 0.55)})`);
+        glow.addColorStop(0.28, `rgba(${color}, ${alpha * 0.2})`);
+        glow.addColorStop(0.62, `rgba(${color}, ${alpha * 0.06})`);
+        glow.addColorStop(1, `rgba(${color}, 0)`);
+        ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(x, y, clearR, 0, Math.PI * 2);
+        ctx.arc(x, y, halo, 0, Math.PI * 2);
         ctx.fill();
-        ctx.globalCompositeOperation = 'source-over';
 
-        // 亮星加 4 芒星芒：先画芒，再压星核，避免芒穿过核心显脏
-        if (star.flash > 0.93 && boost < 0.1) {
-          const spike = core * 9;
-          ctx.strokeStyle = `rgba(${color}, ${alpha * 0.28})`;
+        if (star.flash > 0.9 && boost < 0.15) {
+          const spike = core * 8;
+          ctx.strokeStyle = `rgba(${color}, ${alpha * 0.3})`;
           ctx.lineWidth = 0.8;
           ctx.beginPath();
           ctx.moveTo(x - spike, y);
           ctx.lineTo(x + spike, y);
           ctx.moveTo(x, y - spike);
           ctx.lineTo(x, y + spike);
-          ctx.moveTo(x - spike * 0.55, y - spike * 0.55);
-          ctx.lineTo(x + spike * 0.55, y + spike * 0.55);
-          ctx.moveTo(x - spike * 0.55, y + spike * 0.55);
-          ctx.lineTo(x + spike * 0.55, y - spike * 0.55);
+          ctx.moveTo(x - spike * 0.5, y - spike * 0.5);
+          ctx.lineTo(x + spike * 0.5, y + spike * 0.5);
+          ctx.moveTo(x - spike * 0.5, y + spike * 0.5);
+          ctx.lineTo(x + spike * 0.5, y - spike * 0.5);
           ctx.stroke();
         }
-
-        // 光晕 6 倍：再大核心就被糊成一团雾，星点失去"点"的形状
-        const halo = core * 6;
-        const glow = ctx.createRadialGradient(x, y, 0, x, y, halo);
-        glow.addColorStop(0, `rgba(${color}, ${alpha * 0.5})`);
-        glow.addColorStop(0.3, `rgba(${color}, ${alpha * 0.16})`);
-        glow.addColorStop(0.65, `rgba(${color}, ${alpha * 0.05})`);
-        glow.addColorStop(1, `rgba(${color}, 0)`);
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(x, y, halo, 0, Math.PI * 2);
-        ctx.fill();
 
         ctx.fillStyle = `rgba(${color}, ${alpha})`;
         ctx.beginPath();
@@ -458,31 +722,80 @@
         ctx.fill();
 
         if (boost > 0.02) {
-          ctx.fillStyle = `rgba(${color}, ${boost * 0.6})`;
+          ctx.fillStyle = `rgba(${color}, ${boost * 0.55})`;
           ctx.beginPath();
           ctx.arc(x, y, core * 1.5, 0, Math.PI * 2);
           ctx.fill();
         }
       }
     }
+
+    // 冲击波环：画在星点之后，让星点从环上「亮起来」
+    const now = performance.now();
+    for (const ripple of ripples) {
+      const age = (now - ripple.t0) / 1000;
+      if (age < 0 || age > 1.1) continue;
+      const radius = 24 + Math.pow(age, 0.7) * 230;
+      const alpha = (1 - age / 1.1) * 0.4;
+      ctx.strokeStyle = `rgba(${starTint.join(', ')}, ${alpha})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(ripple.x, ripple.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   };
 
   const draw = (time) => {
-    ctx.clearRect(0, 0, width, height);
     const t = time / 1000;
-    drawClouds(t);
-    drawCores(t);
-    drawLanes(t);
-    drawDust(t);
+    // 相机缓动与闲置呼吸；拖拽中直接跟手，不被缓动拉回
+    if (camera.dragging) {
+      camera.targetYaw = camera.yaw;
+      camera.targetPitch = camera.pitch;
+    } else {
+      camera.yaw += (camera.targetYaw + Math.sin(t * 0.08) * 0.012 - camera.yaw) * 0.06;
+      camera.pitch += (camera.targetPitch - camera.pitch) * 0.06;
+    }
+
+    for (let i = ripples.length - 1; i >= 0; i -= 1) {
+      if (performance.now() - ripples[i].t0 > 1200) ripples.splice(i, 1);
+    }
+
+    if (!gl) {
+      ctx.clearRect(0, 0, width, height);
+      drawClouds2D(t);
+      drawCores2D(t);
+      drawDust2D(t);
+    } else {
+      drawGl(t);
+    }
     drawStars(t);
   };
 
+  // ---------- 尺寸 ----------
+  const resize = () => {
+    const rect = host.getBoundingClientRect();
+    width = Math.max(1, Math.round(rect.width));
+    height = Math.max(1, Math.round(rect.height));
+    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    starCanvas.width = Math.round(width * dpr);
+    starCanvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    if (gl) {
+      // 窄屏用更高的云层分辨率，否则丝状结构会被放大糊掉
+      glScale = width < 600 ? 0.75 : dpr >= 1.5 ? 0.6 : 0.55;
+      cloudCanvas.width = Math.max(1, Math.round(width * glScale));
+      cloudCanvas.height = Math.max(1, Math.round(height * glScale));
+    }
+    layout();
+  };
+
+  // ---------- 主循环 ----------
   let raf = 0;
   let running = false;
   let visible = false;
 
   const frame = (time) => {
-    pointer.force += (targetForce - pointer.force) * 0.08;
     draw(time);
     if (running) raf = requestAnimationFrame(frame);
   };
@@ -504,7 +817,105 @@
     if (reduce) draw(0);
   };
 
+  // ---------- 交互 ----------
+  const isInteractive = (target) =>
+    target instanceof Element &&
+    !!target.closest('a, button, input, textarea, select, summary, [role="button"], [data-no-nebula]');
+
+  const inHero = (x, y) => {
+    const rect = host.getBoundingClientRect();
+    return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+  };
+
+  let down = null;
+
+  window.addEventListener(
+    'pointermove',
+    (event) => {
+      const rect = host.getBoundingClientRect();
+      pointer.x = event.clientX - rect.left;
+      pointer.y = event.clientY - rect.top;
+      pointer.inside =
+        event.clientX >= rect.left &&
+        event.clientX <= rect.right &&
+        event.clientY >= rect.top &&
+        event.clientY <= rect.bottom;
+
+      if (down) {
+        const dx = event.clientX - down.x;
+        const dy = event.clientY - down.y;
+        if (!down.dragging && Math.hypot(dx, dy) > 10 && event.pointerType === 'mouse') {
+          down.dragging = true;
+          camera.dragging = true;
+        }
+        if (down.dragging) {
+          camera.yaw += event.movementX * 0.0018;
+          camera.pitch += event.movementY * 0.0014;
+          camera.yaw = Math.max(-0.42, Math.min(0.42, camera.yaw));
+          camera.pitch = Math.max(-0.3, Math.min(0.3, camera.pitch));
+        }
+      } else if (width > 0 && pointer.inside) {
+        camera.targetYaw = (pointer.x / width - 0.5) * 0.18;
+        camera.targetPitch = (pointer.y / height - 0.5) * 0.12;
+      }
+    },
+    { passive: true },
+  );
+
+  window.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (event.button !== 0 && event.pointerType === 'mouse') return;
+      if (isInteractive(event.target) || !inHero(event.clientX, event.clientY)) return;
+      down = {
+        x: event.clientX,
+        y: event.clientY,
+        t0: performance.now(),
+        dragging: false,
+        type: event.pointerType,
+      };
+    },
+    { passive: true },
+  );
+
+  window.addEventListener(
+    'pointerup',
+    (event) => {
+      if (!down) return;
+      const moved = Math.hypot(event.clientX - down.x, event.clientY - down.y);
+      const elapsed = performance.now() - down.t0;
+      const wasDragging = down.dragging;
+      down = null;
+      camera.dragging = false;
+
+      if (wasDragging) return;
+      // 轻点/短按：在指针位置放一圈冲击波（触屏同样可用，不阻止滚动）
+      if (moved < 12 && elapsed < 500 && inHero(event.clientX, event.clientY)) {
+        const rect = host.getBoundingClientRect();
+        ripples.push({
+          x: event.clientX - rect.left,
+          y: event.clientY - rect.top,
+          t0: performance.now(),
+        });
+        if (ripples.length > 3) ripples.shift();
+      }
+    },
+    { passive: true },
+  );
+
+  window.addEventListener(
+    'pointerleave',
+    () => {
+      pointer.inside = false;
+      camera.targetYaw = 0;
+      camera.targetPitch = 0;
+    },
+    { passive: true },
+  );
+
+  // ---------- 启动 ----------
   readTheme();
+  initGl();
   resize();
   draw(0);
 
@@ -539,25 +950,6 @@
     readTheme();
     if (!running) draw(performance.now());
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-
-  window.addEventListener(
-    'pointermove',
-    (event) => {
-      const rect = host.getBoundingClientRect();
-      pointer.x = event.clientX - rect.left;
-      pointer.y = event.clientY - rect.top;
-      targetForce = 1;
-    },
-    { passive: true },
-  );
-
-  window.addEventListener(
-    'pointerleave',
-    () => {
-      targetForce = 0;
-    },
-    { passive: true },
-  );
 
   visible = host.getBoundingClientRect().top < window.innerHeight;
   sync();

@@ -186,9 +186,10 @@ const coverHue = (value: string) => {
       </div>
     </div>
 
-    {/* 首屏星座：每点一篇文章，按系列聚成簇。纯装饰，语义信息在下方 NOW 栏。 */}
+    {/* 首屏星云：云层走 WebGL 体积噪声，星点走 2D 画布（清晰星芒 + 数据映射）。 */}
     <div class="hero__field" data-field={JSON.stringify(fieldGroups)} aria-hidden="true">
-      <canvas></canvas>
+      <canvas class="hero__clouds"></canvas>
+      <canvas class="hero__stars"></canvas>
     </div>
 
     <aside class="hero__now" aria-label="站点近况">

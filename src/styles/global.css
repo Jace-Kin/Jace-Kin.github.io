@@ -86,13 +86,13 @@
   /* 亮色是"水彩星云"：纸上的多色晕染，不是把暗色版反过来做。
      五色相都保持在高明度、低饱和，叠加用 source-over —— 不让颜色
      相乘变深，画面才不会发灰发脏；星是暖白发光点。 */
-  --nebula-base: 232 214 186;
-  --nebula-a: 238 208 154;
-  --nebula-b: 240 190 178;
-  --nebula-c: 186 210 194;
-  --nebula-d: 204 190 222;
-  --nebula-e: 184 204 226;
-  --nebula-cloud-alpha: 0.13;
+  --nebula-base: 238 210 168;
+  --nebula-a: 246 204 118;
+  --nebula-b: 247 178 160;
+  --nebula-c: 158 208 180;
+  --nebula-d: 200 174 234;
+  --nebula-e: 156 198 242;
+  --nebula-cloud-alpha: 0.16;
   --nebula-star: 255 251 239;
   --font-display: "Blog Serif", "Songti SC", "Noto Serif CJK SC", SimSun, serif;
   /* 等宽只用于数字/代码：系统 mono，不额外下载字体 */
@@ -750,9 +750,20 @@ p {
 }
 
 .hero__field canvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* 云层在下、星点在上：云由 WebGL 半分辨率渲染，星点保持全分辨率。 */
+.hero__clouds {
+  z-index: 0;
+}
+
+.hero__stars {
+  z-index: 1;
 }
 
 .hero__intro {
