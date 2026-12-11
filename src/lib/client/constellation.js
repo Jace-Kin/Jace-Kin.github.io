@@ -305,6 +305,7 @@ uniform float uCount;
 uniform float uAlpha;
 uniform float uSat;
 uniform float uBright;
+uniform float uNarrow;
 uniform sampler2D uClusters;
 uniform sampler2D uColors;
 uniform sampler2D uStarLight;
@@ -449,6 +450,9 @@ void main() {
   col = clamp(col * uBright, 0.0, 1.0);
   // 细节同时作用在透明度上：纸上的云才有厚薄，不是一层均匀色膜
   alpha *= 0.68 + detail * 0.62;
+  // 手机竖屏：标题区云气柔化，保证文字对比；下半屏保持完整
+  alpha *= mix(1.0, 0.5 + 0.5 * smoothstep(0.2, 0.36, uv.y), uNarrow);
+
   // 画布边缘淡出，避免云被裁出一条直边
   float edgeFade =
     smoothstep(0.0, 0.06, uv.x) * smoothstep(0.0, 0.06, 1.0 - uv.x) *
@@ -552,6 +556,7 @@ void main() {
       alpha: gl.getUniformLocation(glProgram, 'uAlpha'),
       sat: gl.getUniformLocation(glProgram, 'uSat'),
       bright: gl.getUniformLocation(glProgram, 'uBright'),
+      narrow: gl.getUniformLocation(glProgram, 'uNarrow'),
       clusters: gl.getUniformLocation(glProgram, 'uClusters'),
       colors: gl.getUniformLocation(glProgram, 'uColors'),
       starLight: gl.getUniformLocation(glProgram, 'uStarLight'),
@@ -623,6 +628,8 @@ void main() {
     gl.uniform1f(glUniforms.alpha, isDark ? (mobile ? 0.95 : 0.88) : (mobile ? 0.92 : 0.62));
     gl.uniform1f(glUniforms.sat, isDark ? 1.2 : (mobile ? 1.55 : 1.3));
     gl.uniform1f(glUniforms.bright, 1.0);
+    gl.uniform1f(glUniforms.narrow, window.innerWidth <= 1024 ? 1 : 0);
+    gl.uniform1f(glUniforms.narrow, window.innerWidth <= 1024 ? 1 : 0);
 
 
     gl.activeTexture(gl.TEXTURE0);
