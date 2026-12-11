@@ -112,8 +112,8 @@
       const cluster = clusters[i];
       const t = n === 1 ? 0.5 : i / (n - 1);
       if (narrow) {
-        cluster.cx = 0.34 + t * 0.32 + Math.sin(i * 1.7) * 0.012;
-        cluster.cy = 0.55 + (i % 2) * 0.12 + Math.sin(t * Math.PI) * 0.015;
+        cluster.cx = 0.36 + t * 0.28 + Math.sin(i * 1.7) * 0.01;
+        cluster.cy = 0.54 + (i % 2) * 0.11 + Math.sin(t * Math.PI) * 0.012;
       } else {
         cluster.cx = 0.32 + t * 0.56;
         cluster.cy = 0.46 + (i % 2 ? 0.15 : -0.13) + Math.sin(t * Math.PI * 1.4 - 0.4) * 0.05;
@@ -141,7 +141,7 @@
       cx: 0.5,
       cy: 0.5,
       // 团越大铺得越开（单位：画幅短边的比例）
-      spread: (0.1 + Math.sqrt(count) * 0.032) * (window.innerWidth <= 1024 ? 0.72 : 1),
+      spread: (0.1 + Math.sqrt(count) * 0.032) * (window.innerWidth <= 1024 ? 0.7 : 1),
       z: (rand() - 0.5) * 140,
       hueShift: g,
       hueIndex: g,
@@ -554,7 +554,7 @@ void main() {
     drawStarLight(t);
     const active = Math.min(clusters.length, 16);
     const data = new Uint8Array(16 * 4);
-    const radiusFactor = window.innerWidth <= 1024 ? 0.8 : 1.3;
+    const radiusFactor = window.innerWidth <= 1024 ? 0.75 : 1.3;
     for (let i = 0; i < active; i += 1) {
       const cluster = clusters[i];
       const p = project(cluster.cx * width, cluster.cy * height, cluster.z);
@@ -578,7 +578,7 @@ void main() {
     gl.uniform1f(glUniforms.rot, camera.yaw * 0.18);
     gl.uniform1f(glUniforms.count, active);
     gl.uniform1f(glUniforms.alpha, isDark ? 0.88 : 0.62);
-    gl.uniform1f(glUniforms.sat, isDark ? 1.15 : 1.3);
+    gl.uniform1f(glUniforms.sat, isDark ? 1.2 : 1.3);
     gl.uniform1f(glUniforms.bright, 1.0);
 
 
