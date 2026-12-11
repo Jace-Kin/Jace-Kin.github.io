@@ -115,7 +115,7 @@
         cluster.cx = 0.2 + t * 0.6 + Math.sin(i * 1.7) * 0.02;
         cluster.cy = 0.5 + (i % 2) * 0.19 + Math.sin(t * Math.PI) * 0.02;
       } else {
-        cluster.cx = 0.32 + t * 0.58;
+        cluster.cx = 0.32 + t * 0.56;
         cluster.cy = 0.46 + (i % 2 ? 0.15 : -0.13) + Math.sin(t * Math.PI * 1.4 - 0.4) * 0.05;
       }
     }
@@ -418,8 +418,8 @@ void main() {
   alpha *= 0.68 + detail * 0.62;
   // 画布边缘淡出，避免云被裁出一条直边
   float edgeFade =
-    smoothstep(0.0, 0.12, uv.x) * smoothstep(0.0, 0.12, 1.0 - uv.x) *
-    smoothstep(0.0, 0.09, uv.y) * smoothstep(0.0, 0.09, 1.0 - uv.y);
+    smoothstep(0.0, 0.06, uv.x) * smoothstep(0.0, 0.06, 1.0 - uv.x) *
+    smoothstep(0.0, 0.06, uv.y) * smoothstep(0.0, 0.06, 1.0 - uv.y);
   alpha *= edgeFade * uAlpha;
 
   gl_FragColor = vec4(col, alpha);
