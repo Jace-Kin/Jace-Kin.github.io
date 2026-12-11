@@ -277,8 +277,6 @@ uniform float uCount;
 uniform float uAlpha;
 uniform float uSat;
 uniform float uBright;
-uniform vec2 uCenter;
-uniform float uRadius;
 uniform sampler2D uClusters;
 uniform sampler2D uColors;
 uniform sampler2D uStarLight;
@@ -347,8 +345,9 @@ void main() {
     vec2 d2 = d - off;
     float g2 = exp(-dot(d2, d2) / (r * r * 0.35)) * 0.55;
     g += g2;
-    float shape = smoothstep(0.3, 0.68, n1 + g * 0.45);
-    shape *= 0.42 + detail * 1.08;
+    float shape = smoothstep(0.34, 0.62, n1 + g * 0.5);
+    shape *= 0.38 + detail * 0.96;
+    shape *= 1.0 - smoothstep(0.6, 0.8, n2) * 0.35;
     float w = g * shape * data.w * active;
     dens += w;
     core += exp(-dot(d, d) / (r * r * 0.04)) * data.w * active;
@@ -358,38 +357,25 @@ void main() {
   float mist = smoothstep(0.4, 0.82, n1) * 0.05;
   dens += mist;
 
-  // 星云核心：在最大团中心补一团密度，蓝白核才有实体可依
-  vec2 cd = (uv - uCenter) * vec2(aspect, 1.0);
-  float coreDens = exp(-dot(cd, cd) / max(0.0001, uRadius * uRadius * 0.075));
-  coreDens *= 0.28 + 0.26 * uTheme;
-  dens += coreDens;
+  // 颜色由低频噪声分区，而不是到中心的距离：蓝/紫/青各占一片，
+  // 玫瑰只在很小的噪声口袋里出现；没有同心色带，也没有大面积暖色。
+  vec3 cBlue = texture2D(uColors, vec2(0.03125, 0.5)).rgb;
+  vec3 cViolet = texture2D(uColors, vec2(0.09375, 0.5)).rgb;
+  vec3 cTeal = texture2D(uColors, vec2(0.15625, 0.5)).rgb;
+  vec3 cRose = texture2D(uColors, vec2(0.21875, 0.5)).rgb;
+  vec3 cCore = texture2D(uColors, vec2(0.28125, 0.5)).rgb;
 
-  // 蟹状星云式径向色场：颜色只随到星云中心的距离变化。
-  // 没有逐团配色，也就不存在团与团之间的色块接缝。
-  float rt = clamp(
-    length((uv - uCenter) * vec2(aspect, 1.0)) / max(0.05, uRadius),
-    0.0, 1.0
-  );
-  rt = clamp(rt + (n1 - 0.5) * 0.34 + (detail - 0.5) * 0.18, 0.0, 1.0);
+  float zone = smoothstep(0.3, 0.72, fbm(q * 0.85 + vec2(7.3, 2.1)));
+  vec3 col = mix(cBlue, cViolet, zone);
+  col = mix(col, cTeal, smoothstep(0.52, 0.8, n2) * 0.55);
+  col = mix(col, cRose, smoothstep(0.7, 0.86, detail) * 0.4);
 
-  vec3 cCore = texture2D(uColors, vec2(0.03125, 0.5)).rgb;
-  vec3 cTeal = texture2D(uColors, vec2(0.09375, 0.5)).rgb;
-  vec3 cGold = texture2D(uColors, vec2(0.15625, 0.5)).rgb;
-  vec3 cWarm = texture2D(uColors, vec2(0.21875, 0.5)).rgb;
-  vec3 col;
-  if (rt < 0.3) {
-    col = mix(cCore, cTeal, smoothstep(0.0, 0.3, rt));
-  } else if (rt < 0.62) {
-    col = mix(cTeal, cGold, smoothstep(0.3, 0.62, rt));
-  } else {
-    col = mix(cGold, cWarm, smoothstep(0.62, 1.0, rt));
-  }
-  // 中心蓝白核：即使噪声把 rt 推高，核心仍保持冷色
-  float coreZone = 1.0 - smoothstep(0.0, 0.32, rt);
-  col = mix(col, cCore, coreZone * (0.52 + 0.1 * uTheme));
-  // 亮度也随高频细节起伏：核心不糊成一块均匀色，丝状纹理才看得出来
-  col *= 0.8 + detail * 0.4;
-  float alpha = smoothstep(0.02, 0.82, dens) + coreZone * 0.04;
+  // 中心冷白核：只做很轻的一层，不形成明显的球
+  float coreZone = smoothstep(0.6, 1.6, core);
+  col = mix(col, cCore, coreZone * (0.3 + 0.12 * uTheme));
+  col *= 0.78 + detail * 0.44;
+  float alpha = smoothstep(0.02, 0.72, dens) + coreZone * 0.03;
+
   float lane = smoothstep(0.5, 0.8, n2) * clamp(dens * 3.0, 0.0, 1.0);
   float laneCol = mix(0.1, 0.52, uTheme);
   float laneAlpha = mix(0.4, 0.34, uTheme);
@@ -517,8 +503,6 @@ void main() {
       alpha: gl.getUniformLocation(glProgram, 'uAlpha'),
       sat: gl.getUniformLocation(glProgram, 'uSat'),
       bright: gl.getUniformLocation(glProgram, 'uBright'),
-      center: gl.getUniformLocation(glProgram, 'uCenter'),
-      radius: gl.getUniformLocation(glProgram, 'uRadius'),
       clusters: gl.getUniformLocation(glProgram, 'uClusters'),
       colors: gl.getUniformLocation(glProgram, 'uColors'),
       starLight: gl.getUniformLocation(glProgram, 'uStarLight'),
@@ -536,7 +520,7 @@ void main() {
     if (!gl || !glColorTex) return;
     const data = new Uint8Array(16 * 4);
     // 槽位 0-3：核心蓝白 / 青 / 金 / 橙红外缘 —— 着色器按距离采样
-    const roles = [palette[5], palette[3], palette[2], palette[1]];
+    const roles = [palette[1], palette[2], palette[3], palette[4], palette[5]];
     for (let i = 0; i < 16; i += 1) {
       const color = roles[i] || [0, 0, 0];
       data[i * 4] = color[0];
@@ -553,8 +537,7 @@ void main() {
     drawStarLight(t);
     const active = Math.min(clusters.length, 16);
     const data = new Uint8Array(16 * 4);
-    const radiusFactor = window.innerWidth <= 1024 ? 1.15 : 1.7;
-    const projected = [];
+    const radiusFactor = window.innerWidth <= 1024 ? 0.95 : 1.3;
     for (let i = 0; i < active; i += 1) {
       const cluster = clusters[i];
       const p = project(cluster.cx * width, cluster.cy * height, cluster.z);
@@ -564,18 +547,6 @@ void main() {
       data[i * 4 + 1] = Math.round((p.y / height) * 255);
       data[i * 4 + 2] = Math.round(radius * 255);
       data[i * 4 + 3] = Math.round(Math.min(1, weight) * 255);
-      projected.push({ x: p.x / width, y: p.y / height });
-    }
-    let centerIndex = 0;
-    for (let i = 1; i < active; i += 1) {
-      if (clusters[i].count > clusters[centerIndex].count) centerIndex = i;
-    }
-    const centerX = projected[centerIndex]?.x ?? 0.7;
-    const centerY = projected[centerIndex]?.y ?? 0.45;
-    const aspect = width / height;
-    let maxR = 0;
-    for (const p of projected) {
-      maxR = Math.max(maxR, Math.hypot((p.x - centerX) * aspect, p.y - centerY));
     }
     gl.bindTexture(gl.TEXTURE_2D, glClusterTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 16, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
@@ -593,8 +564,6 @@ void main() {
     gl.uniform1f(glUniforms.sat, isDark ? 1.02 : 1.45);
     gl.uniform1f(glUniforms.bright, 1.0);
 
-    gl.uniform2f(glUniforms.center, centerX, centerY);
-    gl.uniform1f(glUniforms.radius, Math.max(0.16, maxR * 1.22));
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, glClusterTex);
