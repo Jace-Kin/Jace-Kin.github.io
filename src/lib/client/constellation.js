@@ -112,8 +112,10 @@
       const cluster = clusters[i];
       const t = n === 1 ? 0.5 : i / (n - 1);
       if (narrow) {
-        cluster.cx = 0.36 + t * 0.28 + Math.sin(i * 1.7) * 0.01;
-        cluster.cy = 0.54 + (i % 2) * 0.11 + Math.sin(t * Math.PI) * 0.012;
+        // 竖屏：从标题下沿到下三分之一铺一条蛇形纵带，
+        // 左右有摆动、上下有纵深，而不是缩在底部中央的一团。
+        cluster.cx = 0.5 + Math.sin(i * 2.2) * 0.1;
+        cluster.cy = 0.38 + t * 0.36 + Math.sin(i * 1.3) * 0.012;
       } else {
         cluster.cx = 0.32 + t * 0.56;
         cluster.cy = 0.46 + (i % 2 ? 0.15 : -0.13) + Math.sin(t * Math.PI * 1.4 - 0.4) * 0.05;
@@ -131,9 +133,26 @@
     return palette[seq[index % seq.length]];
   };
 
+  // 手机端：把超过 10 篇的大组拆成多个亚团，沿纵向带铺开。
+  // 每篇文章仍然只对应一颗星，只是不再让一个超大团压过其他团。
+  const renderGroups = [];
+  for (const group of groups) {
+    if (window.innerWidth <= 1024 && group.count > 10) {
+      const parts = Math.min(3, Math.ceil(group.count / 8));
+      let remaining = group.count;
+      for (let part = 0; part < parts; part += 1) {
+        const size = part === parts - 1 ? remaining : Math.ceil(group.count / parts);
+        remaining -= size;
+        renderGroups.push({ ...group, count: size });
+      }
+    } else {
+      renderGroups.push(group);
+    }
+  }
+
   const clusters = [];
-  for (let g = 0; g < groups.length; g += 1) {
-    const group = groups[g];
+  for (let g = 0; g < renderGroups.length; g += 1) {
+    const group = renderGroups[g];
     const count = group.count;
     const cluster = {
       kind: group.kind,
@@ -458,7 +477,9 @@ void main() {
     if (!gl) return false;
 
     const vs = compile(gl.VERTEX_SHADER, VERT);
-    const fs = compile(gl.FRAGMENT_SHADER, FRAG);
+    // 手机端少一层 FBM octave：首帧更快，纹理依旧够用
+    const fragmentSource = window.innerWidth <= 1024 ? FRAG.replace('i < 4', 'i < 3') : FRAG;
+    const fs = compile(gl.FRAGMENT_SHADER, fragmentSource);
     if (!vs || !fs) {
       gl = null;
       return false;
@@ -554,7 +575,7 @@ void main() {
     drawStarLight(t);
     const active = Math.min(clusters.length, 16);
     const data = new Uint8Array(16 * 4);
-    const radiusFactor = window.innerWidth <= 1024 ? 0.75 : 1.3;
+    const radiusFactor = window.innerWidth <= 1024 ? 0.68 : 1.3;
     for (let i = 0; i < active; i += 1) {
       const cluster = clusters[i];
       const p = project(cluster.cx * width, cluster.cy * height, cluster.z);
@@ -768,8 +789,11 @@ void main() {
 
   // 星光层：把每颗星画成柔光，上传给云层着色器，让星照亮周围气体。
   // 这样星不是「浮在云上的贴片」，而是嵌在云里。
+  let starLightFrame = 0;
   const drawStarLight = (t) => {
     if (!starLightCtx || !gl) return;
+    // 星光变化很慢，手机端隔帧更新，省一次 46 个渐变的绘制与上传
+    if (window.innerWidth <= 1024 && (starLightFrame++ % 2)) return;
     const cw = starLightCanvas.width;
     const ch = starLightCanvas.height;
     starLightCtx.clearRect(0, 0, cw, ch);
@@ -933,6 +957,7 @@ void main() {
   };
 
   const sync = () => {
+    if (!ready) return;
     if (visible && !document.hidden && !reduce) start();
     else stop();
     if (reduce) draw(0);
@@ -1065,9 +1090,19 @@ void main() {
 
   // ---------- 启动 ----------
   readTheme();
-  initGl();
   resize();
+  // 先用 2D 近似画首帧，避免 WebGL 着色器编译阻塞首屏
   draw(0);
+
+  let ready = false;
+  requestAnimationFrame(() => {
+    initGl();
+    resize();
+    draw(performance.now());
+    ready = true;
+    visible = host.getBoundingClientRect().top < window.innerHeight;
+    sync();
+  });
 
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver(() => {
@@ -1101,6 +1136,4 @@ void main() {
     if (!running) draw(performance.now());
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
-  visible = host.getBoundingClientRect().top < window.innerHeight;
-  sync();
 })();
