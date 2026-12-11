@@ -86,13 +86,14 @@
   /* 亮色是"水彩星云"：纸上的多色晕染，不是把暗色版反过来做。
      五色相都保持在高明度、低饱和，叠加用 source-over —— 不让颜色
      相乘变深，画面才不会发灰发脏；星是暖白发光点。 */
-  --nebula-base: 236 214 186;
-  /* 蟹状星云式径向配色：e 蓝白核心 → c 青绿中层 → b 金 → a 橙红外缘 */
-  --nebula-a: 240 152 112;
-  --nebula-b: 236 192 124;
-  --nebula-c: 156 204 190;
-  --nebula-d: 196 182 216;
-  --nebula-e: 174 208 242;
+  --nebula-base: 214 190 164;
+  /* 参考图的自然配色：e 冷白核心 → c 钢蓝 → b 暖灰/桃 → a 锈橙外缘。
+     色相集中在 15-30° 与 195-210°，不引入绿色。 */
+  --nebula-a: 201 138 110;
+  --nebula-b: 214 168 138;
+  --nebula-c: 138 164 184;
+  --nebula-d: 160 160 170;
+  --nebula-e: 205 222 238;
   --nebula-cloud-alpha: 0.16;
   --nebula-star: 255 251 239;
   --font-display: "Blog Serif", "Songti SC", "Noto Serif CJK SC", SimSun, serif;
@@ -172,13 +173,13 @@ html[data-theme="dark"] {
   --ink: #f3f4f7;
   /* 暗色是"深空照片"：玫瑰（H-alpha）、金（尘埃）、青（OIII）、紫、天蓝。
      云瓣用 lighter 叠加，重叠处自然混出第三种颜色；星是冷白发光体。 */
-  --nebula-base: 40 50 70;
-  /* 蟹状星云：蓝白核心、青绿中层、金色尘埃、橙红外缘 */
-  --nebula-a: 245 120 78;
-  --nebula-b: 240 188 104;
-  --nebula-c: 70 205 190;
-  --nebula-d: 140 130 230;
-  --nebula-e: 150 205 255;
+  --nebula-base: 30 34 40;
+  /* 暗色：冷白核心、钢蓝、暖褐、锈橙，和参考图同一组低饱和色相 */
+  --nebula-a: 201 111 78;
+  --nebula-b: 190 150 110;
+  --nebula-c: 100 132 160;
+  --nebula-d: 70 82 98;
+  --nebula-e: 205 222 240;
   --nebula-cloud-alpha: 0.22;
   --nebula-star: 236 242 253;
 }
@@ -208,6 +209,8 @@ body {
   min-height: 100vh;
   margin: 0;
   min-width: 320px;
+  /* 首屏星云用 100vw 满幅，这里裁掉可能多出的滚动条宽度 */
+  overflow-x: clip;
 }
 
 /* Page-level ambient glow — sits on the bottom-most layer, full-bleed,
@@ -745,8 +748,13 @@ p {
 /* 星云画幅：铺满整个首屏（参考站的做法），星团集中在右半侧 —— 也就是
    标题之外的那块空白。作为单独一层压在文字下面，不参与栅格。 */
 .hero__field {
+  /* 星云铺满整个视口，不跟着正文栏的 63rem 宽度在右侧被裁掉。
+     left/right 用 50vw 抵消滚动条误差，body 上再裁掉横向溢出。 */
   position: absolute;
-  inset: 0;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 50vw);
+  right: calc(50% - 50vw);
   z-index: 0;
   pointer-events: none;
 }
@@ -4235,7 +4243,10 @@ button.icon-button:focus-visible {
   }
 
   .hero__field {
-    inset: 0;
+    top: 0;
+    bottom: 0;
+    left: calc(50% - 50vw);
+    right: calc(50% - 50vw);
   }
 
   .hero__now {

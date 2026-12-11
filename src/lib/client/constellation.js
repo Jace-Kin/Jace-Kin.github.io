@@ -115,7 +115,7 @@
         cluster.cx = 0.2 + t * 0.6 + Math.sin(i * 1.7) * 0.02;
         cluster.cy = 0.5 + (i % 2) * 0.19 + Math.sin(t * Math.PI) * 0.02;
       } else {
-        cluster.cx = 0.54 + t * 0.3;
+        cluster.cx = 0.36 + t * 0.5;
         cluster.cy = 0.46 + (i % 2 ? 0.15 : -0.13) + Math.sin(t * Math.PI * 1.4 - 0.4) * 0.05;
       }
     }
@@ -361,7 +361,7 @@ void main() {
   // 星云核心：在最大团中心补一团密度，蓝白核才有实体可依
   vec2 cd = (uv - uCenter) * vec2(aspect, 1.0);
   float coreDens = exp(-dot(cd, cd) / max(0.0001, uRadius * uRadius * 0.075));
-  coreDens *= 0.45 + 0.35 * uTheme;
+  coreDens *= 0.28 + 0.26 * uTheme;
   dens += coreDens;
 
   // 蟹状星云式径向色场：颜色只随到星云中心的距离变化。
@@ -386,10 +386,10 @@ void main() {
   }
   // 中心蓝白核：即使噪声把 rt 推高，核心仍保持冷色
   float coreZone = 1.0 - smoothstep(0.0, 0.32, rt);
-  col = mix(col, cCore, coreZone * (0.72 + 0.12 * uTheme));
+  col = mix(col, cCore, coreZone * (0.52 + 0.1 * uTheme));
   // 亮度也随高频细节起伏：核心不糊成一块均匀色，丝状纹理才看得出来
   col *= 0.8 + detail * 0.4;
-  float alpha = smoothstep(0.02, 0.82, dens) + coreZone * 0.06;
+  float alpha = smoothstep(0.02, 0.82, dens) + coreZone * 0.04;
   float lane = smoothstep(0.5, 0.8, n2) * clamp(dens * 3.0, 0.0, 1.0);
   float laneCol = mix(0.1, 0.52, uTheme);
   float laneAlpha = mix(0.4, 0.34, uTheme);
@@ -403,7 +403,7 @@ void main() {
   // 星光照亮周围气体：星不是浮在云上的贴片，而是嵌在云里
   vec4 slTex = texture2D(uStarLight, uv);
   float slA = clamp(slTex.a, 0.0, 1.0);
-  col += slTex.rgb * slA * (0.35 + uTheme * 0.25) * (0.55 + dens * 0.9);
+  col += slTex.rgb * slA * (0.2 + uTheme * 0.4) * (0.55 + dens * 0.9);
   alpha += slA * 0.16;
 
   // 恒星照亮的那团气体：核心向暖白提亮
@@ -589,9 +589,9 @@ void main() {
     gl.uniform2f(glUniforms.shift, camera.yaw * 0.12, -camera.pitch * 0.12);
     gl.uniform1f(glUniforms.rot, camera.yaw * 0.18);
     gl.uniform1f(glUniforms.count, active);
-    gl.uniform1f(glUniforms.alpha, isDark ? 1.0 : 0.9);
-    gl.uniform1f(glUniforms.sat, isDark ? 1.18 : 1.74);
-    gl.uniform1f(glUniforms.bright, isDark ? 1.02 : 1.06);
+    gl.uniform1f(glUniforms.alpha, isDark ? 0.95 : 0.89);
+    gl.uniform1f(glUniforms.sat, isDark ? 1.02 : 1.3);
+    gl.uniform1f(glUniforms.bright, 1.0);
 
     gl.uniform2f(glUniforms.center, centerX, centerY);
     gl.uniform1f(glUniforms.radius, Math.max(0.16, maxR * 1.22));
