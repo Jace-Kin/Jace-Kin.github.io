@@ -451,7 +451,7 @@ void main() {
   // 细节同时作用在透明度上：纸上的云才有厚薄，不是一层均匀色膜
   alpha *= 0.68 + detail * 0.62;
   // 手机竖屏：标题区云气柔化，保证文字对比；下半屏保持完整
-  alpha *= mix(1.0, 0.5 + 0.5 * smoothstep(0.2, 0.36, uv.y), uNarrow);
+  alpha *= mix(1.0, 0.94 + 0.06 * smoothstep(0.12, 0.3, uv.y), uNarrow);
 
   // 画布边缘淡出，避免云被裁出一条直边
   float edgeFade =
@@ -625,7 +625,7 @@ void main() {
     gl.uniform1f(glUniforms.count, active);
     // 手机亮色纸白更亮、屏幕更小，星云会被吞掉：单独提浓度/饱和
     const mobile = window.innerWidth <= 1024;
-    gl.uniform1f(glUniforms.alpha, isDark ? (mobile ? 0.95 : 0.88) : (mobile ? 0.92 : 0.62));
+    gl.uniform1f(glUniforms.alpha, isDark ? (mobile ? 1.0 : 0.88) : (mobile ? 0.95 : 0.62));
     gl.uniform1f(glUniforms.sat, isDark ? 1.2 : (mobile ? 1.55 : 1.3));
     gl.uniform1f(glUniforms.bright, 1.0);
     gl.uniform1f(glUniforms.narrow, window.innerWidth <= 1024 ? 1 : 0);
