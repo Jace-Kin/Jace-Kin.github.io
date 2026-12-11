@@ -761,6 +761,14 @@ p {
   pointer-events: none;
 }
 
+/* 拖动星云时锁住选中，避免标题/日期被拖出蓝色选区 */
+body.nebula-dragging,
+body.nebula-dragging * {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grabbing;
+}
+
 .hero__field canvas {
   position: absolute;
   inset: 0;

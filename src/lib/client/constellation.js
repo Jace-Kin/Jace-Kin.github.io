@@ -950,6 +950,12 @@ void main() {
 
   let down = null;
 
+  // 拖动星云时锁住文本选中：否则鼠标划过标题区会留下蓝色选区。
+  const setDragLock = (on) => {
+    document.body.classList.toggle('nebula-dragging', on);
+    if (on) window.getSelection()?.removeAllRanges();
+  };
+
   window.addEventListener(
     'pointermove',
     (event) => {
@@ -968,6 +974,7 @@ void main() {
         if (!down.dragging && Math.hypot(dx, dy) > 10 && event.pointerType === 'mouse') {
           down.dragging = true;
           camera.dragging = true;
+          setDragLock(true);
         }
         if (down.dragging) {
           camera.yaw += event.movementX * 0.0018;
@@ -988,6 +995,8 @@ void main() {
     (event) => {
       if (event.button !== 0 && event.pointerType === 'mouse') return;
       if (isInteractive(event.target) || !inHero(event.clientX, event.clientY)) return;
+      // 鼠标在星云画幅上按下时，不要开始选文字（触屏保持默认以支持滚动）
+      if (event.pointerType === 'mouse') event.preventDefault();
       down = {
         x: event.clientX,
         y: event.clientY,
@@ -996,7 +1005,7 @@ void main() {
         type: event.pointerType,
       };
     },
-    { passive: true },
+    { passive: false },
   );
 
   window.addEventListener(
@@ -1008,6 +1017,7 @@ void main() {
       const wasDragging = down.dragging;
       down = null;
       camera.dragging = false;
+      setDragLock(false);
 
       if (wasDragging) return;
       // 轻点/短按：在指针位置放一圈冲击波（触屏同样可用，不阻止滚动）
@@ -1023,6 +1033,14 @@ void main() {
     },
     { passive: true },
   );
+
+  const cancelDrag = () => {
+    down = null;
+    camera.dragging = false;
+    setDragLock(false);
+  };
+  window.addEventListener('pointercancel', cancelDrag, { passive: true });
+  window.addEventListener('blur', cancelDrag);
 
   window.addEventListener(
     'pointerleave',
