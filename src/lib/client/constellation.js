@@ -123,10 +123,12 @@
 
   // 每团的云色：一个团只用同色系，不在团内混冷暖，避免叠成灰褐。
   const clusterColor = (kind, index) => {
-    if (kind === 'works') return palette[1];
+    if (kind === 'works') return palette[2];
     if (kind === 'code') return palette[3];
-    if (kind === 'loose') return palette[5];
-    return palette[1 + (index % 5)];
+    if (kind === 'loose') return palette[1];
+    // 真实星云通常只有两三个主色相：珊瑚/金为主，青做冷却边缘
+    const seq = [1, 2, 3, 1, 2];
+    return palette[seq[index % seq.length]];
   };
 
   const clusters = [];
@@ -253,6 +255,9 @@
   let glBuffer = null;
   let glClusterTex = null;
   let glColorTex = null;
+  let glStarTex = null;
+  let starLightCanvas = null;
+  let starLightCtx = null;
   let glUniforms = null;
   let glScale = 0.5;
 
@@ -276,6 +281,7 @@ uniform float uDom;
 uniform vec3 uBase;
 uniform sampler2D uClusters;
 uniform sampler2D uColors;
+uniform sampler2D uStarLight;
 
 float hash21(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -336,8 +342,15 @@ void main() {
     vec3 tint = texture2D(uColors, vec2((fi + 0.5) / 16.0, 0.5)).rgb;
     vec2 d = (uv - data.xy) * vec2(aspect, 1.0);
     float r = max(0.02, data.z);
-    float g = exp(-dot(d, d) / (r * r));
+    // 每团拉成不同方向的椭圆，再叠一个偏心子团：像被潮汐/星风拉开的云
+    vec2 rd = rot2(d, fi * 2.1 + uTime * 0.008);
+    rd.y *= 0.62;
+    float g = exp(-dot(rd, rd) / (r * r));
     g *= g;
+    vec2 off = vec2(cos(fi * 3.3), sin(fi * 3.3)) * r * 0.5;
+    vec2 d2 = d - off;
+    float g2 = exp(-dot(d2, d2) / (r * r * 0.35)) * 0.55;
+    g += g2;
     float shape = smoothstep(0.3, 0.68, n1 + g * 0.45);
     shape *= 0.42 + detail * 1.08;
     float w = g * shape * data.w * active;
@@ -359,11 +372,17 @@ void main() {
   // 以最强的团色为主（0.62），其余颜色只做过渡 —— 多团重叠时不会变灰
   col = mix(col, bestCol, uDom);
   // 亮度也随高频细节起伏：核心不糊成一块均匀色，丝状纹理才看得出来
-  col *= 0.72 + detail * 0.64;
+  col *= 0.7 + detail * 0.66;
   float alpha = smoothstep(0.02, 0.82, dens);
-  float lane = smoothstep(0.58, 0.85, n2) * clamp(dens * 3.0, 0.0, 1.0) * uTheme;
-  col *= 1.0 - lane * 0.3;
-  alpha *= 1.0 - lane * 0.18;
+  float lane = smoothstep(0.55, 0.84, n2) * clamp(dens * 3.0, 0.0, 1.0) * uTheme;
+  col *= 1.0 - lane * 0.52;
+  alpha *= 1.0 - lane * 0.32;
+
+  // 星光照亮周围气体：星不是浮在云上的贴片，而是嵌在云里
+  vec4 slTex = texture2D(uStarLight, uv);
+  float slA = clamp(slTex.a, 0.0, 1.0);
+  col += slTex.rgb * slA * (0.35 + uTheme * 0.25) * (0.55 + dens * 0.9);
+  alpha += slA * 0.16;
 
   // 恒星照亮的那团气体：核心向暖白提亮
   vec3 warm = vec3(1.0, 0.95, 0.88);
@@ -374,8 +393,12 @@ void main() {
   col = mix(vec3(lum), col, uSat);
   col = clamp(col * uBright, 0.0, 1.0);
   // 细节同时作用在透明度上：纸上的云才有厚薄，不是一层均匀色膜
-  alpha *= 0.76 + detail * 0.5;
-  alpha *= uAlpha;
+  alpha *= 0.68 + detail * 0.62;
+  // 画布边缘淡出，避免云被裁出一条直边
+  float edgeFade =
+    smoothstep(0.0, 0.12, uv.x) * smoothstep(0.0, 0.12, 1.0 - uv.x) *
+    smoothstep(0.0, 0.09, uv.y) * smoothstep(0.0, 0.09, 1.0 - uv.y);
+  alpha *= edgeFade * uAlpha;
 
   gl_FragColor = vec4(col, alpha);
 }`;
@@ -447,6 +470,19 @@ void main() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 16, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(16 * 4));
 
+    // 星光纹理：把星点画成一张小图，云层着色器采样它，让星照亮周围气体
+    starLightCanvas = document.createElement('canvas');
+    starLightCanvas.width = 256;
+    starLightCanvas.height = 256;
+    starLightCtx = starLightCanvas.getContext('2d');
+    glStarTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, glStarTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+
     glUniforms = {
       res: gl.getUniformLocation(glProgram, 'uRes'),
       time: gl.getUniformLocation(glProgram, 'uTime'),
@@ -461,6 +497,7 @@ void main() {
       base: gl.getUniformLocation(glProgram, 'uBase'),
       clusters: gl.getUniformLocation(glProgram, 'uClusters'),
       colors: gl.getUniformLocation(glProgram, 'uColors'),
+      starLight: gl.getUniformLocation(glProgram, 'uStarLight'),
     };
 
     gl.disable(gl.DEPTH_TEST);
@@ -488,6 +525,7 @@ void main() {
 
   const drawGl = (t) => {
     if (!gl) return;
+    drawStarLight(t);
     const active = Math.min(clusters.length, 16);
     const data = new Uint8Array(16 * 4);
     for (let i = 0; i < active; i += 1) {
@@ -525,6 +563,9 @@ void main() {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, glColorTex);
     gl.uniform1i(glUniforms.colors, 1);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, glStarTex);
+    gl.uniform1i(glUniforms.starLight, 2);
 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
@@ -650,45 +691,95 @@ void main() {
     return boost;
   };
 
-  const drawStars = (t) => {
-    ctx.clearRect(0, 0, width, height);
+  // 同一套星点状态给两张画布共用：星点层画星核，星光层画它照亮的气体。
+  const starState = (cluster, star, t) => {
     const unit = Math.min(width, height);
+    const drift = Math.sin(t * star.speed + star.phase) * star.amp;
+    const driftY = Math.cos(t * star.speed * 0.85 + star.phase) * star.amp * 0.8;
+    const worldX = cluster.cx * width + star.ox * cluster.spread * unit + drift;
+    const worldY = cluster.cy * height + star.oy * cluster.spread * unit + driftY;
+    const p = project(worldX, worldY, star.z);
+    let x = p.x;
+    let y = p.y;
+    let boost = 0;
+
+    // 指针引力：星星被轻轻吸向指针，并绕出一个很小的切线位移
+    if (pointer.inside && !camera.dragging) {
+      const dx = x - pointer.x;
+      const dy = y - pointer.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 170 && dist > 0.001) {
+        const near = 1 - dist / 170;
+        const pull = near * near * 7;
+        x -= (dx / dist) * pull;
+        y -= (dy / dist) * pull;
+        x += (-dy / dist) * pull * 0.55;
+        y += (dx / dist) * pull * 0.55;
+        boost = near * 0.55;
+      }
+    }
+
+    boost += shockBoost(x, y);
+
+    // 景深：团后方的星被气体衰减，前方的星更亮更大
+    const depth = Math.min(1, Math.max(-1, (star.z - cluster.z) / 50));
+    const depthNorm = (depth + 1) / 2;
+    const twinkle = 0.86 + Math.sin(t * 0.7 + star.phase * 2.3) * 0.14;
+    const alpha =
+      Math.min(0.99, (star.flash * 0.9 + boost * 0.45) * twinkle) * (0.55 + 0.45 * depthNorm);
+    const baseScale =
+      Math.max(1, Math.min(1.9, unit / 420)) * (isDark ? 1 : 1.06) * (0.88 + 0.24 * depthNorm);
+
+    return {
+      x,
+      y,
+      boost,
+      alpha,
+      color: starColorOf(star.hue),
+      core: star.r * baseScale * p.scale,
+      depthNorm,
+    };
+  };
+
+  // 星光层：把每颗星画成柔光，上传给云层着色器，让星照亮周围气体。
+  // 这样星不是「浮在云上的贴片」，而是嵌在云里。
+  const drawStarLight = (t) => {
+    if (!starLightCtx || !gl) return;
+    const cw = starLightCanvas.width;
+    const ch = starLightCanvas.height;
+    starLightCtx.clearRect(0, 0, cw, ch);
+    starLightCtx.globalCompositeOperation = 'lighter';
+
     for (const cluster of clusters) {
       for (const star of cluster.stars) {
-        const drift = Math.sin(t * star.speed + star.phase) * star.amp;
-        const driftY = Math.cos(t * star.speed * 0.85 + star.phase) * star.amp * 0.8;
-        let worldX = cluster.cx * width + star.ox * cluster.spread * unit + drift;
-        let worldY = cluster.cy * height + star.oy * cluster.spread * unit + driftY;
-        const p = project(worldX, worldY, star.z);
-        let x = p.x;
-        let y = p.y;
-        let boost = 0;
+        const state = starState(cluster, star, t);
+        const radius = Math.max(1.5, ((state.core * 5.5) / width) * cw);
+        const x = (state.x / width) * cw;
+        const y = (state.y / height) * ch;
+        const glow = starLightCtx.createRadialGradient(x, y, 0, x, y, radius);
+        glow.addColorStop(0, `rgba(${state.color}, ${state.alpha * 0.35})`);
+        glow.addColorStop(0.4, `rgba(${state.color}, ${state.alpha * 0.16})`);
+        glow.addColorStop(1, `rgba(${state.color}, 0)`);
+        starLightCtx.fillStyle = glow;
+        starLightCtx.beginPath();
+        starLightCtx.arc(x, y, radius, 0, Math.PI * 2);
+        starLightCtx.fill();
+      }
+    }
 
-        // 指针引力：星星被轻轻吸向指针，并绕出一个很小的切线位移
-        if (pointer.inside && !camera.dragging) {
-          const dx = x - pointer.x;
-          const dy = y - pointer.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < 170 && dist > 0.001) {
-            const near = 1 - dist / 170;
-            const pull = near * near * 7;
-            x -= (dx / dist) * pull;
-            y -= (dy / dist) * pull;
-            x += (-dy / dist) * pull * 0.55;
-            y += (dx / dist) * pull * 0.55;
-            boost = near * 0.55;
-          }
-        }
+    gl.bindTexture(gl.TEXTURE_2D, glStarTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, starLightCanvas);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  };
 
-        boost += shockBoost(x, y);
+  const drawStars = (t) => {
+    ctx.clearRect(0, 0, width, height);
+    for (const cluster of clusters) {
+      for (const star of cluster.stars) {
+        const state = starState(cluster, star, t);
+        const { x, y, boost, alpha, color, core } = state;
 
-        const twinkle = 0.86 + Math.sin(t * 0.7 + star.phase * 2.3) * 0.14;
-        const alpha = Math.min(0.99, (star.flash * 0.9 + boost * 0.45) * twinkle) * (isDark ? 1 : 1);
-        const color = starColorOf(star.hue);
-        const baseScale = Math.max(1, Math.min(1.9, unit / 420)) * (isDark ? 1 : 1.06);
-        const core = star.r * baseScale * p.scale;
-
-        // 星核周围留一点亮晕（不再擦除云层：云和星分属两张画布）
         const halo = core * 5.4;
         const glow = ctx.createRadialGradient(x, y, 0, x, y, halo);
         glow.addColorStop(0, `rgba(${color}, ${alpha * (isDark ? 0.45 : 0.55)})`);
@@ -700,7 +791,7 @@ void main() {
         ctx.arc(x, y, halo, 0, Math.PI * 2);
         ctx.fill();
 
-        if (star.flash > 0.9 && boost < 0.15) {
+        if (star.flash > 0.9 && boost < 0.15 && state.depthNorm > 0.45) {
           const spike = core * 8;
           ctx.strokeStyle = `rgba(${color}, ${alpha * 0.3})`;
           ctx.lineWidth = 0.8;
@@ -786,6 +877,10 @@ void main() {
       glScale = width < 600 ? 0.75 : dpr >= 1.5 ? 0.6 : 0.55;
       cloudCanvas.width = Math.max(1, Math.round(width * glScale));
       cloudCanvas.height = Math.max(1, Math.round(height * glScale));
+      if (starLightCanvas) {
+        starLightCanvas.width = Math.max(96, Math.round(width * 0.3));
+        starLightCanvas.height = Math.max(96, Math.round(height * 0.3));
+      }
     }
     layout();
   };
