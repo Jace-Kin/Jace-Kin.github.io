@@ -391,8 +391,16 @@ void main() {
     }
     // 第 14 槽：主亮核索引（按篇数最大的团）
     let coreIndex = 0;
-    for (let i = 1; i < active; i += 1) {
-      if (clusters[i].count > clusters[coreIndex].count) coreIndex = i;
+    let coreScore = -1;
+    for (let i = 0; i < active; i += 1) {
+      const cluster = clusters[i];
+      const dist = Math.hypot(cluster.cx - pivotX, cluster.cy - pivotY);
+      // 大团优先，但离中心越远分数越低，主亮核不会落在边缘
+      const score = cluster.count / (0.18 + dist * 2.5);
+      if (score > coreScore) {
+        coreScore = score;
+        coreIndex = i;
+      }
     }
     data[14 * 4] = coreIndex;
     data[14 * 4 + 1] = 0;

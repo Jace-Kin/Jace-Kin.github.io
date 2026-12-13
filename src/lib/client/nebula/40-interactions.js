@@ -188,6 +188,20 @@
   window.addEventListener('touchend', endTwoFinger, { passive: true });
   window.addEventListener('touchcancel', endTwoFinger, { passive: true });
 
+  const resetCamera = () => {
+    camera.targetYaw = 0;
+    camera.targetPitch = 0;
+    camera.vYaw = 0;
+    camera.vPitch = 0;
+  };
+  window.addEventListener('dblclick', (event) => {
+    if (isInteractive(event.target) || !inHero(event.clientX, event.clientY)) return;
+    resetCamera();
+  });
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !(event.target instanceof HTMLInputElement)) resetCamera();
+  });
+
   window.addEventListener(
     'pointerleave',
     () => {

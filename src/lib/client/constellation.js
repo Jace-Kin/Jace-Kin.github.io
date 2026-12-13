@@ -738,8 +738,16 @@ void main() {
     }
     // 第 14 槽：主亮核索引（按篇数最大的团）
     let coreIndex = 0;
-    for (let i = 1; i < active; i += 1) {
-      if (clusters[i].count > clusters[coreIndex].count) coreIndex = i;
+    let coreScore = -1;
+    for (let i = 0; i < active; i += 1) {
+      const cluster = clusters[i];
+      const dist = Math.hypot(cluster.cx - pivotX, cluster.cy - pivotY);
+      // 大团优先，但离中心越远分数越低，主亮核不会落在边缘
+      const score = cluster.count / (0.18 + dist * 2.5);
+      if (score > coreScore) {
+        coreScore = score;
+        coreIndex = i;
+      }
     }
     data[14 * 4] = coreIndex;
     data[14 * 4 + 1] = 0;
@@ -1213,6 +1221,7 @@ void main() {
   let frameSamples = 0;
   let lastQualityChange = 0;
   let pendingQuality = 0;
+  let lastDebugPaint = 0;
 
   const frame = (time) => {
     if (lastFrameTime) {
@@ -1239,6 +1248,10 @@ void main() {
       }
     }
 
+    if (window.__paintNebulaDebug && time - lastDebugPaint > 500) {
+      lastDebugPaint = time;
+      window.__paintNebulaDebug();
+    }
     if (perfPanel && time - lastPerfPaint > 400) {
       lastPerfPaint = time;
       perfPanel.textContent = `nebula ${Math.round(1000 / Math.max(1, frameEma))}fps · q${quality} · ${document.documentElement.dataset.nebulaMode || '—'}`;
@@ -1458,6 +1471,20 @@ void main() {
   window.addEventListener('touchend', endTwoFinger, { passive: true });
   window.addEventListener('touchcancel', endTwoFinger, { passive: true });
 
+  const resetCamera = () => {
+    camera.targetYaw = 0;
+    camera.targetPitch = 0;
+    camera.vYaw = 0;
+    camera.vPitch = 0;
+  };
+  window.addEventListener('dblclick', (event) => {
+    if (isInteractive(event.target) || !inHero(event.clientX, event.clientY)) return;
+    resetCamera();
+  });
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !(event.target instanceof HTMLInputElement)) resetCamera();
+  });
+
   window.addEventListener(
     'pointerleave',
     () => {
@@ -1501,6 +1528,35 @@ void main() {
     });
   }
   paintMotionBtn();
+
+  const debugPanel = new URLSearchParams(location.search).has('nebula-debug')
+    ? (() => {
+        const el = document.createElement('div');
+        el.style.cssText = 'position:fixed;left:10px;bottom:52px;z-index:9999;font:11px/1.5 ui-monospace,monospace;padding:4px 7px;border-radius:6px;background:rgba(0,0,0,.62);color:#cfe8ff;pointer-events:none';
+        document.body.appendChild(el);
+        return el;
+      })()
+    : null;
+  const paintDebug = () => {
+    if (!debugPanel) return;
+    debugPanel.textContent =
+      `nebula w${width} · desk ${(layoutProgress() * 100).toFixed(0)}% · ` +
+      `pivot ${pivotX.toFixed(2)},${pivotY.toFixed(2)} · ${clusters.length}cl · ` +
+      `q${quality} · ${document.documentElement.dataset.nebulaMode || '—'}`;
+  };
+  if (debugPanel) {
+    window.__paintNebulaDebug = paintDebug;
+    window.__nebulaSnapshot = () => ({
+      width,
+      height,
+      desk: layoutProgress(),
+      pivot: [pivotX, pivotY],
+      quality,
+      mode: document.documentElement.dataset.nebulaMode,
+      clusters: clusters.map((c) => ({ x: c.cx, y: c.cy, count: c.count, spread: c.spread })),
+    });
+    paintDebug();
+  }
 
   const perfPanel = new URLSearchParams(location.search).has('nebula-perf')
     ? (() => {

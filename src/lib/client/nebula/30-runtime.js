@@ -32,6 +32,7 @@
   let frameSamples = 0;
   let lastQualityChange = 0;
   let pendingQuality = 0;
+  let lastDebugPaint = 0;
 
   const frame = (time) => {
     if (lastFrameTime) {
@@ -58,6 +59,10 @@
       }
     }
 
+    if (window.__paintNebulaDebug && time - lastDebugPaint > 500) {
+      lastDebugPaint = time;
+      window.__paintNebulaDebug();
+    }
     if (perfPanel && time - lastPerfPaint > 400) {
       lastPerfPaint = time;
       perfPanel.textContent = `nebula ${Math.round(1000 / Math.max(1, frameEma))}fps · q${quality} · ${document.documentElement.dataset.nebulaMode || '—'}`;

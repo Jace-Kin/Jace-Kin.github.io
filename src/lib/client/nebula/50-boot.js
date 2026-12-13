@@ -31,6 +31,35 @@
   }
   paintMotionBtn();
 
+  const debugPanel = new URLSearchParams(location.search).has('nebula-debug')
+    ? (() => {
+        const el = document.createElement('div');
+        el.style.cssText = 'position:fixed;left:10px;bottom:52px;z-index:9999;font:11px/1.5 ui-monospace,monospace;padding:4px 7px;border-radius:6px;background:rgba(0,0,0,.62);color:#cfe8ff;pointer-events:none';
+        document.body.appendChild(el);
+        return el;
+      })()
+    : null;
+  const paintDebug = () => {
+    if (!debugPanel) return;
+    debugPanel.textContent =
+      `nebula w${width} · desk ${(layoutProgress() * 100).toFixed(0)}% · ` +
+      `pivot ${pivotX.toFixed(2)},${pivotY.toFixed(2)} · ${clusters.length}cl · ` +
+      `q${quality} · ${document.documentElement.dataset.nebulaMode || '—'}`;
+  };
+  if (debugPanel) {
+    window.__paintNebulaDebug = paintDebug;
+    window.__nebulaSnapshot = () => ({
+      width,
+      height,
+      desk: layoutProgress(),
+      pivot: [pivotX, pivotY],
+      quality,
+      mode: document.documentElement.dataset.nebulaMode,
+      clusters: clusters.map((c) => ({ x: c.cx, y: c.cy, count: c.count, spread: c.spread })),
+    });
+    paintDebug();
+  }
+
   const perfPanel = new URLSearchParams(location.search).has('nebula-perf')
     ? (() => {
         const el = document.createElement('div');
