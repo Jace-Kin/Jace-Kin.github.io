@@ -234,6 +234,10 @@
   }
 
   // 相机：指针悬停给一个小角度，拖拽给大角度；松手后缓慢回正。
+  // 相机可旋转范围：比原来更大，3D 摆动更明显
+  const MAX_YAW = 0.85;
+  const MAX_PITCH = 0.55;
+
   const camera = {
     yaw: 0,
     pitch: 0,

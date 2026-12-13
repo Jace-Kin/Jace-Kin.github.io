@@ -264,6 +264,10 @@
   }
 
   // 相机：指针悬停给一个小角度，拖拽给大角度；松手后缓慢回正。
+  // 相机可旋转范围：比原来更大，3D 摆动更明显
+  const MAX_YAW = 0.85;
+  const MAX_PITCH = 0.55;
+
   const camera = {
     yaw: 0,
     pitch: 0,
@@ -1055,8 +1059,8 @@ void main() {
       camera.pitch += camera.vPitch;
       camera.vYaw *= 0.92;
       camera.vPitch *= 0.92;
-      camera.yaw = Math.max(-0.42, Math.min(0.42, camera.yaw));
-      camera.pitch = Math.max(-0.3, Math.min(0.3, camera.pitch));
+      camera.yaw = Math.max(-MAX_YAW, Math.min(MAX_YAW, camera.yaw));
+      camera.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, camera.pitch));
     } else {
       camera.vYaw = 0;
       camera.vPitch = 0;
@@ -1218,18 +1222,18 @@ void main() {
           }
           const mdx = event.clientX - down.lastX;
           const mdy = event.clientY - down.lastY;
-          camera.yaw += mdx * 0.0018;
-          camera.pitch += mdy * 0.0014;
-          camera.yaw = Math.max(-0.42, Math.min(0.42, camera.yaw));
-          camera.pitch = Math.max(-0.3, Math.min(0.3, camera.pitch));
-          camera.vYaw = mdx * 0.0018;
-          camera.vPitch = mdy * 0.0014;
+          camera.yaw += mdx * 0.0022;
+          camera.pitch += mdy * 0.0017;
+          camera.yaw = Math.max(-MAX_YAW, Math.min(MAX_YAW, camera.yaw));
+          camera.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, camera.pitch));
+          camera.vYaw = mdx * 0.0022;
+          camera.vPitch = mdy * 0.0017;
         }
         down.lastX = event.clientX;
         down.lastY = event.clientY;
       } else if (width > 0 && pointer.inside) {
-        camera.targetYaw = (pointer.x / width - 0.5) * 0.18;
-        camera.targetPitch = (pointer.y / height - 0.5) * 0.12;
+        camera.targetYaw = (pointer.x / width - 0.5) * 0.24;
+        camera.targetPitch = (pointer.y / height - 0.5) * 0.16;
       }
     },
     { passive: true },
@@ -1291,6 +1295,72 @@ void main() {
   };
   window.addEventListener('pointercancel', cancelDrag, { passive: true });
   window.addEventListener('blur', cancelDrag);
+
+  // 双指在星云区域按住后旋转：阻止该区域缩放/滚动，用两指夹角 + 中心位移驱动相机。
+  let twoFinger = null;
+  const touchPos = (touch) => ({
+    x: touch.clientX - hostRect.left,
+    y: touch.clientY - hostRect.top,
+  });
+  window.addEventListener(
+    'touchstart',
+    (event) => {
+      if (event.touches.length !== 2) return;
+      const a = touchPos(event.touches[0]);
+      const b = touchPos(event.touches[1]);
+      if (!inHero(event.touches[0].clientX, event.touches[0].clientY) ||
+          !inHero(event.touches[1].clientX, event.touches[1].clientY)) return;
+      event.preventDefault();
+      twoFinger = {
+        angle: Math.atan2(b.y - a.y, b.x - a.x),
+        cx: (a.x + b.x) / 2,
+        cy: (a.y + b.y) / 2,
+        yaw: camera.yaw,
+        pitch: camera.pitch,
+      };
+      down = null;
+      camera.dragging = true;
+      camera.vYaw = 0;
+      camera.vPitch = 0;
+      touchGlow = { x: twoFinger.cx, y: twoFinger.cy, t0: performance.now() };
+    },
+    { passive: false },
+  );
+  window.addEventListener(
+    'touchmove',
+    (event) => {
+      if (!twoFinger || event.touches.length < 2) return;
+      event.preventDefault();
+      const a = touchPos(event.touches[0]);
+      const b = touchPos(event.touches[1]);
+      let da = Math.atan2(b.y - a.y, b.x - a.x) - twoFinger.angle;
+      while (da > Math.PI) da -= Math.PI * 2;
+      while (da < -Math.PI) da += Math.PI * 2;
+      const cx = (a.x + b.x) / 2;
+      const cy = (a.y + b.y) / 2;
+      camera.yaw = Math.max(
+        -MAX_YAW,
+        Math.min(MAX_YAW, twoFinger.yaw + da * 1.15 + (cx - twoFinger.cx) * 0.0022),
+      );
+      camera.pitch = Math.max(
+        -MAX_PITCH,
+        Math.min(MAX_PITCH, twoFinger.pitch + (cy - twoFinger.cy) * 0.0022),
+      );
+      touchGlow = { x: cx, y: cy, t0: performance.now() };
+    },
+    { passive: false },
+  );
+  const endTwoFinger = (event) => {
+    if (!twoFinger || event.touches.length >= 2) return;
+    twoFinger = null;
+    camera.dragging = false;
+    camera.vYaw = 0;
+    camera.vPitch = 0;
+    camera.targetYaw = camera.yaw;
+    camera.targetPitch = camera.pitch;
+  };
+  window.addEventListener('touchend', endTwoFinger, { passive: true });
+  window.addEventListener('touchcancel', endTwoFinger, { passive: true });
 
   window.addEventListener(
     'pointerleave',

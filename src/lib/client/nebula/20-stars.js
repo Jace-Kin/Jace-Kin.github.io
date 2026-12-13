@@ -239,8 +239,8 @@
       camera.pitch += camera.vPitch;
       camera.vYaw *= 0.92;
       camera.vPitch *= 0.92;
-      camera.yaw = Math.max(-0.42, Math.min(0.42, camera.yaw));
-      camera.pitch = Math.max(-0.3, Math.min(0.3, camera.pitch));
+      camera.yaw = Math.max(-MAX_YAW, Math.min(MAX_YAW, camera.yaw));
+      camera.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, camera.pitch));
     } else {
       camera.vYaw = 0;
       camera.vPitch = 0;
