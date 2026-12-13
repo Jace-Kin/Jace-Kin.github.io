@@ -114,7 +114,7 @@
         const x = (state.x / width) * cw;
         const y = (state.y / height) * ch;
         const sprite = starSprite(state.color, 'light');
-        starLightCtx.globalAlpha = state.alpha * 0.35;
+        starLightCtx.globalAlpha = state.alpha * (camera.dragging ? 0.22 : 0.28);
         starLightCtx.drawImage(sprite, x - radius, y - radius, radius * 2, radius * 2);
       }
     }
@@ -138,7 +138,7 @@
         ctx.drawImage(sprite, x - halo, y - halo, halo * 2, halo * 2);
         ctx.globalAlpha = 1;
 
-        if (quality < 2 && star.flash > 0.9 && boost < 0.15 && state.depthNorm > 0.45) {
+        if (quality < 2 && !(camera.dragging && frameEma > 20) && star.flash > 0.9 && boost < 0.15 && state.depthNorm > 0.45) {
           const spike = core * 8;
           ctx.strokeStyle = `rgba(${color}, ${alpha * 0.3})`;
           ctx.lineWidth = 0.8;
@@ -255,6 +255,7 @@
     if (!gl) {
       document.documentElement.dataset.nebulaMode = '2d';
       ctx.clearRect(0, 0, width, height);
+      drawEnvelope2D(t);
       drawClouds2D(t);
       drawCores2D(t);
       drawDust2D(t);

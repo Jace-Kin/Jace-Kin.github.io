@@ -356,6 +356,7 @@
   let glClusterTex = null;
   let glColorTex = null;
   let glStarTex = null;
+  let glRippleTex = null;
   let starLightCanvas = null;
   let starLightCtx = null;
   let glUniforms = null;
@@ -384,7 +385,7 @@ uniform float uSat;
 uniform float uBright;
 uniform float uNarrow;
 uniform vec3 uPointer;
-uniform vec4 uRipple;
+uniform sampler2D uRipples;
 uniform sampler2D uClusters;
 uniform sampler2D uColors;
 uniform sampler2D uStarLight;
@@ -547,13 +548,16 @@ void main() {
   col += slTex.rgb * slA * (0.2 + uTheme * 0.4) * (0.55 + dens * 0.9);
   alpha += slA * 0.16;
 
-  // 冲击波经过云层时，气体也亮起一圈
-  float ripAge = clamp(uRipple.z, 0.0, 1.0);
-  vec2 rd = (uv - uRipple.xy) * vec2(aspect, 1.0);
-  float ripR = 0.02 + ripAge * 0.55;
-  float ring = exp(-pow((length(rd) - ripR) / 0.04, 2.0)) * (1.0 - ripAge) * uRipple.w;
-  col += cCore * ring * 0.35;
-  alpha += ring * 0.1;
+  // 冲击波经过云层时，气体也亮起一圈；最多同时 3 圈
+  for (int k = 0; k < 3; k++) {
+    vec4 rip = texture2D(uRipples, vec2((float(k) + 0.5) / 4.0, 0.5));
+    float ripAge = clamp(rip.z, 0.0, 1.0);
+    vec2 rd = (uv - rip.xy) * vec2(aspect, 1.0);
+    float ripR = 0.02 + ripAge * 0.55;
+    float ring = exp(-pow((length(rd) - ripR) / 0.04, 2.0)) * (1.0 - ripAge) * rip.w;
+    col += cCore * ring * 0.35;
+    alpha += ring * 0.1;
+  }
 
   // 恒星照亮的那团气体：核心向暖白提亮
   vec3 warm = vec3(1.0, 0.95, 0.88);
@@ -661,6 +665,15 @@ void main() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
 
+    // 冲击波纹理：4×1，最多同时 3 圈
+    glRippleTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, glRippleTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 4, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(16));
+
     glUniforms = {
       res: gl.getUniformLocation(glProgram, 'uRes'),
       time: gl.getUniformLocation(glProgram, 'uTime'),
@@ -673,7 +686,7 @@ void main() {
       bright: gl.getUniformLocation(glProgram, 'uBright'),
       narrow: gl.getUniformLocation(glProgram, 'uNarrow'),
       pointer: gl.getUniformLocation(glProgram, 'uPointer'),
-      ripple: gl.getUniformLocation(glProgram, 'uRipple'),
+      ripples: gl.getUniformLocation(glProgram, 'uRipples'),
       clusters: gl.getUniformLocation(glProgram, 'uClusters'),
       colors: gl.getUniformLocation(glProgram, 'uColors'),
       starLight: gl.getUniformLocation(glProgram, 'uStarLight'),
@@ -790,13 +803,19 @@ void main() {
       height > 0 ? pointer.y / height : 0.5,
       pointerForce,
     );
-    const rip = ripples.length ? ripples[ripples.length - 1] : null;
-    if (rip) {
+    const rippleData = new Uint8Array(16);
+    const latest = ripples.slice(-3);
+    for (let k = 0; k < 3; k += 1) {
+      const rip = latest[k];
+      if (!rip) continue;
       const age = Math.min(1, Math.max(0, (performance.now() - rip.t0) / 1100));
-      gl.uniform4f(glUniforms.ripple, rip.x / width, rip.y / height, age, 1 - age);
-    } else {
-      gl.uniform4f(glUniforms.ripple, 0, 0, 1, 0);
+      rippleData[k * 4] = Math.round((rip.x / width) * 255);
+      rippleData[k * 4 + 1] = Math.round((rip.y / height) * 255);
+      rippleData[k * 4 + 2] = Math.round(age * 255);
+      rippleData[k * 4 + 3] = Math.round((1 - age) * 255);
     }
+    gl.bindTexture(gl.TEXTURE_2D, glRippleTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 4, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, rippleData);
 
 
     gl.activeTexture(gl.TEXTURE0);
@@ -808,11 +827,31 @@ void main() {
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, glStarTex);
     gl.uniform1i(glUniforms.starLight, 2);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, glRippleTex);
+    gl.uniform1i(glUniforms.ripples, 3);
 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 
   // ---------- 2D 云层回落 ----------
+  const drawEnvelope2D = (t) => {
+    const cx = pivotX * width;
+    const cy = pivotY * height;
+    const radius = Math.min(width, height) * (0.42 + Math.sin(t * 0.08) * 0.02);
+    if (radius <= 4) return;
+    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+    ctx.globalCompositeOperation = isDark ? 'lighter' : 'source-over';
+    grad.addColorStop(0, `rgba(${palette[1].join(', ')}, ${isDark ? 0.1 : 0.06})`);
+    grad.addColorStop(0.55, `rgba(${palette[3].join(', ')}, ${isDark ? 0.045 : 0.03})`);
+    grad.addColorStop(1, `rgba(${palette[3].join(', ')}, 0)`);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+  };
+
   // 与 GL 的连续色场对齐：蓝 → 青 → 玫瑰，按团在布局中的位置取色。
   const mixColor = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
   const colorOf = (cluster, lobeHue) => {
@@ -866,8 +905,21 @@ void main() {
   };
 
   const drawCores2D = (t) => {
-    for (const cluster of clusters) {
-      if (cluster.count < 4) continue;
+    // 与 GL 一致：只画一个靠近中心的主核
+    let coreIndex = 0;
+    let coreScore = -1;
+    for (let i = 0; i < clusters.length; i += 1) {
+      const cluster = clusters[i];
+      const dist = Math.hypot(cluster.cx - pivotX, cluster.cy - pivotY);
+      const score = cluster.count / (0.18 + dist * 2.5);
+      if (score > coreScore) {
+        coreScore = score;
+        coreIndex = i;
+      }
+    }
+    for (let i = 0; i < clusters.length; i += 1) {
+      const cluster = clusters[i];
+      if (i !== coreIndex) continue;
       const spreadPx = cluster.spread * Math.min(width, height);
       const cx = cluster.cx * width;
       const cy = cluster.cy * height;
@@ -1038,7 +1090,7 @@ void main() {
         const x = (state.x / width) * cw;
         const y = (state.y / height) * ch;
         const sprite = starSprite(state.color, 'light');
-        starLightCtx.globalAlpha = state.alpha * 0.35;
+        starLightCtx.globalAlpha = state.alpha * (camera.dragging ? 0.22 : 0.28);
         starLightCtx.drawImage(sprite, x - radius, y - radius, radius * 2, radius * 2);
       }
     }
@@ -1062,7 +1114,7 @@ void main() {
         ctx.drawImage(sprite, x - halo, y - halo, halo * 2, halo * 2);
         ctx.globalAlpha = 1;
 
-        if (quality < 2 && star.flash > 0.9 && boost < 0.15 && state.depthNorm > 0.45) {
+        if (quality < 2 && !(camera.dragging && frameEma > 20) && star.flash > 0.9 && boost < 0.15 && state.depthNorm > 0.45) {
           const spike = core * 8;
           ctx.strokeStyle = `rgba(${color}, ${alpha * 0.3})`;
           ctx.lineWidth = 0.8;
@@ -1179,6 +1231,7 @@ void main() {
     if (!gl) {
       document.documentElement.dataset.nebulaMode = '2d';
       ctx.clearRect(0, 0, width, height);
+      drawEnvelope2D(t);
       drawClouds2D(t);
       drawCores2D(t);
       drawDust2D(t);
