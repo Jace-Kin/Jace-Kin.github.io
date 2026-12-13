@@ -58,6 +58,7 @@
   const gauss = () => (rand() + rand() + rand() - 1.5) / 1.5;
 
   let width = 0;
+  let hostRect = host.getBoundingClientRect();
   let height = 0;
   let dpr = 1;
   let isDark = false;
@@ -300,6 +301,10 @@
   let glUniforms = null;
   let glScale = 0.5;
   let glChecked = false;
+  // 自适应画质：0 高 / 1 中 / 2 低，按帧时间升降
+  let quality = 0;
+  const qualityScale = [1, 0.85, 0.7];
+  document.documentElement.dataset.nebulaQuality = '0';
 
   const VERT = `attribute vec2 aPos;
 void main() {
@@ -763,6 +768,32 @@ void main() {
   // ---------- 星点 ----------
   const starColorOf = (hue) => (isDark ? STAR_DARK : STAR_LIGHT)[hue % 4] ?? starTint.join(', ');
 
+  // 星点/星光都用预渲染 sprite，避免每帧创建上百个径向渐变
+  const starSpriteCache = new Map();
+  const starSprite = (color, kind) => {
+    const key = `${kind}|${color}`;
+    const cached = starSpriteCache.get(key);
+    if (cached) return cached;
+    const size = 64;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const g = canvas.getContext('2d');
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, `rgba(${color}, 1)`);
+    if (kind === 'light') {
+      grad.addColorStop(0.45, `rgba(${color}, 0.45)`);
+    } else {
+      grad.addColorStop(0.28, `rgba(${color}, 0.45)`);
+      grad.addColorStop(0.62, `rgba(${color}, 0.14)`);
+    }
+    grad.addColorStop(1, `rgba(${color}, 0)`);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+    starSpriteCache.set(key, canvas);
+    return canvas;
+  };
+
   const shockBoost = (x, y) => {
     let boost = 0;
     for (const ripple of ripples) {
@@ -830,11 +861,14 @@ void main() {
 
   // 星光层：把每颗星画成柔光，上传给云层着色器，让星照亮周围气体。
   // 这样星不是「浮在云上的贴片」，而是嵌在云里。
-  let starLightFrame = 0;
+  let lastStarLight = 0;
   const drawStarLight = (t) => {
     if (!starLightCtx || !gl) return;
-    // 星光变化很慢，手机端隔帧更新，省一次 46 个渐变的绘制与上传
-    if (window.innerWidth <= 1024 && (starLightFrame++ % 2)) return;
+    // 星光变化很慢：按时间降频（质量档越低越少更新）
+    const now = performance.now();
+    const interval = quality === 2 ? 66 : quality === 1 ? 50 : 33;
+    if (now - lastStarLight < interval) return;
+    lastStarLight = now;
     const cw = starLightCanvas.width;
     const ch = starLightCanvas.height;
     starLightCtx.clearRect(0, 0, cw, ch);
@@ -846,14 +880,9 @@ void main() {
         const radius = Math.max(1.5, ((state.core * 5.5) / width) * cw);
         const x = (state.x / width) * cw;
         const y = (state.y / height) * ch;
-        const glow = starLightCtx.createRadialGradient(x, y, 0, x, y, radius);
-        glow.addColorStop(0, `rgba(${state.color}, ${state.alpha * 0.35})`);
-        glow.addColorStop(0.4, `rgba(${state.color}, ${state.alpha * 0.16})`);
-        glow.addColorStop(1, `rgba(${state.color}, 0)`);
-        starLightCtx.fillStyle = glow;
-        starLightCtx.beginPath();
-        starLightCtx.arc(x, y, radius, 0, Math.PI * 2);
-        starLightCtx.fill();
+        const sprite = starSprite(state.color, 'light');
+        starLightCtx.globalAlpha = state.alpha * 0.35;
+        starLightCtx.drawImage(sprite, x - radius, y - radius, radius * 2, radius * 2);
       }
     }
 
@@ -871,17 +900,12 @@ void main() {
         const { x, y, boost, alpha, color, core } = state;
 
         const halo = core * 5.4;
-        const glow = ctx.createRadialGradient(x, y, 0, x, y, halo);
-        glow.addColorStop(0, `rgba(${color}, ${alpha * (isDark ? 0.45 : 0.55)})`);
-        glow.addColorStop(0.28, `rgba(${color}, ${alpha * 0.2})`);
-        glow.addColorStop(0.62, `rgba(${color}, ${alpha * 0.06})`);
-        glow.addColorStop(1, `rgba(${color}, 0)`);
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(x, y, halo, 0, Math.PI * 2);
-        ctx.fill();
+        const sprite = starSprite(color, 'star');
+        ctx.globalAlpha = alpha * (isDark ? 0.45 : 0.55);
+        ctx.drawImage(sprite, x - halo, y - halo, halo * 2, halo * 2);
+        ctx.globalAlpha = 1;
 
-        if (star.flash > 0.9 && boost < 0.15 && state.depthNorm > 0.45) {
+        if (quality < 2 && star.flash > 0.9 && boost < 0.15 && state.depthNorm > 0.45) {
           const spike = core * 8;
           ctx.strokeStyle = `rgba(${color}, ${alpha * 0.3})`;
           ctx.lineWidth = 0.8;
@@ -988,6 +1012,7 @@ void main() {
   // ---------- 尺寸 ----------
   const resize = () => {
     const rect = host.getBoundingClientRect();
+    hostRect = rect;
     width = Math.max(1, Math.round(rect.width));
     height = Math.max(1, Math.round(rect.height));
     dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -998,7 +1023,7 @@ void main() {
     if (gl) {
       // 窄屏用更高的云层分辨率，否则丝状结构会被放大糊掉
       const mobileAmt = 1 - smoothstep(880, 1320, width);
-      glScale = Math.min(0.78, 0.55 + 0.2 * mobileAmt + (dpr >= 1.5 ? 0.03 : 0));
+      glScale = Math.min(0.78, 0.55 + 0.2 * mobileAmt + (dpr >= 1.5 ? 0.03 : 0)) * qualityScale[quality];
       cloudCanvas.width = Math.max(1, Math.round(width * glScale));
       cloudCanvas.height = Math.max(1, Math.round(height * glScale));
       if (starLightCanvas) {
@@ -1013,8 +1038,38 @@ void main() {
   let raf = 0;
   let running = false;
   let visible = false;
+  let lastFrameTime = 0;
+  let frameEma = 16;
+  let frameSamples = 0;
+  let lastQualityChange = 0;
 
   const frame = (time) => {
+    if (lastFrameTime) {
+      const dt = Math.min(120, time - lastFrameTime);
+      frameEma = frameEma * 0.9 + dt * 0.1;
+      frameSamples += 1;
+    }
+    lastFrameTime = time;
+
+    // 每 90 帧评估一次；降档快、升档慢，避免来回抖
+    if (frameSamples >= 90) {
+      frameSamples = 0;
+      const now = performance.now();
+      if (now - lastQualityChange > 2500) {
+        if (frameEma > 20 && quality < 2) {
+          quality += 1;
+          document.documentElement.dataset.nebulaQuality = String(quality);
+          lastQualityChange = now;
+          resize();
+        } else if (frameEma < 12.5 && quality > 0) {
+          quality -= 1;
+          document.documentElement.dataset.nebulaQuality = String(quality);
+          lastQualityChange = now;
+          resize();
+        }
+      }
+    }
+
     draw(time);
     if (running) raf = requestAnimationFrame(frame);
   };
@@ -1022,6 +1077,7 @@ void main() {
   const start = () => {
     if (running || reduce) return;
     running = true;
+    lastFrameTime = 0;
     raf = requestAnimationFrame(frame);
   };
 
@@ -1042,10 +1098,8 @@ void main() {
     target instanceof Element &&
     !!target.closest('a, button, input, textarea, select, summary, [role="button"], [data-no-nebula]');
 
-  const inHero = (x, y) => {
-    const rect = host.getBoundingClientRect();
-    return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
-  };
+  const inHero = (x, y) =>
+    x >= hostRect.left && x <= hostRect.right && y >= hostRect.top && y <= hostRect.bottom;
 
   let down = null;
 
@@ -1058,14 +1112,13 @@ void main() {
   window.addEventListener(
     'pointermove',
     (event) => {
-      const rect = host.getBoundingClientRect();
-      pointer.x = event.clientX - rect.left;
-      pointer.y = event.clientY - rect.top;
+      pointer.x = event.clientX - hostRect.left;
+      pointer.y = event.clientY - hostRect.top;
       pointer.inside =
-        event.clientX >= rect.left &&
-        event.clientX <= rect.right &&
-        event.clientY >= rect.top &&
-        event.clientY <= rect.bottom;
+        event.clientX >= hostRect.left &&
+        event.clientX <= hostRect.right &&
+        event.clientY >= hostRect.top &&
+        event.clientY <= hostRect.bottom;
 
       if (down) {
         const dx = event.clientX - down.x;
@@ -1132,10 +1185,9 @@ void main() {
       if (wasDragging) return;
       // 轻点/短按：在指针位置放一圈冲击波（触屏同样可用，不阻止滚动）
       if (moved < 12 && elapsed < 500 && inHero(event.clientX, event.clientY)) {
-        const rect = host.getBoundingClientRect();
         ripples.push({
-          x: event.clientX - rect.left,
-          y: event.clientY - rect.top,
+          x: event.clientX - hostRect.left,
+          y: event.clientY - hostRect.top,
           t0: performance.now(),
         });
         if (ripples.length > 3) ripples.shift();
@@ -1174,9 +1226,44 @@ void main() {
     resize();
     draw(performance.now());
     ready = true;
-    visible = host.getBoundingClientRect().top < window.innerHeight;
+    visible = hostRect.top < window.innerHeight;
     sync();
   });
+
+  cloudCanvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    gl = null;
+    glChecked = true;
+    ready = true;
+    document.documentElement.dataset.nebulaMode = '2d';
+    document.documentElement.dataset.nebulaReady = 'true';
+    resize();
+    draw(performance.now());
+  });
+  cloudCanvas.addEventListener('webglcontextrestored', () => {
+    initGl();
+    glChecked = false;
+    resize();
+    draw(performance.now());
+    document.documentElement.dataset.nebulaReady = 'true';
+    visible = hostRect.top < window.innerHeight;
+    sync();
+  });
+
+  // 滚动时 hero 的视口位置会变，缓存 rect，避免 pointermove 高频读布局
+  let rectTick = false;
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (rectTick) return;
+      rectTick = true;
+      requestAnimationFrame(() => {
+        rectTick = false;
+        hostRect = host.getBoundingClientRect();
+      });
+    },
+    { passive: true },
+  );
 
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver(() => {
