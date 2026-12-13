@@ -241,6 +241,10 @@
       // 固定的随机极坐标：形成有疏密的团簇，而不是等距螺旋
       mAngle: rand() * Math.PI * 2,
       mRad: Math.pow(rand(), 0.72),
+      // 极慢的呼吸：每团绕基准位置漂移，并让浓度轻微起伏
+      breath: rand() * Math.PI * 2,
+      driftSpeed: 0.05 + rand() * 0.04,
+      driftAmp: 0.008 + rand() * 0.008,
       jx: (rand() - 0.5) * 0.03,
       jy: (rand() - 0.5) * 0.03,
       dir: g % 2 === 0 ? 1 : -1,
@@ -315,6 +319,11 @@
 
     clusters.push(cluster);
   }
+
+  const clusterDrift = (cluster, t) => ({
+    x: Math.cos(t * cluster.driftSpeed + cluster.breath) * cluster.driftAmp,
+    y: Math.sin(t * cluster.driftSpeed * 0.82 + cluster.breath) * cluster.driftAmp * 0.8,
+  });
 
   // 相机：指针悬停给一个小角度，拖拽给大角度；松手后缓慢回正。
   // 相机可旋转范围：比原来更大，3D 摆动更明显

@@ -103,7 +103,7 @@ void main() {
     float active = step(fi, uCount - 0.5);
     vec4 data = texture2D(uClusters, vec2((fi + 0.5) / 16.0, 0.5));
     vec2 d = (uvW - data.xy) * vec2(aspect, 1.0);
-    float r = max(0.02, data.z);
+    float r = max(0.02, data.z * (1.0 + sin(uTime * 0.09 + fi * 1.7) * 0.035));
     // 每团拉成不同方向的椭圆，再叠一个偏心子团：像被潮汐/星风拉开的云
     // 每个团的椭圆方向做固定哈希抖动，避免 fi*2.1 的规律序列
     float tilt = fi * 1.7 + fract(fi * 0.6180339) * 4.2;
@@ -133,7 +133,7 @@ void main() {
 
   // 全局包络：把多个团连成一整片星云（body 存在 cluster 纹理第 15 槽）
   vec4 body = texture2D(uClusters, vec2(15.5 / 16.0, 0.5));
-  vec2 bd = (uv - body.xy) * vec2(aspect, 1.0) / max(0.001, body.z);
+  vec2 bd = (uv - body.xy) * vec2(aspect, 1.0) / max(0.001, body.z * (1.0 + sin(uTime * 0.11) * 0.05));
   dens += exp(-dot(bd, bd)) * smoothstep(0.3, 0.68, n1) * body.w;
 
   // 四色相由不同频率的噪声分别控制，各占一小片、互相穿插：
@@ -381,13 +381,15 @@ void main() {
     const radiusFactor = mobileRadius + (1.3 - mobileRadius) * desk;
     for (let i = 0; i < active; i += 1) {
       const cluster = clusters[i];
-      const p = project(cluster.cx * width, cluster.cy * height, cluster.z);
+      const drift = clusterDrift(cluster, t);
+      const p = project((cluster.cx + drift.x) * width, (cluster.cy + drift.y) * height, cluster.z);
       const radius = Math.min(0.62, Math.max(0.03, cluster.spread * radiusFactor * p.scale));
       const mobileWeight = isDark
         ? 0.5 + Math.min(0.5, cluster.count * 0.012)
         : 0.68 + Math.min(0.08, cluster.count * 0.004);
       const desktopWeight = 0.35 + Math.min(0.65, cluster.count * 0.02);
       let weight = desktopWeight + (mobileWeight - desktopWeight) * mobile;
+      weight *= 1 + Math.sin(t * 0.08 + cluster.breath) * 0.12;
       // 手机端上半屏的团轻一点，避免压住头像/标题
       const upper = Math.min(1, Math.max(0, (cluster.cy - 0.12) / 0.45));
       weight *= 1 - mobile * 0.08 * (1 - upper);
@@ -517,6 +519,7 @@ void main() {
   const drawClouds2D = (t) => {
     ctx.globalCompositeOperation = isDark ? 'lighter' : 'source-over';
     for (const cluster of clusters) {
+      const drift = clusterDrift(cluster, t);
       const spreadPx = cluster.spread * Math.min(width, height);
       const strength = Math.min(
         isDark ? 0.38 : 0.24,
@@ -526,8 +529,8 @@ void main() {
       for (let l = 0; l < lobeCount; l += 1) {
         const lobe = cluster.lobes[l];
         const ang = lobe.angle + t * 0.014 * lobe.dir + Math.sin(t * 0.11 + lobe.phase) * 0.06;
-        const cx = cluster.cx * width + Math.cos(ang) * spreadPx * lobe.dist;
-        const cy = cluster.cy * height + Math.sin(ang) * spreadPx * lobe.dist * 0.85;
+        const cx = (cluster.cx + drift.x) * width + Math.cos(ang) * spreadPx * lobe.dist;
+        const cy = (cluster.cy + drift.y) * height + Math.sin(ang) * spreadPx * lobe.dist * 0.85;
         const edge = Math.min(cx, width - cx, cy, height - cy);
         const radius = Math.min(spreadPx * lobe.size, edge / 1.45);
         if (radius <= 8) continue;
@@ -569,9 +572,10 @@ void main() {
     for (let i = 0; i < clusters.length; i += 1) {
       const cluster = clusters[i];
       if (i !== coreIndex) continue;
+      const drift = clusterDrift(cluster, t);
       const spreadPx = cluster.spread * Math.min(width, height);
-      const cx = cluster.cx * width;
-      const cy = cluster.cy * height;
+      const cx = (cluster.cx + drift.x) * width;
+      const cy = (cluster.cy + drift.y) * height;
       const edge = Math.min(cx, width - cx, cy, height - cy);
       const radius = Math.min(spreadPx * 0.5, edge / 1.3);
       if (radius <= 12) continue;
@@ -600,9 +604,10 @@ void main() {
   const drawDust2D = (t) => {
     ctx.globalCompositeOperation = isDark ? 'lighter' : 'source-over';
     for (const cluster of clusters) {
+      const drift = clusterDrift(cluster, t);
       const spreadPx = cluster.spread * Math.min(width, height);
-      const cx = cluster.cx * width;
-      const cy = cluster.cy * height;
+      const cx = (cluster.cx + drift.x) * width;
+      const cy = (cluster.cy + drift.y) * height;
       const rot = t * 0.01 * cluster.dir + cluster.rot;
       const cos = Math.cos(rot);
       const sin = Math.sin(rot);

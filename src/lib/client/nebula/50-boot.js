@@ -56,6 +56,10 @@
       quality,
       mode: document.documentElement.dataset.nebulaMode,
       clusters: clusters.map((c) => ({ x: c.cx, y: c.cy, count: c.count, spread: c.spread })),
+      drift: clusters.map((c) => {
+        const d = clusterDrift(c, performance.now() / 1000);
+        return { x: +d.x.toFixed(4), y: +d.y.toFixed(4) };
+      }),
     });
     paintDebug();
   }

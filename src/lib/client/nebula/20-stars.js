@@ -47,8 +47,9 @@
     const unit = Math.min(width, height);
     const drift = Math.sin(t * star.speed + star.phase) * star.amp;
     const driftY = Math.cos(t * star.speed * 0.85 + star.phase) * star.amp * 0.8;
-    const worldX = cluster.cx * width + star.ox * cluster.spread * unit + drift;
-    const worldY = cluster.cy * height + star.oy * cluster.spread * unit + driftY;
+    const wobble = clusterDrift(cluster, t);
+    const worldX = (cluster.cx + wobble.x) * width + star.ox * cluster.spread * unit + drift;
+    const worldY = (cluster.cy + wobble.y) * height + star.oy * cluster.spread * unit + driftY;
     const p = project(worldX, worldY, star.z);
     let x = p.x;
     let y = p.y;
