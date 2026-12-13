@@ -286,6 +286,7 @@
     vPitch: 0,
   };
   const pointer = { x: -9999, y: -9999, inside: false };
+  let lastInteraction = 0;
   const ripples = [];
   let touchGlow = null;
   let motionOff = false;

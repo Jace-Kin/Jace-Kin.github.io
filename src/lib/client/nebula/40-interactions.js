@@ -65,6 +65,7 @@
     (event) => {
       if (event.button !== 0 && event.pointerType === 'mouse') return;
       if (isInteractive(event.target) || !inHero(event.clientX, event.clientY)) return;
+      lastInteraction = performance.now();
       if (event.pointerType !== 'mouse') {
         touchGlow = { x: pointer.x, y: pointer.y, t0: performance.now() };
       }
@@ -93,6 +94,7 @@
       const wasDragging = down.dragging;
       down = null;
       camera.dragging = false;
+      lastInteraction = performance.now();
       setDragLock(false);
 
       if (wasDragging) return;
@@ -141,6 +143,7 @@
       };
       down = null;
       camera.dragging = true;
+      lastInteraction = performance.now();
       camera.vYaw = 0;
       camera.vPitch = 0;
       touchGlow = { x: twoFinger.cx, y: twoFinger.cy, t0: performance.now() };
@@ -168,6 +171,7 @@
         Math.min(MAX_PITCH, twoFinger.pitch + (cy - twoFinger.cy) * 0.0022),
       );
       touchGlow = { x: cx, y: cy, t0: performance.now() };
+      lastInteraction = performance.now();
     },
     { passive: false },
   );
@@ -175,6 +179,7 @@
     if (!twoFinger || event.touches.length >= 2) return;
     twoFinger = null;
     camera.dragging = false;
+    lastInteraction = performance.now();
     camera.vYaw = 0;
     camera.vPitch = 0;
     camera.targetYaw = camera.yaw;

@@ -316,6 +316,7 @@
     vPitch: 0,
   };
   const pointer = { x: -9999, y: -9999, inside: false };
+  let lastInteraction = 0;
   const ripples = [];
   let touchGlow = null;
   let motionOff = false;
@@ -440,6 +441,8 @@ void main() {
 
   float dens = 0.0;
   float core = 0.0;
+  // 只有最大的团产生主亮核（第 14 槽存核心索引）
+  float coreIdx = texture2D(uClusters, vec2(14.5 / 16.0, 0.5)).r * 255.0;
 
   for (int i = 0; i < 12; i++) {
     float fi = float(i);
@@ -448,7 +451,9 @@ void main() {
     vec2 d = (uvW - data.xy) * vec2(aspect, 1.0);
     float r = max(0.02, data.z);
     // 每团拉成不同方向的椭圆，再叠一个偏心子团：像被潮汐/星风拉开的云
-    vec2 rd = rot2(d, fi * 2.1 + uTime * 0.008);
+    // 每个团的椭圆方向做固定哈希抖动，避免 fi*2.1 的规律序列
+    float tilt = fi * 1.7 + fract(fi * 0.6180339) * 4.2;
+    vec2 rd = rot2(d, tilt + uTime * 0.008);
     rd.y *= 0.62;
     float g = exp(-dot(rd, rd) / (r * r));
     g *= g;
@@ -464,7 +469,8 @@ void main() {
     shape *= 1.0 - smoothstep(0.6, 0.8, n2) * 0.35;
     float w = g * shape * data.w * active;
     dens += w;
-    core += exp(-dot(d, d) / (r * r * 0.04)) * data.w * active;
+    float isCore = 1.0 - step(0.5, abs(fi - coreIdx));
+    core += exp(-dot(d, d) / (r * r * 0.04)) * data.w * active * isCore;
   }
 
   // 团与团之间的稀薄介质，避免星云只像几个孤立的圆
@@ -730,6 +736,16 @@ void main() {
       if (py < minY) minY = py;
       if (py > maxY) maxY = py;
     }
+    // 第 14 槽：主亮核索引（按篇数最大的团）
+    let coreIndex = 0;
+    for (let i = 1; i < active; i += 1) {
+      if (clusters[i].count > clusters[coreIndex].count) coreIndex = i;
+    }
+    data[14 * 4] = coreIndex;
+    data[14 * 4 + 1] = 0;
+    data[14 * 4 + 2] = 0;
+    data[14 * 4 + 3] = 255;
+
     // 第 15 槽：全局包络中心/半径/强度
     const bodyX = (minX + maxX) / 2;
     const bodyY = (minY + maxY) / 2;
@@ -1196,6 +1212,7 @@ void main() {
   let frameEma = 16;
   let frameSamples = 0;
   let lastQualityChange = 0;
+  let pendingQuality = 0;
 
   const frame = (time) => {
     if (lastFrameTime) {
@@ -1210,13 +1227,11 @@ void main() {
       frameSamples = 0;
       const now = performance.now();
       if (now - lastQualityChange > 2500) {
-        if (frameEma > 23 && quality < 2) {
-          quality += 1;
-          document.documentElement.dataset.nebulaQuality = String(quality);
-          lastQualityChange = now;
-          resize();
-        } else if (frameEma < 17.5 && quality > 0) {
-          quality -= 1;
+        if (frameEma > 23 && quality < 2) pendingQuality = quality + 1;
+        else if (frameEma < 17.5 && quality > 0) pendingQuality = quality - 1;
+        // 画质档只在空闲/松手后切换，避免交互中分辨率突然变化
+        if (pendingQuality !== quality && !camera.dragging && now - lastInteraction > 1200) {
+          quality = pendingQuality;
           document.documentElement.dataset.nebulaQuality = String(quality);
           lastQualityChange = now;
           resize();
@@ -1320,6 +1335,7 @@ void main() {
     (event) => {
       if (event.button !== 0 && event.pointerType === 'mouse') return;
       if (isInteractive(event.target) || !inHero(event.clientX, event.clientY)) return;
+      lastInteraction = performance.now();
       if (event.pointerType !== 'mouse') {
         touchGlow = { x: pointer.x, y: pointer.y, t0: performance.now() };
       }
@@ -1348,6 +1364,7 @@ void main() {
       const wasDragging = down.dragging;
       down = null;
       camera.dragging = false;
+      lastInteraction = performance.now();
       setDragLock(false);
 
       if (wasDragging) return;
@@ -1396,6 +1413,7 @@ void main() {
       };
       down = null;
       camera.dragging = true;
+      lastInteraction = performance.now();
       camera.vYaw = 0;
       camera.vPitch = 0;
       touchGlow = { x: twoFinger.cx, y: twoFinger.cy, t0: performance.now() };
@@ -1423,6 +1441,7 @@ void main() {
         Math.min(MAX_PITCH, twoFinger.pitch + (cy - twoFinger.cy) * 0.0022),
       );
       touchGlow = { x: cx, y: cy, t0: performance.now() };
+      lastInteraction = performance.now();
     },
     { passive: false },
   );
@@ -1430,6 +1449,7 @@ void main() {
     if (!twoFinger || event.touches.length >= 2) return;
     twoFinger = null;
     camera.dragging = false;
+    lastInteraction = performance.now();
     camera.vYaw = 0;
     camera.vPitch = 0;
     camera.targetYaw = camera.yaw;

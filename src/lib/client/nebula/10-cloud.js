@@ -94,6 +94,8 @@ void main() {
 
   float dens = 0.0;
   float core = 0.0;
+  // 只有最大的团产生主亮核（第 14 槽存核心索引）
+  float coreIdx = texture2D(uClusters, vec2(14.5 / 16.0, 0.5)).r * 255.0;
 
   for (int i = 0; i < 12; i++) {
     float fi = float(i);
@@ -102,7 +104,9 @@ void main() {
     vec2 d = (uvW - data.xy) * vec2(aspect, 1.0);
     float r = max(0.02, data.z);
     // 每团拉成不同方向的椭圆，再叠一个偏心子团：像被潮汐/星风拉开的云
-    vec2 rd = rot2(d, fi * 2.1 + uTime * 0.008);
+    // 每个团的椭圆方向做固定哈希抖动，避免 fi*2.1 的规律序列
+    float tilt = fi * 1.7 + fract(fi * 0.6180339) * 4.2;
+    vec2 rd = rot2(d, tilt + uTime * 0.008);
     rd.y *= 0.62;
     float g = exp(-dot(rd, rd) / (r * r));
     g *= g;
@@ -118,7 +122,8 @@ void main() {
     shape *= 1.0 - smoothstep(0.6, 0.8, n2) * 0.35;
     float w = g * shape * data.w * active;
     dens += w;
-    core += exp(-dot(d, d) / (r * r * 0.04)) * data.w * active;
+    float isCore = 1.0 - step(0.5, abs(fi - coreIdx));
+    core += exp(-dot(d, d) / (r * r * 0.04)) * data.w * active * isCore;
   }
 
   // 团与团之间的稀薄介质，避免星云只像几个孤立的圆
@@ -384,6 +389,16 @@ void main() {
       if (py < minY) minY = py;
       if (py > maxY) maxY = py;
     }
+    // 第 14 槽：主亮核索引（按篇数最大的团）
+    let coreIndex = 0;
+    for (let i = 1; i < active; i += 1) {
+      if (clusters[i].count > clusters[coreIndex].count) coreIndex = i;
+    }
+    data[14 * 4] = coreIndex;
+    data[14 * 4 + 1] = 0;
+    data[14 * 4 + 2] = 0;
+    data[14 * 4 + 3] = 255;
+
     // 第 15 槽：全局包络中心/半径/强度
     const bodyX = (minX + maxX) / 2;
     const bodyY = (minY + maxY) / 2;

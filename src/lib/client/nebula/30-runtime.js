@@ -31,6 +31,7 @@
   let frameEma = 16;
   let frameSamples = 0;
   let lastQualityChange = 0;
+  let pendingQuality = 0;
 
   const frame = (time) => {
     if (lastFrameTime) {
@@ -45,13 +46,11 @@
       frameSamples = 0;
       const now = performance.now();
       if (now - lastQualityChange > 2500) {
-        if (frameEma > 23 && quality < 2) {
-          quality += 1;
-          document.documentElement.dataset.nebulaQuality = String(quality);
-          lastQualityChange = now;
-          resize();
-        } else if (frameEma < 17.5 && quality > 0) {
-          quality -= 1;
+        if (frameEma > 23 && quality < 2) pendingQuality = quality + 1;
+        else if (frameEma < 17.5 && quality > 0) pendingQuality = quality - 1;
+        // 画质档只在空闲/松手后切换，避免交互中分辨率突然变化
+        if (pendingQuality !== quality && !camera.dragging && now - lastInteraction > 1200) {
+          quality = pendingQuality;
           document.documentElement.dataset.nebulaQuality = String(quality);
           lastQualityChange = now;
           resize();
