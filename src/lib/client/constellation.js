@@ -172,10 +172,11 @@
       // 主核贴在标题右缘外，其余团沿两条贝塞尔臂向右上/右下展开，
       // 让星云和标题产生明确的左右构图关系，而不是一条随机横弧。
       const introRect = introEl ? introEl.getBoundingClientRect() : null;
+      const introLeft = introRect ? (introRect.left - hostRect.left) / Math.max(1, width) : 0.18;
       const introRight = introRect ? (introRect.right - hostRect.left) / Math.max(1, width) : 0.5;
-      const safeLeft = cl(introRight + 0.035, 0.5, 0.68);
+      const safeLeft = cl(introRight + 0.02, 0.5, 0.68);
       const safeRight = Math.min(0.94, safeLeft + 0.38);
-      const coreX = safeLeft + (safeRight - safeLeft) * 0.18;
+      const coreX = safeLeft + (safeRight - safeLeft) * 0.12;
       const coreY = 0.48;
       let dcx;
       let dcy;
@@ -183,14 +184,33 @@
         dcx = coreX + cluster.jx * 0.4;
         dcy = coreY + cluster.jy * 0.4;
       } else {
-        const arm = r % 2;
-        const step = Math.floor((r - 1) / 2);
-        const u = Math.min(1, 0.32 + step * 0.22);
-        const endY = arm === 0 ? 0.24 : 0.72;
-        const ctlY = arm === 0 ? 0.33 : 0.63;
-        const cx1 = safeLeft + (safeRight - safeLeft) * 0.55;
+        // 三臂扇形：左臂穿到标题背后，右上/右下两臂向外展开，
+        // 标题在星云内部，而不是星云全挤在右半边。
+        const arm = (r - 1) % 3;
+        const step = Math.floor((r - 1) / 3);
+        const u = Math.min(1, 0.34 + step * 0.28);
+        let endX;
+        let endY;
+        let ctlX;
+        let ctlY;
+        if (arm === 0) {
+          endX = Math.max(0.08, introLeft - 0.06);
+          endY = 0.52;
+          ctlX = introLeft + 0.2;
+          ctlY = 0.38;
+        } else if (arm === 1) {
+          endX = safeRight;
+          endY = 0.22;
+          ctlX = safeLeft + (safeRight - safeLeft) * 0.6;
+          ctlY = 0.32;
+        } else {
+          endX = safeRight;
+          endY = 0.76;
+          ctlX = safeLeft + (safeRight - safeLeft) * 0.6;
+          ctlY = 0.64;
+        }
         const w = 1 - u;
-        dcx = w * w * coreX + 2 * w * u * cx1 + u * u * safeRight;
+        dcx = w * w * coreX + 2 * w * u * ctlX + u * u * endX;
         dcy = w * w * coreY + 2 * w * u * ctlY + u * u * endY;
         dcx += cluster.jx * 0.5;
         dcy += cluster.jy * 0.5;
