@@ -167,8 +167,12 @@
     for (let i = 0; i < n; i += 1) {
       const cluster = clusters[i];
       const t = n === 1 ? 0.5 : i / (n - 1);
-      // 桌面：沿标题右侧上下错开的弧
-      const dcx = 0.32 + t * 0.56;
+      // 桌面：沿标题右侧上下错开的弧。
+      // 超宽屏把横向跨度收进一个以星云中心为基准的画幅，
+      // 避免 2560/3440 上星团被拉成一条稀疏的横线。
+      const rawCx = 0.32 + t * 0.56;
+      const wideFit = Math.min(1, (window.innerHeight * 1.65) / Math.max(1, window.innerWidth));
+      const dcx = 0.62 + (rawCx - 0.62) * wideFit;
       const dcy = 0.46 + (i % 2 ? 0.15 : -0.13) + Math.sin(t * Math.PI * 1.4 - 0.4) * 0.05;
       cluster.cx = mobile[i].x + (dcx - mobile[i].x) * desk;
       cluster.cy = mobile[i].y + (dcy - mobile[i].y) * desk;
