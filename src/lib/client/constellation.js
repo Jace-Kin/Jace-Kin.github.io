@@ -31,6 +31,7 @@
   const host = document.querySelector('[data-field]');
   if (!host) return;
 
+  const introEl = document.querySelector('.hero__intro');
   const cloudCanvas = host.querySelector('canvas.hero__clouds') || host.querySelector('canvas');
   const starCanvas = host.querySelector('canvas.hero__stars') || cloudCanvas;
   if (!cloudCanvas || !starCanvas) return;
@@ -166,14 +167,34 @@
 
     for (let i = 0; i < n; i += 1) {
       const cluster = clusters[i];
-      const t = n === 1 ? 0.5 : i / (n - 1);
-      // 桌面：沿标题右侧上下错开的弧。
-      // 超宽屏把横向跨度收进一个以星云中心为基准的画幅，
-      // 避免 2560/3440 上星团被拉成一条稀疏的横线。
-      const rawCx = 0.32 + t * 0.56;
-      const wideFit = Math.min(1, (window.innerHeight * 1.65) / Math.max(1, window.innerWidth));
-      const dcx = 0.62 + (rawCx - 0.62) * wideFit;
-      const dcy = 0.46 + (i % 2 ? 0.15 : -0.13) + Math.sin(t * Math.PI * 1.4 - 0.4) * 0.05;
+      const r = rank.get(i) ?? i;
+      // 桌面：围绕标题右侧的 C 形双云臂。
+      // 主核贴在标题右缘外，其余团沿两条贝塞尔臂向右上/右下展开，
+      // 让星云和标题产生明确的左右构图关系，而不是一条随机横弧。
+      const introRect = introEl ? introEl.getBoundingClientRect() : null;
+      const introRight = introRect ? (introRect.right - hostRect.left) / Math.max(1, width) : 0.5;
+      const safeLeft = cl(introRight + 0.035, 0.5, 0.68);
+      const safeRight = Math.min(0.94, safeLeft + 0.38);
+      const coreX = safeLeft + (safeRight - safeLeft) * 0.18;
+      const coreY = 0.48;
+      let dcx;
+      let dcy;
+      if (r === 0 || n === 1) {
+        dcx = coreX + cluster.jx * 0.4;
+        dcy = coreY + cluster.jy * 0.4;
+      } else {
+        const arm = r % 2;
+        const step = Math.floor((r - 1) / 2);
+        const u = Math.min(1, 0.32 + step * 0.22);
+        const endY = arm === 0 ? 0.24 : 0.72;
+        const ctlY = arm === 0 ? 0.33 : 0.63;
+        const cx1 = safeLeft + (safeRight - safeLeft) * 0.55;
+        const w = 1 - u;
+        dcx = w * w * coreX + 2 * w * u * cx1 + u * u * safeRight;
+        dcy = w * w * coreY + 2 * w * u * ctlY + u * u * endY;
+        dcx += cluster.jx * 0.5;
+        dcy += cluster.jy * 0.5;
+      }
       cluster.cx = mobile[i].x + (dcx - mobile[i].x) * desk;
       cluster.cy = mobile[i].y + (dcy - mobile[i].y) * desk;
       // 手机端云团铺开程度略小，随宽度连续放大
