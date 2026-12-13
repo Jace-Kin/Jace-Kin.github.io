@@ -23,7 +23,11 @@
 //   · IntersectionObserver 离屏暂停；document.hidden 暂停；
 //   · prefers-reduced-motion 只画静态一帧；
 //   · WebGL 不可用时自动回落到 Canvas 2D 云层（保留旧版径向渐变画法）。
+
+// AUTO-GENERATED from src/lib/client/nebula/*.js — edit the fragments, then run
+// npm run nebula (or npm run build).
 (() => {
+  // ---- 00-state.js ----
   const host = document.querySelector('[data-field]');
   if (!host) return;
 
@@ -266,9 +270,17 @@
     targetYaw: 0,
     targetPitch: 0,
     dragging: false,
+    vYaw: 0,
+    vPitch: 0,
   };
   const pointer = { x: -9999, y: -9999, inside: false };
   const ripples = [];
+  let touchGlow = null;
+  let motionOff = false;
+  try {
+    motionOff = localStorage.getItem('blog-motion') === 'off';
+  } catch {
+  }
   const FOCAL = 720;
 
   const pivot = () => ({ x: width * 0.68, y: height * 0.46 });
@@ -289,6 +301,7 @@
     return { x: p.x + x1 * scale, y: p.y + y1 * scale, scale };
   };
 
+  // ---- 10-cloud.js ----
   // ---------- WebGL 云层 ----------
   let gl = null;
   let glProgram = null;
@@ -323,6 +336,8 @@ uniform float uAlpha;
 uniform float uSat;
 uniform float uBright;
 uniform float uNarrow;
+uniform vec3 uPointer;
+uniform vec4 uRipple;
 uniform sampler2D uClusters;
 uniform sampler2D uColors;
 uniform sampler2D uStarLight;
@@ -365,7 +380,13 @@ void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
   uv.y = 1.0 - uv.y;
   float aspect = uRes.x / uRes.y;
-  vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
+  // 指针附近的气体轻微吸附/旋涡
+  vec2 pd = (uv - uPointer.xy) * vec2(aspect, 1.0);
+  float pdist = length(pd);
+  float pforce = exp(-pdist * pdist / 0.015) * uPointer.z;
+  vec2 uvW = uv + (pd / max(pdist, 0.0001)) * pforce * 0.025;
+
+  vec2 p = (uvW - 0.5) * vec2(aspect, 1.0);
   p = rot2(p, uRot) + uShift;
 
   vec2 q = p * 3.1 + vec2(uTime * 0.012, -uTime * 0.009);
@@ -378,11 +399,11 @@ void main() {
   float dens = 0.0;
   float core = 0.0;
 
-  for (int i = 0; i < 16; i++) {
+  for (int i = 0; i < 12; i++) {
     float fi = float(i);
     float active = step(fi, uCount - 0.5);
     vec4 data = texture2D(uClusters, vec2((fi + 0.5) / 16.0, 0.5));
-    vec2 d = (uv - data.xy) * vec2(aspect, 1.0);
+    vec2 d = (uvW - data.xy) * vec2(aspect, 1.0);
     float r = max(0.02, data.z);
     // 每团拉成不同方向的椭圆，再叠一个偏心子团：像被潮汐/星风拉开的云
     vec2 rd = rot2(d, fi * 2.1 + uTime * 0.008);
@@ -392,7 +413,10 @@ void main() {
     vec2 off = vec2(cos(fi * 3.3), sin(fi * 3.3)) * r * 0.5;
     vec2 d2 = d - off;
     float g2 = exp(-dot(d2, d2) / (r * r * 0.35)) * 0.55;
-    g += g2;
+    // 远层：随相机偏移更多的第二层云，形成体积视差
+    vec2 dFar = d - uShift * 0.4;
+    float gFar = exp(-dot(dFar, dFar) / (r * r * 1.25)) * 0.3;
+    g += g2 + gFar;
     float shape = smoothstep(0.34, 0.62, n1 + g * 0.5);
     shape *= 0.38 + detail * 0.96;
     shape *= 1.0 - smoothstep(0.6, 0.8, n2) * 0.35;
@@ -456,6 +480,14 @@ void main() {
   float slA = clamp(slTex.a, 0.0, 1.0);
   col += slTex.rgb * slA * (0.2 + uTheme * 0.4) * (0.55 + dens * 0.9);
   alpha += slA * 0.16;
+
+  // 冲击波经过云层时，气体也亮起一圈
+  float ripAge = clamp(uRipple.z, 0.0, 1.0);
+  vec2 rd = (uv - uRipple.xy) * vec2(aspect, 1.0);
+  float ripR = 0.02 + ripAge * 0.55;
+  float ring = exp(-pow((length(rd) - ripR) / 0.04, 2.0)) * (1.0 - ripAge) * uRipple.w;
+  col += cCore * ring * 0.35;
+  alpha += ring * 0.1;
 
   // 恒星照亮的那团气体：核心向暖白提亮
   vec3 warm = vec3(1.0, 0.95, 0.88);
@@ -574,6 +606,8 @@ void main() {
       sat: gl.getUniformLocation(glProgram, 'uSat'),
       bright: gl.getUniformLocation(glProgram, 'uBright'),
       narrow: gl.getUniformLocation(glProgram, 'uNarrow'),
+      pointer: gl.getUniformLocation(glProgram, 'uPointer'),
+      ripple: gl.getUniformLocation(glProgram, 'uRipple'),
       clusters: gl.getUniformLocation(glProgram, 'uClusters'),
       colors: gl.getUniformLocation(glProgram, 'uColors'),
       starLight: gl.getUniformLocation(glProgram, 'uStarLight'),
@@ -606,7 +640,7 @@ void main() {
   const drawGl = (t) => {
     if (!gl) return;
     drawStarLight(t);
-    const active = Math.min(clusters.length, 16);
+    const active = Math.min(clusters.length, 12);
     const data = new Uint8Array(16 * 4);
     // 半径/权重也随宽度连续插值，不再在 1024 处跳变
     const desk = smoothstep(880, 1320, window.innerWidth);
@@ -647,6 +681,20 @@ void main() {
     gl.uniform1f(glUniforms.sat, isDark ? 1.2 : 1.3 + 0.25 * mobile);
     gl.uniform1f(glUniforms.bright, 1.0);
     gl.uniform1f(glUniforms.narrow, mobile);
+    const pointerForce = pointer.inside && !camera.dragging ? 0.65 : 0;
+    gl.uniform3f(
+      glUniforms.pointer,
+      width > 0 ? pointer.x / width : 0.5,
+      height > 0 ? pointer.y / height : 0.5,
+      pointerForce,
+    );
+    const rip = ripples.length ? ripples[ripples.length - 1] : null;
+    if (rip) {
+      const age = Math.min(1, Math.max(0, (performance.now() - rip.t0) / 1100));
+      gl.uniform4f(glUniforms.ripple, rip.x / width, rip.y / height, age, 1 - age);
+    } else {
+      gl.uniform4f(glUniforms.ripple, 0, 0, 1, 0);
+    }
 
 
     gl.activeTexture(gl.TEXTURE0);
@@ -765,6 +813,7 @@ void main() {
     ctx.globalCompositeOperation = 'source-over';
   };
 
+  // ---- 20-stars.js ----
   // ---------- 星点 ----------
   const starColorOf = (hue) => (isDark ? STAR_DARK : STAR_LIGHT)[hue % 4] ?? starTint.join(', ');
 
@@ -935,6 +984,20 @@ void main() {
       }
     }
 
+    // 触摸点光晕：手指按下/拖动时有一个可感知的反馈
+    if (touchGlow) {
+      const age = (performance.now() - touchGlow.t0) / 650;
+      if (age >= 1) {
+        touchGlow = null;
+      } else {
+        const r = 16 + age * 34;
+        const sprite = starSprite(starTint.join(', '), 'light');
+        ctx.globalAlpha = (1 - age) * 0.32;
+        ctx.drawImage(sprite, touchGlow.x - r, touchGlow.y - r, r * 2, r * 2);
+        ctx.globalAlpha = 1;
+      }
+    }
+
     // 冲击波环：画在星点之后，让星点从环上「亮起来」
     const now = performance.now();
     for (const ripple of ripples) {
@@ -986,9 +1049,19 @@ void main() {
     if (camera.dragging) {
       camera.targetYaw = camera.yaw;
       camera.targetPitch = camera.pitch;
+    } else if (Math.abs(camera.vYaw) > 0.0005 || Math.abs(camera.vPitch) > 0.0005) {
+      // 松手后的惯性滑行
+      camera.yaw += camera.vYaw;
+      camera.pitch += camera.vPitch;
+      camera.vYaw *= 0.92;
+      camera.vPitch *= 0.92;
+      camera.yaw = Math.max(-0.42, Math.min(0.42, camera.yaw));
+      camera.pitch = Math.max(-0.3, Math.min(0.3, camera.pitch));
     } else {
-      camera.yaw += (camera.targetYaw + Math.sin(t * 0.08) * 0.012 - camera.yaw) * 0.06;
-      camera.pitch += (camera.targetPitch - camera.pitch) * 0.06;
+      camera.vYaw = 0;
+      camera.vPitch = 0;
+      camera.yaw += (camera.targetYaw + Math.sin(t * 0.08) * 0.012 - camera.yaw) * 0.07;
+      camera.pitch += (camera.targetPitch - camera.pitch) * 0.07;
     }
 
     for (let i = ripples.length - 1; i >= 0; i -= 1) {
@@ -1009,6 +1082,7 @@ void main() {
     }
   };
 
+  // ---- 30-runtime.js ----
   // ---------- 尺寸 ----------
   const resize = () => {
     const rect = host.getBoundingClientRect();
@@ -1056,12 +1130,12 @@ void main() {
       frameSamples = 0;
       const now = performance.now();
       if (now - lastQualityChange > 2500) {
-        if (frameEma > 20 && quality < 2) {
+        if (frameEma > 23 && quality < 2) {
           quality += 1;
           document.documentElement.dataset.nebulaQuality = String(quality);
           lastQualityChange = now;
           resize();
-        } else if (frameEma < 12.5 && quality > 0) {
+        } else if (frameEma < 17.5 && quality > 0) {
           quality -= 1;
           document.documentElement.dataset.nebulaQuality = String(quality);
           lastQualityChange = now;
@@ -1070,12 +1144,17 @@ void main() {
       }
     }
 
+    if (perfPanel && time - lastPerfPaint > 400) {
+      lastPerfPaint = time;
+      perfPanel.textContent = `nebula ${Math.round(1000 / Math.max(1, frameEma))}fps · q${quality} · ${document.documentElement.dataset.nebulaMode || '—'}`;
+    }
+
     draw(time);
     if (running) raf = requestAnimationFrame(frame);
   };
 
   const start = () => {
-    if (running || reduce) return;
+    if (running || reduce || motionOff) return;
     running = true;
     lastFrameTime = 0;
     raf = requestAnimationFrame(frame);
@@ -1088,11 +1167,12 @@ void main() {
 
   const sync = () => {
     if (!ready) return;
-    if (visible && !document.hidden && !reduce) start();
+    if (visible && !document.hidden && !reduce && !motionOff) start();
     else stop();
-    if (reduce) draw(0);
+    if (reduce || motionOff) draw(performance.now());
   };
 
+  // ---- 40-interactions.js ----
   // ---------- 交互 ----------
   const isInteractive = (target) =>
     target instanceof Element &&
@@ -1133,12 +1213,17 @@ void main() {
           setDragLock(true);
         }
         if (down.dragging) {
+          if (event.pointerType !== 'mouse') {
+            touchGlow = { x: pointer.x, y: pointer.y, t0: performance.now() };
+          }
           const mdx = event.clientX - down.lastX;
           const mdy = event.clientY - down.lastY;
           camera.yaw += mdx * 0.0018;
           camera.pitch += mdy * 0.0014;
           camera.yaw = Math.max(-0.42, Math.min(0.42, camera.yaw));
           camera.pitch = Math.max(-0.3, Math.min(0.3, camera.pitch));
+          camera.vYaw = mdx * 0.0018;
+          camera.vPitch = mdy * 0.0014;
         }
         down.lastX = event.clientX;
         down.lastY = event.clientY;
@@ -1155,6 +1240,9 @@ void main() {
     (event) => {
       if (event.button !== 0 && event.pointerType === 'mouse') return;
       if (isInteractive(event.target) || !inHero(event.clientX, event.clientY)) return;
+      if (event.pointerType !== 'mouse') {
+        touchGlow = { x: pointer.x, y: pointer.y, t0: performance.now() };
+      }
       // 鼠标在星云画幅上按下时，不要开始选文字；
       // 触屏不 preventDefault，纵向滚动仍由浏览器处理。
       if (event.pointerType === 'mouse') event.preventDefault();
@@ -1214,11 +1302,49 @@ void main() {
     { passive: true },
   );
 
+  // ---- 50-boot.js ----
   // ---------- 启动 ----------
   readTheme();
   resize();
   // 先用 2D 近似画首帧，避免 WebGL 着色器编译阻塞首屏
   draw(0);
+
+  const motionBtn = document.querySelector('[data-motion-toggle]');
+  const paintMotionBtn = () => {
+    if (!motionBtn) return;
+    const paused = motionOff || reduce;
+    motionBtn.setAttribute('aria-pressed', String(paused));
+    motionBtn.setAttribute('aria-label', paused ? '播放星云动效' : '暂停星云动效');
+    motionBtn.title = paused ? '播放星云动效' : '暂停星云动效';
+    motionBtn.hidden = reduce;
+  };
+  if (motionBtn) {
+    motionBtn.addEventListener('click', () => {
+      motionOff = !motionOff;
+      try {
+        localStorage.setItem('blog-motion', motionOff ? 'off' : 'on');
+      } catch {
+      }
+      paintMotionBtn();
+      if (motionOff) {
+        stop();
+        draw(performance.now());
+      } else {
+        sync();
+      }
+    });
+  }
+  paintMotionBtn();
+
+  const perfPanel = new URLSearchParams(location.search).has('nebula-perf')
+    ? (() => {
+        const el = document.createElement('div');
+        el.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9999;font:11px/1.5 ui-monospace,monospace;padding:4px 7px;border-radius:6px;background:rgba(0,0,0,.62);color:#b8f5d8;pointer-events:none';
+        document.body.appendChild(el);
+        return el;
+      })()
+    : null;
+  let lastPerfPaint = 0;
 
   let ready = false;
   requestAnimationFrame(() => {
@@ -1296,5 +1422,4 @@ void main() {
     readTheme();
     if (!running) draw(performance.now());
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-
 })();

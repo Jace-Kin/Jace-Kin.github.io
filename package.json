@@ -4,7 +4,10 @@
   "version": "0.0.1",
   "scripts": {
     "dev": "astro dev",
+    "predev": "node scripts/build-nebula.mjs",
     "build": "node scripts/gen-webp-manifest.mjs && astro build",
+    "prebuild": "node scripts/build-nebula.mjs",
+    "nebula": "node scripts/build-nebula.mjs",
     "preview": "astro preview",
     "webp": "node scripts/make-webp.mjs && node scripts/gen-webp-manifest.mjs",
     "font": "node scripts/fetch-display-font.mjs",

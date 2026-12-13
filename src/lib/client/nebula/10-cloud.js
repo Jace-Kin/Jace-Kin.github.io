@@ -1,0 +1,511 @@
+  // ---------- WebGL 云层 ----------
+  let gl = null;
+  let glProgram = null;
+  let glBuffer = null;
+  let glClusterTex = null;
+  let glColorTex = null;
+  let glStarTex = null;
+  let starLightCanvas = null;
+  let starLightCtx = null;
+  let glUniforms = null;
+  let glScale = 0.5;
+  let glChecked = false;
+  // 自适应画质：0 高 / 1 中 / 2 低，按帧时间升降
+  let quality = 0;
+  const qualityScale = [1, 0.85, 0.7];
+  document.documentElement.dataset.nebulaQuality = '0';
+
+  const VERT = `attribute vec2 aPos;
+void main() {
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}`;
+
+  const FRAG = `precision mediump float;
+
+uniform vec2 uRes;
+uniform float uTime;
+uniform float uTheme;
+uniform vec2 uShift;
+uniform float uRot;
+uniform float uCount;
+uniform float uAlpha;
+uniform float uSat;
+uniform float uBright;
+uniform float uNarrow;
+uniform vec3 uPointer;
+uniform vec4 uRipple;
+uniform sampler2D uClusters;
+uniform sampler2D uColors;
+uniform sampler2D uStarLight;
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(443.897, 441.423));
+  p += dot(p, p.yx + 19.19);
+  return fract((p.x + p.y) * p.x);
+}
+
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash21(i);
+  float b = hash21(i + vec2(1.0, 0.0));
+  float c = hash21(i + vec2(0.0, 1.0));
+  float d = hash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float fbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * vnoise(p);
+    p = p * 2.03 + vec2(1.7, -2.3);
+    a *= 0.5;
+  }
+  return v;
+}
+
+vec2 rot2(vec2 p, float a) {
+  float c = cos(a);
+  float s = sin(a);
+  return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes;
+  uv.y = 1.0 - uv.y;
+  float aspect = uRes.x / uRes.y;
+  // 指针附近的气体轻微吸附/旋涡
+  vec2 pd = (uv - uPointer.xy) * vec2(aspect, 1.0);
+  float pdist = length(pd);
+  float pforce = exp(-pdist * pdist / 0.015) * uPointer.z;
+  vec2 uvW = uv + (pd / max(pdist, 0.0001)) * pforce * 0.025;
+
+  vec2 p = (uvW - 0.5) * vec2(aspect, 1.0);
+  p = rot2(p, uRot) + uShift;
+
+  vec2 q = p * 3.1 + vec2(uTime * 0.012, -uTime * 0.009);
+  float warp = fbm(q * 0.75);
+  float n1 = fbm(q + warp * 0.75);
+  float n2 = fbm(q * 2.0 + vec2(uTime * 0.006, -uTime * 0.011));
+  // 高频细节：让云团内部出现丝状纹理，而不是一块均匀的雾
+  float detail = fbm(q * 6.0 + warp * 0.6);
+
+  float dens = 0.0;
+  float core = 0.0;
+
+  for (int i = 0; i < 12; i++) {
+    float fi = float(i);
+    float active = step(fi, uCount - 0.5);
+    vec4 data = texture2D(uClusters, vec2((fi + 0.5) / 16.0, 0.5));
+    vec2 d = (uvW - data.xy) * vec2(aspect, 1.0);
+    float r = max(0.02, data.z);
+    // 每团拉成不同方向的椭圆，再叠一个偏心子团：像被潮汐/星风拉开的云
+    vec2 rd = rot2(d, fi * 2.1 + uTime * 0.008);
+    rd.y *= 0.62;
+    float g = exp(-dot(rd, rd) / (r * r));
+    g *= g;
+    vec2 off = vec2(cos(fi * 3.3), sin(fi * 3.3)) * r * 0.5;
+    vec2 d2 = d - off;
+    float g2 = exp(-dot(d2, d2) / (r * r * 0.35)) * 0.55;
+    // 远层：随相机偏移更多的第二层云，形成体积视差
+    vec2 dFar = d - uShift * 0.4;
+    float gFar = exp(-dot(dFar, dFar) / (r * r * 1.25)) * 0.3;
+    g += g2 + gFar;
+    float shape = smoothstep(0.34, 0.62, n1 + g * 0.5);
+    shape *= 0.38 + detail * 0.96;
+    shape *= 1.0 - smoothstep(0.6, 0.8, n2) * 0.35;
+    float w = g * shape * data.w * active;
+    dens += w;
+    core += exp(-dot(d, d) / (r * r * 0.04)) * data.w * active;
+  }
+
+  // 团与团之间的稀薄介质，避免星云只像几个孤立的圆
+  float mist = smoothstep(0.4, 0.82, n1) * 0.05;
+  dens += mist;
+
+  // 四色相由不同频率的噪声分别控制，各占一小片、互相穿插：
+  // 蓝/青打底，玫瑰在中频噪声里成片，金色只在高频细节的尖峰里出现。
+  // 没有任何一个色相能铺满整片，也不会按到中心的距离形成色带。
+  vec3 cBlue = texture2D(uColors, vec2(0.03125, 0.5)).rgb;
+  vec3 cGold = texture2D(uColors, vec2(0.09375, 0.5)).rgb;
+  vec3 cTeal = texture2D(uColors, vec2(0.15625, 0.5)).rgb;
+  vec3 cRose = texture2D(uColors, vec2(0.21875, 0.5)).rgb;
+  vec3 cCore = texture2D(uColors, vec2(0.28125, 0.5)).rgb;
+
+  // 一条连续的色相梯度穿过整片星云：蓝 → 青 → 玫瑰。
+  // 空间位置给一个很缓的偏移，低频噪声只做轻微扰动，
+  // 所以相邻像素的色相总是接近的，不会出现独立色块或碎块拼接。
+  float hueT = clamp(
+    0.5 +
+    (uv.x - 0.5) * 0.72 +
+    (uv.y - 0.5) * 0.24 +
+    (n1 - 0.5) * 0.55 +
+    (detail - 0.5) * 0.12,
+    0.0, 1.0
+  );
+  vec3 col;
+  if (hueT < 0.5) {
+    col = mix(cBlue, cTeal, smoothstep(0.0, 0.5, hueT));
+  } else {
+    col = mix(cTeal, cRose, smoothstep(0.5, 1.0, hueT));
+  }
+
+  // 中心冷白核：只做很轻的一层，不形成明显的球
+  float coreZone = smoothstep(0.6, 1.6, core);
+  col = mix(col, cCore, coreZone * (0.3 + 0.12 * uTheme));
+  col *= 0.78 + detail * 0.44;
+  float alpha = smoothstep(0.03, 0.82, dens);
+  // 亮色放缓高频起伏，避免纸上出现粉尘颗粒；暗色保留强对比
+  alpha *= mix(0.72 + detail * 0.5, 0.42 + detail * 1.05, uTheme);
+  alpha = clamp(alpha + coreZone * 0.03, 0.0, 1.0);
+
+  float lane = smoothstep(0.5, 0.8, n2) * clamp(dens * 3.0, 0.0, 1.0);
+  float laneCol = mix(0.1, 0.52, uTheme);
+  float laneAlpha = mix(0.4, 0.34, uTheme);
+  col *= 1.0 - lane * laneCol;
+  alpha *= 1.0 - lane * laneAlpha;
+  // 细纤维：用高频细节刻出细丝，避免只剩一大团雾
+  float threads = smoothstep(0.52, 0.78, detail);
+  col *= 1.0 - threads * 0.24;
+  alpha *= 1.0 - threads * 0.1;
+
+  // 星光照亮周围气体：星不是浮在云上的贴片，而是嵌在云里
+  vec4 slTex = texture2D(uStarLight, uv);
+  float slA = clamp(slTex.a, 0.0, 1.0);
+  col += slTex.rgb * slA * (0.2 + uTheme * 0.4) * (0.55 + dens * 0.9);
+  alpha += slA * 0.16;
+
+  // 冲击波经过云层时，气体也亮起一圈
+  float ripAge = clamp(uRipple.z, 0.0, 1.0);
+  vec2 rd = (uv - uRipple.xy) * vec2(aspect, 1.0);
+  float ripR = 0.02 + ripAge * 0.55;
+  float ring = exp(-pow((length(rd) - ripR) / 0.04, 2.0)) * (1.0 - ripAge) * uRipple.w;
+  col += cCore * ring * 0.35;
+  alpha += ring * 0.1;
+
+  // 恒星照亮的那团气体：核心向暖白提亮
+  vec3 warm = vec3(1.0, 0.95, 0.88);
+  col = mix(col, warm, clamp(core * (uTheme * 0.3 + 0.18), 0.0, 0.65));
+  alpha = clamp(alpha + core * 0.1, 0.0, 1.0);
+
+  float lum = dot(col, vec3(0.299, 0.587, 0.114));
+  col = mix(vec3(lum), col, uSat);
+  col = clamp(col * uBright, 0.0, 1.0);
+  // 细节同时作用在透明度上：纸上的云才有厚薄，不是一层均匀色膜
+  alpha *= 0.68 + detail * 0.62;
+  // 手机竖屏：标题区云气柔化，保证文字对比；下半屏保持完整
+  alpha *= mix(1.0, 0.94 + 0.06 * smoothstep(0.12, 0.3, uv.y), uNarrow);
+
+  // 画布边缘淡出，避免云被裁出一条直边
+  float edgeFade =
+    smoothstep(0.0, 0.06, uv.x) * smoothstep(0.0, 0.06, 1.0 - uv.x) *
+    smoothstep(0.0, 0.06, uv.y) * smoothstep(0.0, 0.06, 1.0 - uv.y);
+  alpha *= edgeFade * uAlpha;
+
+  gl_FragColor = vec4(col, alpha);
+}`;
+
+  const compile = (type, source) => {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      // 着色器失败时回落 2D；把编译错误留在控制台，便于定位
+      console.warn('[nebula] shader compile failed:', gl.getShaderInfoLog(shader));
+      gl.deleteShader(shader);
+      return null;
+    }
+    return shader;
+  };
+
+  const initGl = () => {
+    if (cloudCanvas === starCanvas) return false;
+    try {
+      gl = cloudCanvas.getContext('webgl', {
+        alpha: true,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        premultipliedAlpha: false,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      gl = null;
+    }
+    if (!gl) return false;
+
+    const vs = compile(gl.VERTEX_SHADER, VERT);
+    // 手机端少一层 FBM octave：首帧更快，纹理依旧够用
+    const fragmentSource = window.innerWidth <= 1024 ? FRAG.replace('i < 4', 'i < 3') : FRAG;
+    const fs = compile(gl.FRAGMENT_SHADER, fragmentSource);
+    if (!vs || !fs) {
+      gl = null;
+      return false;
+    }
+    glProgram = gl.createProgram();
+    gl.attachShader(glProgram, vs);
+    gl.attachShader(glProgram, fs);
+    gl.linkProgram(glProgram);
+    if (!gl.getProgramParameter(glProgram, gl.LINK_STATUS)) {
+      console.warn('[nebula] program link failed:', gl.getProgramInfoLog(glProgram));
+      gl = null;
+      return false;
+    }
+    gl.useProgram(glProgram);
+
+    glBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, glBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const aPos = gl.getAttribLocation(glProgram, 'aPos');
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+    glClusterTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, glClusterTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 16, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(16 * 4));
+
+    glColorTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, glColorTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 16, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(16 * 4));
+
+    // 星光纹理：把星点画成一张小图，云层着色器采样它，让星照亮周围气体
+    starLightCanvas = document.createElement('canvas');
+    starLightCanvas.width = 256;
+    starLightCanvas.height = 256;
+    starLightCtx = starLightCanvas.getContext('2d');
+    glStarTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, glStarTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+
+    glUniforms = {
+      res: gl.getUniformLocation(glProgram, 'uRes'),
+      time: gl.getUniformLocation(glProgram, 'uTime'),
+      theme: gl.getUniformLocation(glProgram, 'uTheme'),
+      shift: gl.getUniformLocation(glProgram, 'uShift'),
+      rot: gl.getUniformLocation(glProgram, 'uRot'),
+      count: gl.getUniformLocation(glProgram, 'uCount'),
+      alpha: gl.getUniformLocation(glProgram, 'uAlpha'),
+      sat: gl.getUniformLocation(glProgram, 'uSat'),
+      bright: gl.getUniformLocation(glProgram, 'uBright'),
+      narrow: gl.getUniformLocation(glProgram, 'uNarrow'),
+      pointer: gl.getUniformLocation(glProgram, 'uPointer'),
+      ripple: gl.getUniformLocation(glProgram, 'uRipple'),
+      clusters: gl.getUniformLocation(glProgram, 'uClusters'),
+      colors: gl.getUniformLocation(glProgram, 'uColors'),
+      starLight: gl.getUniformLocation(glProgram, 'uStarLight'),
+    };
+
+    gl.disable(gl.DEPTH_TEST);
+    // 单次全屏三角形，直接写 straight alpha；开混合会把颜色预乘一次
+    gl.disable(gl.BLEND);
+    gl.clearColor(0, 0, 0, 0);
+    uploadGlColors();
+    return true;
+  };
+
+  const uploadGlColors = () => {
+    if (!gl || !glColorTex) return;
+    const data = new Uint8Array(16 * 4);
+    // 槽位 0-3：核心蓝白 / 青 / 金 / 橙红外缘 —— 着色器按距离采样
+    const roles = [palette[1], palette[2], palette[3], palette[4], palette[5]];
+    for (let i = 0; i < 16; i += 1) {
+      const color = roles[i] || [0, 0, 0];
+      data[i * 4] = color[0];
+      data[i * 4 + 1] = color[1];
+      data[i * 4 + 2] = color[2];
+      data[i * 4 + 3] = 255;
+    }
+    gl.bindTexture(gl.TEXTURE_2D, glColorTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 16, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  };
+
+  const drawGl = (t) => {
+    if (!gl) return;
+    drawStarLight(t);
+    const active = Math.min(clusters.length, 12);
+    const data = new Uint8Array(16 * 4);
+    // 半径/权重也随宽度连续插值，不再在 1024 处跳变
+    const desk = smoothstep(880, 1320, window.innerWidth);
+    const mobile = 1 - desk;
+    const mobileRadius = isDark ? 0.68 : 0.8;
+    const radiusFactor = mobileRadius + (1.3 - mobileRadius) * desk;
+    for (let i = 0; i < active; i += 1) {
+      const cluster = clusters[i];
+      const p = project(cluster.cx * width, cluster.cy * height, cluster.z);
+      const radius = Math.min(0.62, Math.max(0.03, cluster.spread * radiusFactor * p.scale));
+      const mobileWeight = isDark
+        ? 0.5 + Math.min(0.5, cluster.count * 0.012)
+        : 0.68 + Math.min(0.08, cluster.count * 0.004);
+      const desktopWeight = 0.35 + Math.min(0.65, cluster.count * 0.02);
+      let weight = desktopWeight + (mobileWeight - desktopWeight) * mobile;
+      // 手机端上半屏的团轻一点，避免压住头像/标题
+      const upper = Math.min(1, Math.max(0, (cluster.cy - 0.12) / 0.45));
+      weight *= 1 - mobile * 0.08 * (1 - upper);
+      data[i * 4] = Math.round((p.x / width) * 255);
+      data[i * 4 + 1] = Math.round((p.y / height) * 255);
+      data[i * 4 + 2] = Math.round(radius * 255);
+      data[i * 4 + 3] = Math.round(Math.min(1, weight) * 255);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, glClusterTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 16, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+
+    gl.useProgram(glProgram);
+    gl.viewport(0, 0, cloudCanvas.width, cloudCanvas.height);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform2f(glUniforms.res, cloudCanvas.width, cloudCanvas.height);
+    gl.uniform1f(glUniforms.time, t);
+    gl.uniform1f(glUniforms.theme, isDark ? 1 : 0);
+    gl.uniform2f(glUniforms.shift, camera.yaw * 0.12, -camera.pitch * 0.12);
+    gl.uniform1f(glUniforms.rot, camera.yaw * 0.18);
+    gl.uniform1f(glUniforms.count, active);
+    // 浓度/饱和/顶部柔化都随宽度连续插值
+    gl.uniform1f(glUniforms.alpha, isDark ? 0.88 + 0.12 * mobile : 0.62 + 0.33 * mobile);
+    gl.uniform1f(glUniforms.sat, isDark ? 1.2 : 1.3 + 0.25 * mobile);
+    gl.uniform1f(glUniforms.bright, 1.0);
+    gl.uniform1f(glUniforms.narrow, mobile);
+    const pointerForce = pointer.inside && !camera.dragging ? 0.65 : 0;
+    gl.uniform3f(
+      glUniforms.pointer,
+      width > 0 ? pointer.x / width : 0.5,
+      height > 0 ? pointer.y / height : 0.5,
+      pointerForce,
+    );
+    const rip = ripples.length ? ripples[ripples.length - 1] : null;
+    if (rip) {
+      const age = Math.min(1, Math.max(0, (performance.now() - rip.t0) / 1100));
+      gl.uniform4f(glUniforms.ripple, rip.x / width, rip.y / height, age, 1 - age);
+    } else {
+      gl.uniform4f(glUniforms.ripple, 0, 0, 1, 0);
+    }
+
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, glClusterTex);
+    gl.uniform1i(glUniforms.clusters, 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, glColorTex);
+    gl.uniform1i(glUniforms.colors, 1);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, glStarTex);
+    gl.uniform1i(glUniforms.starLight, 2);
+
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+
+  // ---------- 2D 云层回落 ----------
+  const colorOf = (cluster, lobeHue) => {
+    if (cluster.kind === 'works') return palette[1].join(', ');
+    if (cluster.kind === 'code') return palette[3].join(', ');
+    if (cluster.kind === 'loose') return palette[5].join(', ');
+    return palette[1 + ((cluster.hueShift + lobeHue) % 5)].join(', ');
+  };
+
+  const drawClouds2D = (t) => {
+    ctx.globalCompositeOperation = isDark ? 'lighter' : 'source-over';
+    for (const cluster of clusters) {
+      const spreadPx = cluster.spread * Math.min(width, height);
+      const strength = Math.min(
+        isDark ? 0.38 : 0.24,
+        cloudAlpha * (0.72 + Math.min(1.1, cluster.count * 0.03)),
+      );
+      const lobeCount = window.innerWidth <= 1024 ? 2 : 3;
+      for (let l = 0; l < lobeCount; l += 1) {
+        const lobe = cluster.lobes[l];
+        const ang = lobe.angle + t * 0.014 * lobe.dir + Math.sin(t * 0.11 + lobe.phase) * 0.06;
+        const cx = cluster.cx * width + Math.cos(ang) * spreadPx * lobe.dist;
+        const cy = cluster.cy * height + Math.sin(ang) * spreadPx * lobe.dist * 0.85;
+        const edge = Math.min(cx, width - cx, cy, height - cy);
+        const radius = Math.min(spreadPx * lobe.size, edge / 1.45);
+        if (radius <= 8) continue;
+        const breathe = 1 + Math.sin(t * 0.16 + lobe.phase) * 0.08;
+        const color = colorOf(cluster, lobe.hue);
+        const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * breathe);
+        grad.addColorStop(0, `rgba(${color}, ${strength})`);
+        grad.addColorStop(0.32, `rgba(${color}, ${strength * 0.62})`);
+        grad.addColorStop(0.62, `rgba(${color}, ${strength * 0.26})`);
+        grad.addColorStop(0.85, `rgba(${color}, ${strength * 0.06})`);
+        grad.addColorStop(1, `rgba(${color}, 0)`);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(lobe.tilt + ang * 0.35);
+        ctx.scale(1.38, 0.82);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * breathe, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  };
+
+  const drawCores2D = (t) => {
+    for (const cluster of clusters) {
+      if (cluster.count < 4) continue;
+      const spreadPx = cluster.spread * Math.min(width, height);
+      const cx = cluster.cx * width;
+      const cy = cluster.cy * height;
+      const edge = Math.min(cx, width - cx, cy, height - cy);
+      const radius = Math.min(spreadPx * 0.5, edge / 1.3);
+      if (radius <= 12) continue;
+      const breathe = 1 + Math.sin(t * 0.12 + cluster.rot) * 0.06;
+      const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius * breathe);
+      if (isDark) {
+        ctx.globalCompositeOperation = 'lighter';
+        grad.addColorStop(0, 'rgba(255, 242, 226, 0.18)');
+        grad.addColorStop(0.32, 'rgba(255, 228, 206, 0.07)');
+        grad.addColorStop(0.7, 'rgba(255, 220, 198, 0.02)');
+        grad.addColorStop(1, 'rgba(255, 220, 198, 0)');
+      } else {
+        ctx.globalCompositeOperation = 'destination-out';
+        grad.addColorStop(0, 'rgba(0, 0, 0, 0.16)');
+        grad.addColorStop(0.4, 'rgba(0, 0, 0, 0.07)');
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      }
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * breathe, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  };
+
+  const drawDust2D = (t) => {
+    ctx.globalCompositeOperation = isDark ? 'lighter' : 'source-over';
+    for (const cluster of clusters) {
+      const spreadPx = cluster.spread * Math.min(width, height);
+      const cx = cluster.cx * width;
+      const cy = cluster.cy * height;
+      const rot = t * 0.01 * cluster.dir + cluster.rot;
+      const cos = Math.cos(rot);
+      const sin = Math.sin(rot);
+      for (const dust of cluster.dust) {
+        const dx = dust.ox * spreadPx;
+        const dy = dust.oy * spreadPx;
+        const x = cx + dx * cos - dy * sin;
+        const y = cy + dx * sin + dy * cos;
+        const twinkle = 0.7 + Math.sin(t * 0.5 + dust.phase) * 0.3;
+        const color = colorOf(cluster, dust.hue);
+        ctx.fillStyle = `rgba(${color}, ${dust.alpha * twinkle * (isDark ? 0.8 : 0.7)})`;
+        ctx.beginPath();
+        ctx.arc(x, y, dust.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  };
+

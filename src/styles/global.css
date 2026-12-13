@@ -875,6 +875,19 @@ html[data-nebula-ready="true"] .hero__field::before {
   margin-top: 0;
 }
 
+/* 星云动效开关：暂停/播放共用一个小图标按钮 */
+.hero__motion .hero__motion--play {
+  display: none;
+}
+
+.hero__motion[aria-pressed="true"] .hero__motion--pause {
+  display: none;
+}
+
+.hero__motion[aria-pressed="true"] .hero__motion--play {
+  display: inline;
+}
+
 .hero__avatar {
   width: 4.5rem;
   height: 4.5rem;

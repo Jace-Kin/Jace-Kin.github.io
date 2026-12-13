@@ -188,6 +188,17 @@ const coverHue = (value: string) => {
           <Icon name="arrow-right" size={18} />
         </a>
         <SocialLinks items={siteConfig.social} class="hero__social" />
+        <button
+          class="icon-button hero__motion"
+          type="button"
+          data-motion-toggle
+          aria-pressed="false"
+          aria-label="暂停星云动效"
+          title="暂停星云动效"
+        >
+          <Icon name="pause" size={16} class="hero__motion--pause" />
+          <Icon name="play" size={16} class="hero__motion--play" />
+        </button>
       </div>
     </div>
 

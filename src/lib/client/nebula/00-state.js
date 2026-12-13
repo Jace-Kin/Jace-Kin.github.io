@@ -1,0 +1,273 @@
+  const host = document.querySelector('[data-field]');
+  if (!host) return;
+
+  const cloudCanvas = host.querySelector('canvas.hero__clouds') || host.querySelector('canvas');
+  const starCanvas = host.querySelector('canvas.hero__stars') || cloudCanvas;
+  if (!cloudCanvas || !starCanvas) return;
+
+  let groups;
+  try {
+    groups = JSON.parse(host.dataset.field || '[]');
+  } catch {
+    groups = [];
+  }
+  // 兼容旧版纯数字 payload（HTML 与脚本同一版本部署，仅作兜底）。
+  groups = (Array.isArray(groups) ? groups : [])
+    .map((group) => (typeof group === 'number' ? { kind: 'series', count: group } : group))
+    .filter((group) => group && group.count > 0);
+  if (!groups.length) return;
+
+  const ctx = starCanvas.getContext('2d');
+  if (!ctx) return;
+
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // 固定种子：每次加载星图一致，不会刷新换脸。
+  let seed = 0x2f6e2b1;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  // 近似高斯（三次均匀分布相加）：避免簇内出现硬边圆盘
+  const gauss = () => (rand() + rand() + rand() - 1.5) / 1.5;
+
+  let width = 0;
+  let hostRect = host.getBoundingClientRect();
+  let height = 0;
+  let dpr = 1;
+  let isDark = false;
+  let palette = [
+    [238, 210, 168],
+    [246, 204, 118],
+    [247, 178, 160],
+    [158, 208, 180],
+    [200, 174, 234],
+    [156, 198, 242],
+  ];
+  let cloudAlpha = 0.16;
+  let starTint = [255, 251, 239];
+
+  // 星色没走 CSS token：不同主题的「星温」是绘制语义，放在这里更直观。
+  const STAR_LIGHT = ['255, 255, 255', '255, 244, 224', '228, 240, 255', '255, 231, 236'];
+  const STAR_DARK = ['236, 242, 253', '214, 232, 255', '255, 238, 205', '255, 216, 229'];
+
+  const parseRgb = (raw, fallback) => {
+    const list = String(raw).trim().split(/\s+/).map(Number);
+    return list.length === 3 && list.every((n) => Number.isFinite(n)) ? list : fallback;
+  };
+
+  const readTheme = () => {
+    const root = getComputedStyle(document.documentElement);
+    isDark = document.documentElement.dataset.theme === 'dark';
+    const token = (name, fallback) => parseRgb(root.getPropertyValue(name), fallback);
+    palette = [
+      token('--nebula-base', [238, 210, 168]),
+      token('--nebula-a', [246, 204, 118]),
+      token('--nebula-b', [247, 178, 160]),
+      token('--nebula-c', [158, 208, 180]),
+      token('--nebula-d', [200, 174, 234]),
+      token('--nebula-e', [156, 198, 242]),
+    ];
+    const alphaRaw = parseFloat(root.getPropertyValue('--nebula-cloud-alpha'));
+    if (Number.isFinite(alphaRaw) && alphaRaw > 0) cloudAlpha = alphaRaw;
+    starTint = token('--nebula-star', [255, 251, 239]);
+    for (const cluster of clusters) {
+      cluster.color = clusterColor(cluster.kind, cluster.hueIndex);
+    }
+    if (gl) uploadGlColors();
+  };
+
+  const smoothstep = (a, b, x) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+
+  // 星团布局：桌面上云团落在标题右侧，手机铺满整屏；
+  // 两套布局按视口宽度连续插值，不设突变断点。
+  const layout = () => {
+    const n = clusters.length;
+    // desk: 0 = 手机铺满布局，1 = 桌面右侧布局；中间连续过渡
+    const desk = smoothstep(880, 1320, window.innerWidth);
+    const byCount = clusters.map((_, i) => i).sort((a, b) => clusters[b].count - clusters[a].count);
+    const rank = new Map(byCount.map((idx, r) => [idx, r]));
+    for (let i = 0; i < n; i += 1) {
+      const cluster = clusters[i];
+      const t = n === 1 ? 0.5 : i / (n - 1);
+      // 手机：初始化时固定下来的随机极坐标 —— 有疏密、有团块，
+      // 不是等距螺旋；最大的团固定落在上部，保证上半屏有云气。
+      const r = rank.get(i) ?? i;
+      const mcx = r === 0
+        ? 0.5 + cluster.jx
+        : 0.5 + Math.cos(cluster.mAngle) * cluster.mRad * 0.28 + cluster.jx;
+      const mcy = r === 0
+        ? 0.16 + cluster.jy
+        : 0.42 + Math.sin(cluster.mAngle) * cluster.mRad * 0.32 + cluster.jy;
+      // 桌面：沿标题右侧上下错开的弧
+      const dcx = 0.32 + t * 0.56;
+      const dcy = 0.46 + (i % 2 ? 0.15 : -0.13) + Math.sin(t * Math.PI * 1.4 - 0.4) * 0.05;
+      cluster.cx = mcx + (dcx - mcx) * desk;
+      cluster.cy = mcy + (dcy - mcy) * desk;
+      // 手机端云团铺开程度略小，随宽度连续放大
+      cluster.spread = cluster.baseSpread * (0.7 + 0.3 * desk);
+    }
+  };
+
+  // 每团的云色：一个团只用同色系，不在团内混冷暖，避免叠成灰褐。
+  const clusterColor = (kind, index) => {
+    if (kind === 'works') return palette[2];
+    if (kind === 'code') return palette[3];
+    if (kind === 'loose') return palette[1];
+    // 真实星云通常只有两三个主色相：珊瑚/金为主，青做冷却边缘
+    const seq = [1, 2, 3, 1, 2];
+    return palette[seq[index % seq.length]];
+  };
+
+  // 手机端：把超过 10 篇的大组拆成多个亚团，沿纵向带铺开。
+  // 每篇文章仍然只对应一颗星，只是不再让一个超大团压过其他团。
+  const renderGroups = [];
+  for (const group of groups) {
+    if (group.count > 10) {
+      const parts = Math.min(3, Math.ceil(group.count / 8));
+      let remaining = group.count;
+      for (let part = 0; part < parts; part += 1) {
+        const size = part === parts - 1 ? remaining : Math.ceil(group.count / parts);
+        remaining -= size;
+        renderGroups.push({ ...group, count: size });
+      }
+    } else {
+      renderGroups.push(group);
+    }
+  }
+
+  const clusters = [];
+  for (let g = 0; g < renderGroups.length; g += 1) {
+    const group = renderGroups[g];
+    const count = group.count;
+    const cluster = {
+      kind: group.kind,
+      count,
+      cx: 0.5,
+      cy: 0.5,
+      // 团越大铺得越开（单位：画幅短边的比例）
+      baseSpread: 0.1 + Math.sqrt(count) * 0.032,
+      spread: 0.1 + Math.sqrt(count) * 0.032,
+      z: (rand() - 0.5) * 140,
+      hueShift: g,
+      hueIndex: g,
+      // 固定的随机极坐标：形成有疏密的团簇，而不是等距螺旋
+      mAngle: rand() * Math.PI * 2,
+      mRad: Math.pow(rand(), 0.72),
+      jx: (rand() - 0.5) * 0.03,
+      jy: (rand() - 0.5) * 0.03,
+      color: clusterColor(group.kind, g),
+      dir: g % 2 === 0 ? 1 : -1,
+      rot: rand() * Math.PI * 2,
+      stars: [],
+      lobes: [],
+      dust: [],
+      lanes: [],
+    };
+
+    // 云瓣：只在 WebGL 不可用时作为 2D 回落的近似形状。
+    for (let l = 0; l < 3; l += 1) {
+      cluster.lobes.push({
+        angle: rand() * Math.PI * 2,
+        dist: 0.18 + rand() * 0.42,
+        size: 1.35 + rand() * 0.55,
+        tilt: rand() * Math.PI,
+        phase: rand() * Math.PI * 2,
+        hue: l,
+        dir: rand() > 0.5 ? 1 : -1,
+      });
+    }
+
+    // 尘埃纹理：围绕簇心的高斯散布小颗粒，给云团颗粒感。
+    const dustCount = count >= 8 ? 46 : 22;
+    for (let d = 0; d < dustCount; d += 1) {
+      const angle = rand() * Math.PI * 2;
+      const radius = Math.sqrt(rand()) * (0.45 + rand() * 0.75);
+      cluster.dust.push({
+        ox: Math.cos(angle) * radius,
+        oy: Math.sin(angle) * radius * 0.9,
+        size: 0.5 + Math.pow(rand(), 2) * 1.8,
+        alpha: 0.05 + rand() * 0.1,
+        hue: 1 + Math.floor(rand() * 5),
+        phase: rand() * Math.PI * 2,
+      });
+    }
+
+    // 暗色主题的暗尘带：只给大团一条，压在云上做吸收感。
+    if (count >= 8) {
+      cluster.lanes.push({
+        a0: rand() * Math.PI * 2,
+        arc: 0.8 + rand() * 1.0,
+        r0: 0.2 + rand() * 0.3,
+        r1: 0.25 + rand() * 0.35,
+        bulge: 0.7 + rand() * 0.4,
+        width: 12 + rand() * 10,
+      });
+    }
+
+    for (let i = 0; i < count; i += 1) {
+      const angle = rand() * Math.PI * 2;
+      const radius = Math.abs(gauss());
+      // 星色以白/冰蓝为主，金色与玫瑰色少量点缀（权重固定，刷新不变）
+      const roll = rand();
+      const hue = roll < 0.45 ? 0 : roll < 0.75 ? 1 : roll < 0.9 ? 2 : 3;
+      cluster.stars.push({
+        // 相对簇心的偏移（单位是 spread），布局变了位置自动跟着走
+        ox: Math.cos(angle) * radius,
+        oy: Math.sin(angle) * radius * 0.92,
+        // 景深：团内再分前后，相机摆动时同一团里也有层次
+        z: cluster.z + (rand() - 0.5) * 90,
+        // 少数亮星 + 多数小星
+        r: 1.05 + Math.pow(rand(), 2) * 1.9,
+        phase: rand() * Math.PI * 2,
+        speed: 0.16 + rand() * 0.22,
+        amp: 0.5 + rand() * 0.8,
+        flash: 0.68 + Math.pow(rand(), 2) * 0.32,
+        hue,
+      });
+    }
+
+    clusters.push(cluster);
+  }
+
+  // 相机：指针悬停给一个小角度，拖拽给大角度；松手后缓慢回正。
+  const camera = {
+    yaw: 0,
+    pitch: 0,
+    targetYaw: 0,
+    targetPitch: 0,
+    dragging: false,
+    vYaw: 0,
+    vPitch: 0,
+  };
+  const pointer = { x: -9999, y: -9999, inside: false };
+  const ripples = [];
+  let touchGlow = null;
+  let motionOff = false;
+  try {
+    motionOff = localStorage.getItem('blog-motion') === 'off';
+  } catch {
+  }
+  const FOCAL = 720;
+
+  const pivot = () => ({ x: width * 0.68, y: height * 0.46 });
+
+  const project = (x, y, z) => {
+    const p = pivot();
+    const dx = x - p.x;
+    const dy = y - p.y;
+    const cy = Math.cos(camera.yaw);
+    const sy = Math.sin(camera.yaw);
+    const x1 = dx * cy + z * sy;
+    const z1 = -dx * sy + z * cy;
+    const cp = Math.cos(camera.pitch);
+    const sp = Math.sin(camera.pitch);
+    const y1 = dy * cp - z1 * sp;
+    const z2 = dy * sp + z1 * cp;
+    const scale = FOCAL / Math.max(160, FOCAL - z2);
+    return { x: p.x + x1 * scale, y: p.y + y1 * scale, scale };
+  };
+
