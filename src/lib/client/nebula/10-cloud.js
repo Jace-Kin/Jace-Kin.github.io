@@ -125,6 +125,11 @@ void main() {
   float mist = smoothstep(0.4, 0.82, n1) * 0.05;
   dens += mist;
 
+  // 全局包络：把多个团连成一整片星云（body 存在 cluster 纹理第 15 槽）
+  vec4 body = texture2D(uClusters, vec2(15.5 / 16.0, 0.5));
+  vec2 bd = (uv - body.xy) * vec2(aspect, 1.0) / max(0.001, body.z);
+  dens += exp(-dot(bd, bd)) * smoothstep(0.3, 0.68, n1) * body.w;
+
   // 四色相由不同频率的噪声分别控制，各占一小片、互相穿插：
   // 蓝/青打底，玫瑰在中频噪声里成片，金色只在高频细节的尖峰里出现。
   // 没有任何一个色相能铺满整片，也不会按到中心的距离形成色带。
@@ -157,6 +162,9 @@ void main() {
   } else {
     col = mix(cTeal, cRose, smoothstep(0.5, 1.0, hueT));
   }
+
+  // 金色尘埃：只在高频尖峰出现，面积很小
+  col = mix(col, cGold, smoothstep(0.82, 0.94, detail) * 0.16);
 
   // 中心冷白核：只做很轻的一层，不形成明显的球
   float coreZone = smoothstep(0.6, 1.6, core);
@@ -344,6 +352,10 @@ void main() {
     drawStarLight(t);
     const active = Math.min(clusters.length, 12);
     const data = new Uint8Array(16 * 4);
+    let minX = 1;
+    let maxX = 0;
+    let minY = 1;
+    let maxY = 0;
     // 半径/权重也随宽度连续插值，不再在 1024 处跳变
     const desk = smoothstep(864, 1184, window.innerWidth);
     const mobile = 1 - desk;
@@ -365,7 +377,21 @@ void main() {
       data[i * 4 + 1] = Math.round((p.y / height) * 255);
       data[i * 4 + 2] = Math.round(radius * 255);
       data[i * 4 + 3] = Math.round(Math.min(1, weight) * 255);
+      const px = p.x / width;
+      const py = p.y / height;
+      if (px < minX) minX = px;
+      if (px > maxX) maxX = px;
+      if (py < minY) minY = py;
+      if (py > maxY) maxY = py;
     }
+    // 第 15 槽：全局包络中心/半径/强度
+    const bodyX = (minX + maxX) / 2;
+    const bodyY = (minY + maxY) / 2;
+    const bodyR = Math.max(0.18, Math.max(maxX - minX, maxY - minY) * 0.62);
+    data[15 * 4] = Math.round(bodyX * 255);
+    data[15 * 4 + 1] = Math.round(bodyY * 255);
+    data[15 * 4 + 2] = Math.round(Math.min(1, bodyR) * 255);
+    data[15 * 4 + 3] = Math.round(0.22 * 255);
     gl.bindTexture(gl.TEXTURE_2D, glClusterTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 16, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
 
@@ -413,11 +439,17 @@ void main() {
   };
 
   // ---------- 2D 云层回落 ----------
+  // 与 GL 的连续色场对齐：蓝 → 青 → 玫瑰，按团在布局中的位置取色。
+  const mixColor = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
   const colorOf = (cluster, lobeHue) => {
-    if (cluster.kind === 'works') return palette[1].join(', ');
-    if (cluster.kind === 'code') return palette[3].join(', ');
-    if (cluster.kind === 'loose') return palette[5].join(', ');
-    return palette[1 + ((cluster.hueShift + lobeHue) % 5)].join(', ');
+    const t = Math.min(1, Math.max(0, 0.5 +
+      (cluster.cx - 0.5) * 0.55 +
+      (cluster.cy - 0.5) * 0.3 +
+      (lobeHue - 1) * 0.05));
+    const col = t < 0.5
+      ? mixColor(palette[1], palette[3], t * 2)
+      : mixColor(palette[3], palette[4], (t - 0.5) * 2);
+    return col.join(', ');
   };
 
   const drawClouds2D = (t) => {

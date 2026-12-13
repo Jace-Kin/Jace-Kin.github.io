@@ -74,9 +74,6 @@
     const alphaRaw = parseFloat(root.getPropertyValue('--nebula-cloud-alpha'));
     if (Number.isFinite(alphaRaw) && alphaRaw > 0) cloudAlpha = alphaRaw;
     starTint = token('--nebula-star', [255, 251, 239]);
-    for (const cluster of clusters) {
-      cluster.color = clusterColor(cluster.kind, cluster.hueIndex);
-    }
     if (gl) uploadGlColors();
   };
 
@@ -85,31 +82,66 @@
     return t * t * (3 - 2 * t);
   };
 
+  const layoutProgress = () => smoothstep(864, 1184, window.innerWidth);
+
   // 星团布局：桌面上云团落在标题右侧，手机铺满整屏；
   // 两套布局按视口宽度连续插值，不设突变断点。
   const layout = () => {
     const n = clusters.length;
     // desk: 0 = 手机铺满布局，1 = 桌面右侧布局；中间连续过渡
-    const desk = smoothstep(864, 1184, window.innerWidth);
+    const desk = layoutProgress();
     const byCount = clusters.map((_, i) => i).sort((a, b) => clusters[b].count - clusters[a].count);
     const rank = new Map(byCount.map((idx, r) => [idx, r]));
+    const cl = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+    const portrait = window.innerHeight >= window.innerWidth;
+    const mx = portrait ? 0.28 : 0.32;
+    const my = portrait ? 0.32 : 0.22;
+
+    // 手机：固定随机极坐标 + 最小间距松弛，避免挤团/空洞
+    const mobile = [];
+    for (let i = 0; i < n; i += 1) {
+      const cluster = clusters[i];
+      const r = rank.get(i) ?? i;
+      let x;
+      let y;
+      if (r === 0) {
+        x = 0.5 + cluster.jx;
+        y = 0.16 + cluster.jy;
+      } else {
+        x = 0.5 + Math.cos(cluster.mAngle) * cluster.mRad * mx + cluster.jx;
+        y = 0.42 + Math.sin(cluster.mAngle) * cluster.mRad * my + cluster.jy;
+      }
+      mobile.push({ x: cl(x, 0.14, 0.86), y: cl(y, 0.08, 0.78) });
+    }
+    for (let iter = 0; iter < 2; iter += 1) {
+      for (let i = 0; i < n; i += 1) {
+        for (let j = i + 1; j < n; j += 1) {
+          const dx = mobile[j].x - mobile[i].x;
+          const dy = mobile[j].y - mobile[i].y;
+          const d = Math.hypot(dx, dy);
+          if (d > 0.0001 && d < 0.14) {
+            const push = (0.14 - d) * 0.5;
+            mobile[i].x -= (dx / d) * push;
+            mobile[i].y -= (dy / d) * push;
+            mobile[j].x += (dx / d) * push;
+            mobile[j].y += (dy / d) * push;
+            mobile[i].x = cl(mobile[i].x, 0.14, 0.86);
+            mobile[i].y = cl(mobile[i].y, 0.08, 0.78);
+            mobile[j].x = cl(mobile[j].x, 0.14, 0.86);
+            mobile[j].y = cl(mobile[j].y, 0.08, 0.78);
+          }
+        }
+      }
+    }
+
     for (let i = 0; i < n; i += 1) {
       const cluster = clusters[i];
       const t = n === 1 ? 0.5 : i / (n - 1);
-      // 手机：初始化时固定下来的随机极坐标 —— 有疏密、有团块，
-      // 不是等距螺旋；最大的团固定落在上部，保证上半屏有云气。
-      const r = rank.get(i) ?? i;
-      const mcx = r === 0
-        ? 0.5 + cluster.jx
-        : 0.5 + Math.cos(cluster.mAngle) * cluster.mRad * 0.28 + cluster.jx;
-      const mcy = r === 0
-        ? 0.16 + cluster.jy
-        : 0.42 + Math.sin(cluster.mAngle) * cluster.mRad * 0.32 + cluster.jy;
       // 桌面：沿标题右侧上下错开的弧
       const dcx = 0.32 + t * 0.56;
       const dcy = 0.46 + (i % 2 ? 0.15 : -0.13) + Math.sin(t * Math.PI * 1.4 - 0.4) * 0.05;
-      cluster.cx = mcx + (dcx - mcx) * desk;
-      cluster.cy = mcy + (dcy - mcy) * desk;
+      cluster.cx = mobile[i].x + (dcx - mobile[i].x) * desk;
+      cluster.cy = mobile[i].y + (dcy - mobile[i].y) * desk;
       // 手机端云团铺开程度略小，随宽度连续放大
       cluster.spread = cluster.baseSpread * (0.7 + 0.3 * desk);
     }
@@ -128,16 +160,6 @@
       pivotX = sx / sw;
       pivotY = sy / sw;
     }
-  };
-
-  // 每团的云色：一个团只用同色系，不在团内混冷暖，避免叠成灰褐。
-  const clusterColor = (kind, index) => {
-    if (kind === 'works') return palette[2];
-    if (kind === 'code') return palette[3];
-    if (kind === 'loose') return palette[1];
-    // 真实星云通常只有两三个主色相：珊瑚/金为主，青做冷却边缘
-    const seq = [1, 2, 3, 1, 2];
-    return palette[seq[index % seq.length]];
   };
 
   // 手机端：把超过 10 篇的大组拆成多个亚团，沿纵向带铺开。
@@ -170,14 +192,12 @@
       baseSpread: 0.1 + Math.sqrt(count) * 0.032,
       spread: 0.1 + Math.sqrt(count) * 0.032,
       z: (rand() - 0.5) * 140,
-      hueShift: g,
-      hueIndex: g,
+
       // 固定的随机极坐标：形成有疏密的团簇，而不是等距螺旋
       mAngle: rand() * Math.PI * 2,
       mRad: Math.pow(rand(), 0.72),
       jx: (rand() - 0.5) * 0.03,
       jy: (rand() - 0.5) * 0.03,
-      color: clusterColor(group.kind, g),
       dir: g % 2 === 0 ? 1 : -1,
       rot: rand() * Math.PI * 2,
       stars: [],
