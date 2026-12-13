@@ -63,6 +63,9 @@
 
   let width = 0;
   let hostRect = host.getBoundingClientRect();
+  // 3D 旋转中心：由星团加权中心决定（手机/桌面都不再固定偏右）
+  let pivotX = 0.62;
+  let pivotY = 0.46;
   let height = 0;
   let dpr = 1;
   let isDark = false;
@@ -117,7 +120,7 @@
   const layout = () => {
     const n = clusters.length;
     // desk: 0 = 手机铺满布局，1 = 桌面右侧布局；中间连续过渡
-    const desk = smoothstep(880, 1320, window.innerWidth);
+    const desk = smoothstep(864, 1184, window.innerWidth);
     const byCount = clusters.map((_, i) => i).sort((a, b) => clusters[b].count - clusters[a].count);
     const rank = new Map(byCount.map((idx, r) => [idx, r]));
     for (let i = 0; i < n; i += 1) {
@@ -139,6 +142,21 @@
       cluster.cy = mcy + (dcy - mcy) * desk;
       // 手机端云团铺开程度略小，随宽度连续放大
       cluster.spread = cluster.baseSpread * (0.7 + 0.3 * desk);
+    }
+
+    // 旋转中心 = 星团按篇数加权的中心
+    let sx = 0;
+    let sy = 0;
+    let sw = 0;
+    for (const cluster of clusters) {
+      const w = Math.max(1, cluster.count);
+      sx += cluster.cx * w;
+      sy += cluster.cy * w;
+      sw += w;
+    }
+    if (sw > 0) {
+      pivotX = sx / sw;
+      pivotY = sy / sw;
     }
   };
 
@@ -287,7 +305,7 @@
   }
   const FOCAL = 720;
 
-  const pivot = () => ({ x: width * 0.68, y: height * 0.46 });
+  const pivot = () => ({ x: width * pivotX, y: height * pivotY });
 
   const project = (x, y, z) => {
     const p = pivot();
@@ -445,12 +463,18 @@ void main() {
   // 一条连续的色相梯度穿过整片星云：蓝 → 青 → 玫瑰。
   // 空间位置给一个很缓的偏移，低频噪声只做轻微扰动，
   // 所以相邻像素的色相总是接近的，不会出现独立色块或碎块拼接。
+  // 色相场挂在「星云空间」：p 已经过相机旋转/平移，颜色会跟着星云一起转。
+  // 同时让高密度/核心更冷，低密度外缘更暖，颜色不再是屏幕上的固定色带。
+  float hot = smoothstep(0.35, 1.5, core);
+  float edge = 1.0 - smoothstep(0.05, 0.55, dens);
   float hueT = clamp(
     0.5 +
-    (uv.x - 0.5) * 0.72 +
-    (uv.y - 0.5) * 0.24 +
-    (n1 - 0.5) * 0.55 +
-    (detail - 0.5) * 0.12,
+    p.x * 0.55 +
+    p.y * 0.3 +
+    (n1 - 0.5) * 0.45 +
+    (detail - 0.5) * 0.12 -
+    hot * 0.3 +
+    edge * 0.14,
     0.0, 1.0
   );
   vec3 col;
@@ -647,7 +671,7 @@ void main() {
     const active = Math.min(clusters.length, 12);
     const data = new Uint8Array(16 * 4);
     // 半径/权重也随宽度连续插值，不再在 1024 处跳变
-    const desk = smoothstep(880, 1320, window.innerWidth);
+    const desk = smoothstep(864, 1184, window.innerWidth);
     const mobile = 1 - desk;
     const mobileRadius = isDark ? 0.68 : 0.8;
     const radiusFactor = mobileRadius + (1.3 - mobileRadius) * desk;
@@ -1100,7 +1124,7 @@ void main() {
 
     if (gl) {
       // 窄屏用更高的云层分辨率，否则丝状结构会被放大糊掉
-      const mobileAmt = 1 - smoothstep(880, 1320, width);
+      const mobileAmt = 1 - smoothstep(864, 1184, width);
       glScale = Math.min(0.78, 0.55 + 0.2 * mobileAmt + (dpr >= 1.5 ? 0.03 : 0)) * qualityScale[quality];
       cloudCanvas.width = Math.max(1, Math.round(width * glScale));
       cloudCanvas.height = Math.max(1, Math.round(height * glScale));

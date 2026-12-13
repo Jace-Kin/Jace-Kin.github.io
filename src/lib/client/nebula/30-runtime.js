@@ -11,7 +11,7 @@
 
     if (gl) {
       // 窄屏用更高的云层分辨率，否则丝状结构会被放大糊掉
-      const mobileAmt = 1 - smoothstep(880, 1320, width);
+      const mobileAmt = 1 - smoothstep(864, 1184, width);
       glScale = Math.min(0.78, 0.55 + 0.2 * mobileAmt + (dpr >= 1.5 ? 0.03 : 0)) * qualityScale[quality];
       cloudCanvas.width = Math.max(1, Math.round(width * glScale));
       cloudCanvas.height = Math.max(1, Math.round(height * glScale));
