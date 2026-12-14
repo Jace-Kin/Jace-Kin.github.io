@@ -18,6 +18,7 @@ const isCurrent = (href: string) =>
 >
   <nav class="site-nav__pill" aria-label="主导航">
     <span class="site-nav__indicator" aria-hidden="true"></span>
+    <span class="site-nav__indicator-trail" aria-hidden="true"></span>
     {/* data-astro-prefetch：悬停即预取目标页 HTML，点击后不再等网络
         （实测未预取时 /works/ 的 TTFB 约 550ms，用户会先白等半秒）。
         策略在 astro.config.mjs 的 prefetch.defaultStrategy 设为 hover。 */}
@@ -64,6 +65,7 @@ const isCurrent = (href: string) =>
     animation: Animation | null;
     // 形变期间驱动指示器的动画（与胶囊同时间线）。存在即表示「形变中」。
     morphInd: Animation | null;
+    trail: Animation | null;
     initialized: boolean;
   };
 
@@ -72,6 +74,7 @@ const isCurrent = (href: string) =>
     indicator: null,
     animation: null,
     morphInd: null,
+    trail: null,
     initialized: false,
   };
 
@@ -157,6 +160,11 @@ const isCurrent = (href: string) =>
       height: activeRect.height,
     };
 
+    const trail = pill.querySelector<HTMLElement>('.site-nav__indicator-trail');
+    navMotion.trail?.cancel();
+    navMotion.trail = null;
+    if (trail) trail.style.opacity = '0';
+
     let current = navMotion.indicator ?? target;
     if (navMotion.animation || navMotion.morphInd) {
       // 有动画在跑时 navMotion.indicator 是「目标值」而不是当前值，
@@ -166,6 +174,8 @@ const isCurrent = (href: string) =>
       // 点击换页优先于形变：让出指示器，交回 positionNavIndicator。
       navMotion.morphInd?.cancel();
       navMotion.morphInd = null;
+      navMotion.trail?.cancel();
+      navMotion.trail = null;
     }
 
     if (!animate || typeof indicator.animate !== 'function') {
@@ -205,6 +215,47 @@ const isCurrent = (href: string) =>
     );
     navMotion.animation = animation;
     navMotion.indicator = target;
+
+    // 流体拖尾：同色模糊，比主高亮稍慢，移动时形成连续液体感
+    if (trail) {
+      trail.style.width = `${target.width}px`;
+      trail.style.height = `${target.height}px`;
+      trail.style.transform = transformFor(target);
+      const trailAnim = trail.animate(
+        [
+          {
+            width: `${current.width}px`,
+            height: `${current.height}px`,
+            transform: transformFor(current),
+            opacity: 0.45,
+            offset: 0,
+          },
+          {
+            width: `${target.width}px`,
+            height: `${target.height}px`,
+            transform: transformFor(target),
+            opacity: 0.3,
+            offset: 0.72,
+          },
+          {
+            width: `${target.width}px`,
+            height: `${target.height}px`,
+            transform: transformFor(target),
+            opacity: 0,
+            offset: 1,
+          },
+        ],
+        { duration: duration + 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' },
+      );
+      navMotion.trail = trailAnim;
+      trailAnim.onfinish = () => {
+        if (navMotion.trail !== trailAnim) return;
+        trailAnim.cancel();
+        navMotion.trail = null;
+        trail.style.opacity = '0';
+      };
+    }
+
     animation.onfinish = () => {
       if (navMotion.animation !== animation) return;
       try {
@@ -353,6 +404,8 @@ const isCurrent = (href: string) =>
       morphAnim = null;
       navMotion.morphInd?.cancel();
       navMotion.morphInd = null;
+      navMotion.trail?.cancel();
+      navMotion.trail = null;
 
       // 换页后如果有 420ms 的「指示器滑行」还在跑，它作为 WAAPI 动画会
       // 压过 inline transform，整段形变里指示器都按旧轨迹走 —— 看起来
