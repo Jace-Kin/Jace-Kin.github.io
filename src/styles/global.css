@@ -4507,10 +4507,12 @@ button.icon-button:focus-visible {
 @media (max-width: 460px) {
   .site-nav__pill {
     width: 100%;
-    /* 窄屏也居中、且两种状态用同一个 gap：
-       整条态和胶囊态的内容左边缘因此完全一致，形变时标签零位移。 */
+    /* 窄屏也居中，且两种状态用同一个 gap：整条态和胶囊态的内容
+       左边缘因此完全一致，形变时标签零位移。
+       胶囊加宽后，多出来的宽度按视口连续分给标签与图标之间，
+       而不是全堆在胶囊两端：390px 时每档约 3.5px。 */
     justify-content: center;
-    gap: 0;
+    gap: clamp(0rem, calc((100vw - 350px) * 0.12), 0.25rem);
     /* 整条状态贴边太紧，给两侧留一点呼吸 */
     padding-inline: 0.6rem;
   }
