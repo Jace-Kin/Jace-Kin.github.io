@@ -18,8 +18,6 @@ const isCurrent = (href: string) =>
 >
   <nav class="site-nav__pill" aria-label="主导航">
     <span class="site-nav__indicator" aria-hidden="true"></span>
-    <span class="site-nav__indicator-trail" aria-hidden="true"></span>
-    <span class="site-nav__indicator-trail site-nav__indicator-trail--far" aria-hidden="true"></span>
     {/* data-astro-prefetch：悬停即预取目标页 HTML，点击后不再等网络
         （实测未预取时 /works/ 的 TTFB 约 550ms，用户会先白等半秒）。
         策略在 astro.config.mjs 的 prefetch.defaultStrategy 设为 hover。 */}
@@ -66,7 +64,6 @@ const isCurrent = (href: string) =>
     animation: Animation | null;
     // 形变期间驱动指示器的动画（与胶囊同时间线）。存在即表示「形变中」。
     morphInd: Animation | null;
-    trail: Animation[];
     initialized: boolean;
   };
 
@@ -75,7 +72,6 @@ const isCurrent = (href: string) =>
     indicator: null,
     animation: null,
     morphInd: null,
-    trail: [],
     initialized: false,
   };
 
@@ -141,11 +137,6 @@ const isCurrent = (href: string) =>
     navMotion.animation = null;
   };
 
-  const cancelTrails = () => {
-    for (const animation of navMotion.trail) animation.cancel();
-    navMotion.trail = [];
-  };
-
   const positionNavIndicator = (animate = true, duration = 420) => {
     const pill = document.querySelector<HTMLElement>('.site-nav__pill');
     const indicator = pill?.querySelector<HTMLElement>('.site-nav__indicator');
@@ -166,10 +157,6 @@ const isCurrent = (href: string) =>
       height: activeRect.height,
     };
 
-    const trails = [...pill.querySelectorAll<HTMLElement>('.site-nav__indicator-trail')];
-    cancelTrails();
-    for (const trail of trails) trail.style.opacity = '0';
-
     let current = navMotion.indicator ?? target;
     if (navMotion.animation || navMotion.morphInd) {
       // 有动画在跑时 navMotion.indicator 是「目标值」而不是当前值，
@@ -179,7 +166,6 @@ const isCurrent = (href: string) =>
       // 点击换页优先于形变：让出指示器，交回 positionNavIndicator。
       navMotion.morphInd?.cancel();
       navMotion.morphInd = null;
-      cancelTrails();
     }
 
     if (
@@ -243,57 +229,6 @@ const isCurrent = (href: string) =>
     );
     navMotion.animation = animation;
     navMotion.indicator = target;
-
-    // 流体拖尾：两层同色模糊。0→42% 先把拖尾拉到起止并集，
-    // 之后用比主体更长的时长收缩回目标：收缩时前缘始终钉在目标端，
-    // 后缘慢半拍追上来，于是主体背后留下一条不断回缩的液体尾巴。
-    // 拖尾慢半拍、但前缘钉住目标，垂向又始终包住主体，视觉上才不会断开。
-    trails.forEach((trail, index) => {
-      const far = index > 0;
-      const spread = far ? 24 : 8;
-      const grow = far ? 3 : 1;
-      const fade = far ? 0.16 : 0.34;
-      trail.style.width = `${target.width}px`;
-      trail.style.height = `${target.height}px`;
-      trail.style.transform = transformFor(target);
-      const trailAnim = trail.animate(
-        [
-          {
-            width: `${current.width + spread * 0.5}px`,
-            height: `${current.height + grow}px`,
-            transform: transformFor(current),
-            opacity: far ? 0.24 : 0.46,
-            offset: 0,
-            easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
-          },
-          {
-            width: `${unionWidth + spread}px`,
-            height: `${unionHeight + grow}px`,
-            transform: transformFor({ x: unionX }),
-            opacity: fade,
-            offset: 0.42,
-            easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
-          },
-          {
-            width: `${target.width + spread * 0.2}px`,
-            height: `${target.height + grow * 0.5}px`,
-            transform: transformFor(target),
-            opacity: 0,
-            offset: 1,
-          },
-        ],
-        {
-          duration: duration + (far ? 340 : 180),
-          fill: 'both',
-        },
-      );
-      navMotion.trail.push(trailAnim);
-      trailAnim.onfinish = () => {
-        trailAnim.cancel();
-        navMotion.trail = navMotion.trail.filter((animation) => animation !== trailAnim);
-        trail.style.opacity = '0';
-      };
-    });
 
     animation.onfinish = () => {
       if (navMotion.animation !== animation) return;
@@ -443,7 +378,6 @@ const isCurrent = (href: string) =>
       morphAnim = null;
       navMotion.morphInd?.cancel();
       navMotion.morphInd = null;
-      cancelTrails();
 
       // 换页后如果有 420ms 的「指示器滑行」还在跑，它作为 WAAPI 动画会
       // 压过 inline transform，整段形变里指示器都按旧轨迹走 —— 看起来
