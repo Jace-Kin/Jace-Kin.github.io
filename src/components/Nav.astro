@@ -203,12 +203,12 @@ const isCurrent = (href: string) =>
     pill.classList.add('has-indicator');
 
     // 起止两端的并集：液体先拉长到覆盖整段距离，再收缩回目标。
-    // 高度压到 58%：拉伸时变成一条细长的液桥，而不是一块被拉宽的果冻。
+    // 高度压到 50%：拉伸时变成一条细长液桥，而不是一块被拉宽的果冻。
     const left = Math.min(current.x - current.width / 2, target.x - target.width / 2);
     const right = Math.max(current.x + current.width / 2, target.x + target.width / 2);
     const unionX = (left + right) / 2;
     const unionWidth = right - left;
-    const unionHeight = Math.max(current.height, target.height) * 0.58;
+    const unionHeight = Math.max(current.height, target.height) * 0.5;
 
     const animation = indicator.animate(
       [
