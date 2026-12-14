@@ -128,23 +128,8 @@ window.__blogPageController = new AbortController();
 
 (() => {
   const signal = window.__blogPageController.signal;
-  const writeClipboard = async (text) => {
-    if (globalThis.navigator?.clipboard?.writeText) {
-      await globalThis.navigator.clipboard.writeText(text);
-      return true;
-    }
-
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.setAttribute('readonly', '');
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.append(textarea);
-    textarea.select();
-    const copied = document.execCommand('copy');
-    textarea.remove();
-    return copied;
-  };
+  // 剪贴板写入统一走 clipboard.js（必须在本文之前注入）。
+  const writeClipboard = (text) => window.__blogClipboard.write(text);
 
   document.querySelectorAll('.post-content pre').forEach((pre) => {
     if (pre.querySelector('[data-copy-code]')) {

@@ -9,13 +9,13 @@ import '../styles/global.css';
 // 内联脚本源码用 Vite 的 ?raw 导入：构建期原样读入字符串，运行时不再碰 fs。
 // 对应的 CSP 哈希在 astro.config.mjs 里对同一批文件计算。
 import commentsSource from '../lib/client/comments.js?raw';
-import copyLinkSource from '../lib/client/copy-link.js?raw';
+import articleActionsSource from '../lib/client/article-actions.js?raw';
 import magneticSource from '../lib/client/magnetic.js?raw';
 import cursorSource from '../lib/client/cursor.js?raw';
-import sharePostSource from '../lib/client/share-post.js?raw';
 import socialQrSource from '../lib/client/social-qr.js?raw';
 import galleryViewerSource from '../lib/client/gallery-viewer.js?raw';
 import imageMarkSource from '../lib/client/image-mark.js?raw';
+import clipboardSource from '../lib/client/clipboard.js?raw';
 import pageControllerSource from '../lib/client/page-controller.js?raw';
 import revealSource from '../lib/client/reveal.js?raw';
 import fitLineSource from '../lib/client/fit-line.js?raw';
@@ -204,13 +204,15 @@ const routeMotion = {
     <script is:inline data-astro-rerun set:html={magneticSource} />
     <script is:inline data-astro-rerun set:html={cursorSource} />
     <script is:inline data-astro-rerun set:html={imageMarkSource} />
+    {/* clipboard.js 必须排在 page-controller.js 与 article-actions.js 之前：
+        后两者都通过 window.__blogClipboard 调用剪贴板写入。 */}
+    <script is:inline data-astro-rerun set:html={clipboardSource} />
     <script is:inline data-astro-rerun set:html={pageControllerSource} />
     <script is:inline data-astro-rerun set:html={socialQrSource} />
     <script is:inline set:html={swSweepSource} />
     <script is:inline set:html={searchHotkeysSource} />
     {withArticle && <script is:inline data-astro-rerun set:html={galleryViewerSource} />}
-    {withArticle && <script is:inline data-astro-rerun set:html={copyLinkSource} />}
-    {withArticle && <script is:inline data-astro-rerun set:html={sharePostSource} />}
+    {withArticle && <script is:inline data-astro-rerun set:html={articleActionsSource} />}
     {withArticle && <script is:inline data-astro-rerun set:html={commentsSource} />}
   </body>
 </html>
