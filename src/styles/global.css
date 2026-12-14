@@ -388,8 +388,8 @@ p {
   align-items: center;
   justify-content: center;
   gap: 0.15rem;
-  /* 顶部条 62px → 收缩后 39px */
-  padding: 1.1rem 0.3rem;
+  /* 顶部条 69px → 收缩后 42px（1.3rem 上下留白） */
+  padding: 1.3rem 0.3rem;
   background: transparent;
   border: 0;
   border-radius: 0;
@@ -406,26 +406,23 @@ p {
    预量值会偏窄，胶囊装不下内容，第一项会被挤到胶囊外面。 */
 .site-nav.is-scrolled .site-nav__pill {
   width: max-content;
-  /* 0.8rem = 上下内边距之差（1.1rem − 0.3rem），也就是胶囊高度收缩量的
+  /* 1rem = 上下内边距之差（1.3rem − 0.3rem），也就是胶囊高度收缩量的
      一半。这样外框上移的距离正好等于高度减少量的一半，内容中心在整段
-     形变里恒定不动 —— 写 12px 会让标签整体下沉 0.8px。 */
-  margin: 0.8rem auto;
+     形变里恒定不动 —— 顶部 padding 调整时必须同步改这个值。 */
+  margin: 1rem auto;
   padding: 0.3rem;
-  /* 圆角终点写 1.75rem 而不是 999px：胶囊高 39px 时上限是 19.5px，
+  /* 圆角终点写 1.75rem 而不是 999px：胶囊高 42px 时上限是 21px，
      超过就截成同样的半圆；插值 0→999 会在前 40ms 就越过上限。 */
   border-radius: 1.75rem;
 }
 
 /* 桌面/宽屏：胶囊比内容略宽一点，两端各留一段呼吸。
-   内容宽约 440px，这里给 448–588px 的区间随视口增长；
-   手机（≤460）和窄屏完全不受影响，仍是 max-content 的 331px。
-   宽度只加在 min-width 上，max-content 依然决定下限 ——
-   换字体、改导航项时不会出现内容被挤出胶囊。 */
+   2026-12 移除「随笔」后内容约 395px（5 个入口 + 3 图标 + 分隔线），
+   宽屏仍靠增大项间距把胶囊撑到约 520px；手机（≤460）不受影响。 */
 /* 宽屏：胶囊不是靠 min-width 硬撑，而是让「项与项之间的间距」随视口变宽。
    这样多出来的空间落在标签和图标之间，两端只保留 0.3rem 的固定内边距 ——
    否则宽度全被两端吃掉，胶囊看着像空了一条。
-   间距从 1025 的 0.15rem 连续长到 1920 的 1.5rem，胶囊总宽自然从 440
-   长到约 560，断点处不跳变。 */
+   间距从 1025 的 0.15rem 连续长到 1920 的 1.5rem，断点处不跳变。 */
 @media (min-width: 1025px) {
   /* 间距写在「两种状态共用」的选择器上，而不是只写在胶囊态：
      形变只改变外框，里面的标签和图标一个像素都不动 —— 否则滚动时
@@ -515,7 +512,7 @@ p {
      每个 chip 被压掉 1.5px，中文正好在字间断开 —— 变成「首」/「页」
      上下两行（实测 390px 起就已折行，360px 更明显）。 */
   flex: 0 0 auto;
-  padding: 0.42rem 0.95rem;
+  padding: 0.42rem 1.15rem;
   border-radius: 999px;
   color: var(--text-muted);
   font-size: 0.9rem;
@@ -4373,14 +4370,6 @@ button.icon-button:focus-visible {
     display: none;
   }
 
-  .notes-layout--indexed {
-    display: block;
-  }
-
-  .notes-aside {
-    display: none;
-  }
-
   .hero {
     margin-bottom: 3.5rem;
   }
@@ -4505,32 +4494,21 @@ button.icon-button:focus-visible {
 }
 
 /* ───────────── 导航：窄屏压缩 ─────────────
-   6 个文字入口 + 3 个图标 + 1 条分隔线，在 460px 以下开始吃紧。
-   实测预算（屏宽 − 两侧 1rem）：390px→362、375px→347、360px→332。
-   原始需求 371px，所以 390px 只差 9px —— 差得不多，但 flex 收缩
-   会把中文压到逐字折行，观感很差。
+   5 个文字入口 + 3 个图标 + 1 条分隔线（2026-12 移除「随笔」后）。
+   实测预算（屏宽 − 两侧 1rem）：320px→306、360px→346、390px→376。
 
-   这里按「先压内边距 → 再收图标」的顺序渐进省空间，共约 41px，
-   到 360px 为止都是单行完整可点。320px 一档改用横向滑动兜底，
-   不为极窄屏牺牲主流的可读性。
+   移除「随笔」腾出约 40px 后，原先 320px 需要横向滑动兜底的前提不再成立：
+   5 个 chip + 3 图标在 320px 下仍能单行完整放下，因此**删掉了 ≤340px 的
+   滑动特例**（它单独用 flex-start 左对齐，与其余断点的居中逻辑不一致，
+   滚动时标签会横向跳动）。现在 ≤460 全部走同一套居中布局。
 
-   分隔线保留：实测恢复它之后 390px 仍余 20px、360px 余 5px，
-   都在单行范围内，此前为省那 9.3px 而隐藏它是过度保守。
-
-   侧边留白：pill 在窄屏撑满宽度，但内容只有约 322px，用 center 居中
-   会在两侧各留 20px 空白，导致「首页」离屏幕边 41px、主题按钮离边
-   38px，看起来松散。而且这种布局下改 nav / pill 的 padding 是无效的
-   —— 缩 padding 只让 pill 更宽，居中后空白反而更多（实测 navPad
-   1rem→0.75rem 时边缘距离从 41px 变成 41px，chipPad 减小时距离反而
-   增大）。改用 space-between 让内容铺满：边缘距离降到 26px / 23px，
-   同时 chip 之间从紧贴变成均匀 3px，观感更透气。 */
+   侧边留白：pill 在窄屏撑满宽度，内容用 center 居中，两种状态同一 gap，
+   形变时标签零位移。 */
 @media (max-width: 460px) {
   .site-nav__pill {
     width: 100%;
     /* 窄屏也居中、且两种状态用同一个 gap：
-       整条态和胶囊态的内容左边缘因此完全一致，形变时标签零位移。
-       之前用 space-between 铺满整条，一收缩内容就会重新分布 ——
-       省下的十几像素白边，换来的是每次滚动标签都在横向移动。 */
+       整条态和胶囊态的内容左边缘因此完全一致，形变时标签零位移。 */
     justify-content: center;
     gap: 0;
     /* 整条状态贴边太紧，给两侧留一点呼吸 */
@@ -4538,8 +4516,8 @@ button.icon-button:focus-visible {
   }
 
   .site-nav__pill a {
-    /* 0.7rem → 0.5rem：6 个 chip 共省 21.6px */
-    padding-inline: 0.5rem;
+    /* 0.5rem → 0.6rem：少了一个入口，5 个 chip 各加宽 0.2rem 仍有余量 */
+    padding-inline: 0.6rem;
   }
 
   /* 2.2rem → 1.85rem：3 个图标共省约 19px，触控目标仍大于
@@ -4554,59 +4532,6 @@ button.icon-button:focus-visible {
      形变仍为零位移。340 以下那一档会覆盖回 0.6rem（宽度锁 100%）。 */
   .site-nav.is-scrolled .site-nav__pill {
     padding-inline: 0.9rem;
-  }
-}
-
-/* 320px 及以下（iPhone SE 一代等）：压缩后仍需 321px，放不下。
-   改为 pill 内部横向滑动，保留全部入口；加两端渐隐暗示可滑。
-   注意：这里的 overflow 只作用于窄屏，桌面端不需要。 */
-@media (max-width: 340px) {
-  /* 这一档胶囊本来就撑满可用宽度（max-content 已超过视口），
-     再「收缩」只会让内容整体右移几像素。宽度保持不变，
-     只做高度/底色的形变；左右内边距也必须和整条态一致，
-     否则 0.6rem → 0.3rem 会把内容横向推 4.2px。 */
-  .site-nav.is-scrolled .site-nav__pill {
-    width: 100%;
-    padding-inline: 0.6rem;
-  }
-
-  .site-nav {
-    /* 让 pill 有完整的可用宽度，滑动区域不被内边距挤掉 */
-    padding-inline: 0.5rem;
-  }
-
-  .site-nav__pill {
-    width: 100%;
-    max-width: 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
-    justify-content: flex-start;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    /* 两端淡出，提示内容超出可横向滑动 */
-    -webkit-mask-image: linear-gradient(
-      90deg,
-      transparent 0,
-      #000 0.75rem,
-      #000 calc(100% - 0.75rem),
-      transparent 100%
-    );
-    mask-image: linear-gradient(
-      90deg,
-      transparent 0,
-      #000 0.75rem,
-      #000 calc(100% - 0.75rem),
-      transparent 100%
-    );
-  }
-
-  .site-nav__pill::-webkit-scrollbar {
-    display: none;
-  }
-
-  /* 滑动容器的定位上下文变了，指示器仍按 offsetLeft 定位，无需改动 */
-  .site-nav__pill a {
-    padding-inline: 0.45rem;
   }
 }
 
@@ -4755,201 +4680,6 @@ button.icon-button:focus-visible {
   color: var(--brand);
 }
 
-/* ---------- Notes (随笔) timeline ---------- */
-/* Three zones: date gutter · content · time index — fills the width, balanced */
-.notes-layout--indexed {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) fit-content(9rem);
-  gap: 3rem;
-  align-items: start;
-}
-
-.notes-aside {
-  position: sticky;
-  top: 6.5rem;
-}
-
-/* Time index: months smoothly expand for the year you're reading */
-.notes-index__sub {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows var(--t-base) var(--ease-out);
-}
-
-.notes-index__year:has(.is-active) .notes-index__sub {
-  grid-template-rows: 1fr;
-}
-
-.notes-index__months {
-  overflow: hidden;
-  min-height: 0;
-  padding-top: 0.1rem;
-  opacity: 0;
-  transition: opacity var(--t-fast) var(--ease-out);
-}
-
-.notes-index__year:has(.is-active) .notes-index__months {
-  opacity: 1;
-}
-
-.notes-feed {
-  position: relative;
-  margin-top: 2.8rem;
-}
-
-.notes-year {
-  scroll-margin-top: 7rem;
-}
-
-.notes-year + .notes-year {
-  margin-top: 2.8rem;
-}
-
-/* Year break: label + hairline reaching right across the full width */
-.notes-year__label {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  margin: 0 0 1.6rem;
-  font-size: 1.05rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.notes-year__label::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--border);
-}
-
-/* Delicate rail dividing the date gutter from the content */
-.notes-feed::before {
-  content: "";
-  position: absolute;
-  top: 0.7rem;
-  bottom: 0.4rem;
-  left: 8.4rem;
-  width: 1px;
-  background: var(--border);
-}
-
-/* Date in a left gutter, content on the right — uses the width, stays balanced */
-.note {
-  position: relative;
-  display: grid;
-  grid-template-columns: 7rem minmax(0, 1fr);
-  column-gap: 2.8rem;
-  align-items: start;
-  scroll-margin-top: 7rem;
-}
-
-.note + .note {
-  margin-top: 2.6rem;
-}
-
-/* Date dot on the rail, aligned with the entry's first line */
-.note::before {
-  content: "";
-  position: absolute;
-  left: 8.13rem;
-  top: 0.5rem;
-  width: 0.55rem;
-  height: 0.55rem;
-  border-radius: 50%;
-  background: var(--brand);
-  box-shadow: 0 0 0 4px var(--bg);
-}
-
-.note__meta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.35rem;
-  padding-top: 0.1rem;
-  font-size: 0.85rem;
-}
-
-.note__meta time {
-  font-weight: 700;
-  color: var(--text-muted);
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-}
-
-.note__mood {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.32rem;
-}
-
-.note__mood svg {
-  flex: none;
-  color: var(--brand);
-}
-
-.note__mood-text {
-  color: var(--text-faint);
-}
-
-.note__main {
-  max-width: 46rem;
-}
-
-.note__main > :first-child {
-  margin-top: 0;
-}
-
-.note__title {
-  margin: 0 0 0.5rem;
-  font-size: 1.18rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.4;
-}
-
-.note__body > :first-child {
-  margin-top: 0;
-}
-
-.note__body > :last-child {
-  margin-bottom: 0;
-}
-
-.note__tags {
-  margin-top: 1rem;
-}
-
-/* Collapse the date gutter on small screens */
-@media (max-width: 600px) {
-  .notes-feed::before,
-  .note::before {
-    display: none;
-  }
-
-  .note {
-    grid-template-columns: 1fr;
-    row-gap: 0.5rem;
-  }
-
-  .note__meta {
-    flex-direction: row;
-    align-items: center;
-    gap: 0.6rem;
-  }
-
-  .note__main {
-    max-width: none;
-  }
-}
-
-.notes-empty {
-  margin-top: 3rem;
-  color: var(--text-muted);
-}
-
 /* Accent buttons carry a whisper of light from above — Apple-style depth */
 .search-box button {
   background-image: linear-gradient(
@@ -4987,8 +4717,7 @@ button.icon-button:focus-visible {
     .related-posts, .post-nav, .article__header > *, .article__main > .article__cover,
     .proj-section__head, .proj,
     .page-header, .archive-summary, .archive-year__head,
-    .about__intro > *,
-    .note
+    .about__intro > *
   ) {
     transition: opacity var(--reveal-d) var(--ease-out-soft),
       transform var(--reveal-d) var(--ease-out-soft);
@@ -5000,8 +4729,7 @@ button.icon-button:focus-visible {
     .related-posts, .post-nav, .article__header > *, .article__main > .article__cover,
     .proj-section__head, .proj,
     .page-header, .archive-summary, .archive-year__head,
-    .about__intro > *,
-    .note
+    .about__intro > *
   ):not(.is-revealed) {
     opacity: 0;
     transform: translateY(var(--reveal-y, 0.75rem));

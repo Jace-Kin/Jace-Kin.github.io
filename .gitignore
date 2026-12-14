@@ -24,3 +24,6 @@ pnpm-debug.log*
 .playwright-mcp/
 # 只忽略仓库根目录下的本地研究副本，别误伤 public/works/design-references/
 /design-references/
+# 随笔板块下线时留的本地备份（不发布，只防丢）
+/.archive-notes/
+.zcode/

@@ -36,18 +36,6 @@ const posts = defineCollection({
     .passthrough(),
 });
 
-const notes = defineCollection({
-  loader: glob({ pattern: '**/*.md', base: './src/content/notes' }),
-  schema: z
-    .object({
-      date: z.coerce.date(),
-      title: z.string().optional(),
-      mood: z.string().optional(),
-      tags: stringList,
-    })
-    .passthrough(),
-});
-
 // 作品集。定位见 src/pages/works.astro 顶部注释：人工筛选的项目，
 // 不要求开源。走内容集合而不是 JSON，是为了让详情页正文直接复用文章
 // 那套 Markdown 管线（消毒、Shiki 高亮、图片属性、标题锚点、TOC），
@@ -97,4 +85,4 @@ const works = defineCollection({
     .passthrough(),
 });
 
-export const collections = { posts, notes, works };
+export const collections = { posts, works };
