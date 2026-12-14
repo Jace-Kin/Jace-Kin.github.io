@@ -4529,9 +4529,12 @@ button.icon-button:focus-visible {
 
   /* 窄屏胶囊左右各留 0.9rem：内容只有约 322px，原来 0.3rem 的内边距
      让文字几乎贴着圆角。左右对称加宽不影响居中内容的位置，
-     形变仍为零位移。340 以下那一档会覆盖回 0.6rem（宽度锁 100%）。 */
+     形变仍为零位移。 */
   .site-nav.is-scrolled .site-nav__pill {
     padding-inline: 0.9rem;
+    /* 浮动胶囊再宽一点：最多 25rem（350px），两侧至少留 1rem，
+       320px 这类窄屏仍由 max-content 撑满、不会被强制溢出。 */
+    min-width: min(calc(100vw - 2rem), 25rem);
   }
 }
 
