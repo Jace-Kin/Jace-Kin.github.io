@@ -182,7 +182,11 @@ const isCurrent = (href: string) =>
       cancelTrails();
     }
 
-    if (!animate || typeof indicator.animate !== 'function') {
+    if (
+      !animate ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      typeof indicator.animate !== 'function'
+    ) {
       pill.classList.remove('is-indicator-ready');
       indicator.style.width = `${target.width}px`;
       indicator.style.height = `${target.height}px`;
@@ -198,6 +202,13 @@ const isCurrent = (href: string) =>
     indicator.style.transform = transformFor(target);
     pill.classList.add('has-indicator');
 
+    // 起止两端的并集：液体先拉长到覆盖整段距离，再收缩回目标。
+    const left = Math.min(current.x - current.width / 2, target.x - target.width / 2);
+    const right = Math.max(current.x + current.width / 2, target.x + target.width / 2);
+    const unionX = (left + right) / 2;
+    const unionWidth = right - left;
+    const unionHeight = Math.max(current.height, target.height) * 0.9;
+
     const animation = indicator.animate(
       [
         {
@@ -206,10 +217,15 @@ const isCurrent = (href: string) =>
           transform: transformFor(current),
           borderRadius: '999px',
           offset: 0,
+          easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
         },
         {
-          borderRadius: '42% 58% 54% 46% / 58% 42% 56% 44%',
-          offset: 0.45,
+          width: `${unionWidth}px`,
+          height: `${unionHeight}px`,
+          transform: transformFor({ x: unionX }),
+          borderRadius: '999px',
+          offset: 0.42,
+          easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
         },
         {
           width: `${target.width}px`,
@@ -221,46 +237,52 @@ const isCurrent = (href: string) =>
       ],
       {
         duration,
-        easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
         fill: 'both',
       },
     );
     navMotion.animation = animation;
     navMotion.indicator = target;
 
-    // 流体拖尾：两层同色模糊，近层快、远层慢，移动时拉出液体尾巴
+    // 流体拖尾：两层同色模糊。0→42% 先把拖尾拉到起止并集，
+    // 之后用比主体更长的时长收缩回目标：收缩时前缘始终钉在目标端，
+    // 后缘慢半拍追上来，于是主体背后留下一条不断回缩的液体尾巴。
+    // 拖尾慢半拍、但前缘钉住目标，垂向又始终包住主体，视觉上才不会断开。
     trails.forEach((trail, index) => {
       const far = index > 0;
+      const spread = far ? 24 : 8;
+      const grow = far ? 3 : 1;
+      const fade = far ? 0.16 : 0.34;
       trail.style.width = `${target.width}px`;
       trail.style.height = `${target.height}px`;
       trail.style.transform = transformFor(target);
       const trailAnim = trail.animate(
         [
           {
-            width: `${current.width}px`,
-            height: `${current.height}px`,
+            width: `${current.width + spread * 0.5}px`,
+            height: `${current.height + grow}px`,
             transform: transformFor(current),
-            opacity: far ? 0.25 : 0.5,
+            opacity: far ? 0.24 : 0.46,
             offset: 0,
+            easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
           },
           {
-            width: `${target.width}px`,
-            height: `${target.height}px`,
-            transform: transformFor(target),
-            opacity: far ? 0.15 : 0.3,
-            offset: 0.7,
+            width: `${unionWidth + spread}px`,
+            height: `${unionHeight + grow}px`,
+            transform: transformFor({ x: unionX }),
+            opacity: fade,
+            offset: 0.42,
+            easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
           },
           {
-            width: `${target.width}px`,
-            height: `${target.height}px`,
+            width: `${target.width + spread * 0.2}px`,
+            height: `${target.height + grow * 0.5}px`,
             transform: transformFor(target),
             opacity: 0,
             offset: 1,
           },
         ],
         {
-          duration: duration + (far ? 420 : 220),
-          easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+          duration: duration + (far ? 340 : 180),
           fill: 'both',
         },
       );

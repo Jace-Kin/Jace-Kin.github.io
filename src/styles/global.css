@@ -478,7 +478,9 @@ p {
   /* 以胶囊中线定位：内容始终居中，所以「链接中心 − 胶囊中心」这个偏移
      在形变前后不变，指示器不需要跟着重新测量。 */
   inset: 50% auto auto 50%;
-  z-index: 1;
+  /* 层级：胶囊底色 0 → 拖尾 1 → 主体 2 → 链接文字 3。
+     主体必须压住拖尾，否则模糊层会糊在主体边缘上。 */
+  z-index: 2;
   border-radius: 999px;
   background: var(--nav-indicator-bg);
   box-shadow: none;
@@ -493,7 +495,8 @@ p {
 .site-nav__indicator-trail {
   position: absolute;
   inset: 50% auto auto 50%;
-  z-index: 0;
+  /* 胶囊底色（0）之上、主体（2）之下 */
+  z-index: 1;
   border-radius: 999px;
   background: var(--nav-indicator-bg);
   filter: blur(7px);
@@ -522,9 +525,11 @@ p {
     height 0.2s var(--ease-out), opacity 0.14s var(--ease-out);
 }
 
-.site-nav__pill > :not(.site-nav__indicator) {
+/* 只有真实内容参与 flex 行与文字层级。拖尾必须排除在外：它们一旦落回
+   普通流，动画改变宽度时会把整排链接挤来挤去，指示器和链接的坐标就全错位。 */
+.site-nav__pill > :not(.site-nav__indicator):not(.site-nav__indicator-trail) {
   position: relative;
-  z-index: 1;
+  z-index: 3;
 }
 
 .site-nav__pill a {
