@@ -11,33 +11,33 @@
 
 :root {
   color-scheme: light;
-  --bg: #f8f7f4;
-  --bg-tint: #f1efe9;
+  --bg: #f6f6f3;
+  --bg-tint: #efefeb;
   --surface: #ffffff;
-  --surface-muted: #f0ede6;
+  --surface-muted: #eeeeea;
   --text: #1b1c1e;
   /* 次级文字不用另一种灰，而是同一个墨色降透明度：换底色（暖纸 / 深色
      主题 / 图片上）时不用为每种背景单独调灰，永远不会「灰错」。 */
   --text-muted: color-mix(in srgb, var(--text) 70%, transparent);
   --text-faint: color-mix(in srgb, var(--text) 54%, transparent);
-  --border: #e6e3da;
-  --border-strong: #d3cfc3;
+  --border: #e4e4de;
+  --border-strong: #d1d1ca;
   --accent: #1b1c1e;
   --accent-strong: #000000;
-  --accent-soft: #efece4;
+  --accent-soft: #eeeeea;
   --accent-line: rgba(27, 28, 30, 0.22);
   --brand: #b0532b;
   --brand-soft: rgba(176, 83, 43, 0.12);
   --shadow-sm: 0 1px 2px rgba(20, 24, 32, 0.05), 0 1px 3px rgba(20, 24, 32, 0.05);
   --shadow: 0 6px 18px rgba(20, 24, 32, 0.07), 0 2px 6px rgba(20, 24, 32, 0.04);
   --shadow-lg: 0 22px 48px rgba(20, 24, 32, 0.13), 0 8px 18px rgba(20, 24, 32, 0.06);
-  --nav-bg: rgba(248, 247, 244, 0.72);
+  --nav-bg: rgba(246, 246, 243, 0.72);
   --nav-pill-bg: rgba(255, 255, 255, 0.85);
   /* 导航胶囊：纯色底，不再做毛玻璃/半透明 */
   --nav-capsule-bg: #ffffff;
   /* 选中高亮：亮色用深色底 + 浅色字，和胶囊形成反色 */
   --nav-indicator-bg: #1b1c1e;
-  --nav-indicator-text: #f8f7f4;
+  --nav-indicator-text: #f6f6f3;
   --focus-ring: rgba(27, 28, 30, 0.32);
   --code-bg: #16181d;
   --code-text: #f5f7fb;
@@ -46,11 +46,6 @@
   --radius-sm: 10px;
   --radius: 16px;
   --radius-lg: 22px;
-  --page-glow: radial-gradient(
-    62% 100% at 50% -8%,
-    rgba(204, 116, 66, 0.16),
-    rgba(204, 116, 66, 0) 62%
-  );
   /* Liquid-glass material (nav pill, floating controls) */
   --glass-tint: rgba(255, 255, 255, 0.5);
   --glass-sheen: linear-gradient(
@@ -161,11 +156,6 @@ html[data-theme="dark"] {
   --code-text: #f3f7fb;
   --inline-code: #f0a98a;
   --button-text-on-accent: #0a1322;
-  --page-glow: radial-gradient(
-    62% 100% at 50% -8%,
-    rgba(231, 163, 124, 0.12),
-    rgba(231, 163, 124, 0) 62%
-  );
   --glass-tint: rgba(19, 25, 33, 0.5);
   --glass-sheen: linear-gradient(
     115deg,
@@ -222,18 +212,6 @@ body {
   min-width: 320px;
   /* 首屏星云用 100vw 满幅，这里裁掉可能多出的滚动条宽度 */
   overflow-x: clip;
-}
-
-/* Page-level ambient glow — sits on the bottom-most layer, full-bleed,
-   fades into the background instead of being clipped inside the hero box. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0 0 auto 0;
-  height: 540px;
-  background: var(--page-glow);
-  z-index: -1;
-  pointer-events: none;
 }
 
 /* Paper grain — a 64×64 tile (scripts/make-grain.mjs), fixed behind the
