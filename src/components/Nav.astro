@@ -19,6 +19,7 @@ const isCurrent = (href: string) =>
   <nav class="site-nav__pill" aria-label="主导航">
     <span class="site-nav__indicator" aria-hidden="true"></span>
     <span class="site-nav__indicator-trail" aria-hidden="true"></span>
+    <span class="site-nav__indicator-trail site-nav__indicator-trail--far" aria-hidden="true"></span>
     {/* data-astro-prefetch：悬停即预取目标页 HTML，点击后不再等网络
         （实测未预取时 /works/ 的 TTFB 约 550ms，用户会先白等半秒）。
         策略在 astro.config.mjs 的 prefetch.defaultStrategy 设为 hover。 */}
@@ -65,7 +66,7 @@ const isCurrent = (href: string) =>
     animation: Animation | null;
     // 形变期间驱动指示器的动画（与胶囊同时间线）。存在即表示「形变中」。
     morphInd: Animation | null;
-    trail: Animation | null;
+    trail: Animation[];
     initialized: boolean;
   };
 
@@ -74,7 +75,7 @@ const isCurrent = (href: string) =>
     indicator: null,
     animation: null,
     morphInd: null,
-    trail: null,
+    trail: [],
     initialized: false,
   };
 
@@ -140,6 +141,11 @@ const isCurrent = (href: string) =>
     navMotion.animation = null;
   };
 
+  const cancelTrails = () => {
+    for (const animation of navMotion.trail) animation.cancel();
+    navMotion.trail = [];
+  };
+
   const positionNavIndicator = (animate = true, duration = 420) => {
     const pill = document.querySelector<HTMLElement>('.site-nav__pill');
     const indicator = pill?.querySelector<HTMLElement>('.site-nav__indicator');
@@ -160,10 +166,9 @@ const isCurrent = (href: string) =>
       height: activeRect.height,
     };
 
-    const trail = pill.querySelector<HTMLElement>('.site-nav__indicator-trail');
-    navMotion.trail?.cancel();
-    navMotion.trail = null;
-    if (trail) trail.style.opacity = '0';
+    const trails = [...pill.querySelectorAll<HTMLElement>('.site-nav__indicator-trail')];
+    cancelTrails();
+    for (const trail of trails) trail.style.opacity = '0';
 
     let current = navMotion.indicator ?? target;
     if (navMotion.animation || navMotion.morphInd) {
@@ -174,8 +179,7 @@ const isCurrent = (href: string) =>
       // 点击换页优先于形变：让出指示器，交回 positionNavIndicator。
       navMotion.morphInd?.cancel();
       navMotion.morphInd = null;
-      navMotion.trail?.cancel();
-      navMotion.trail = null;
+      cancelTrails();
     }
 
     if (!animate || typeof indicator.animate !== 'function') {
@@ -200,11 +204,19 @@ const isCurrent = (href: string) =>
           width: `${current.width}px`,
           height: `${current.height}px`,
           transform: transformFor(current),
+          borderRadius: '999px',
+          offset: 0,
+        },
+        {
+          borderRadius: '42% 58% 54% 46% / 58% 42% 56% 44%',
+          offset: 0.45,
         },
         {
           width: `${target.width}px`,
           height: `${target.height}px`,
           transform: transformFor(target),
+          borderRadius: '999px',
+          offset: 1,
         },
       ],
       {
@@ -216,8 +228,9 @@ const isCurrent = (href: string) =>
     navMotion.animation = animation;
     navMotion.indicator = target;
 
-    // 流体拖尾：同色模糊，比主高亮稍慢，移动时形成连续液体感
-    if (trail) {
+    // 流体拖尾：两层同色模糊，近层快、远层慢，移动时拉出液体尾巴
+    trails.forEach((trail, index) => {
+      const far = index > 0;
       trail.style.width = `${target.width}px`;
       trail.style.height = `${target.height}px`;
       trail.style.transform = transformFor(target);
@@ -227,15 +240,15 @@ const isCurrent = (href: string) =>
             width: `${current.width}px`,
             height: `${current.height}px`,
             transform: transformFor(current),
-            opacity: 0.45,
+            opacity: far ? 0.25 : 0.5,
             offset: 0,
           },
           {
             width: `${target.width}px`,
             height: `${target.height}px`,
             transform: transformFor(target),
-            opacity: 0.3,
-            offset: 0.72,
+            opacity: far ? 0.15 : 0.3,
+            offset: 0.7,
           },
           {
             width: `${target.width}px`,
@@ -245,16 +258,19 @@ const isCurrent = (href: string) =>
             offset: 1,
           },
         ],
-        { duration: duration + 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' },
+        {
+          duration: duration + (far ? 420 : 220),
+          easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+          fill: 'both',
+        },
       );
-      navMotion.trail = trailAnim;
+      navMotion.trail.push(trailAnim);
       trailAnim.onfinish = () => {
-        if (navMotion.trail !== trailAnim) return;
         trailAnim.cancel();
-        navMotion.trail = null;
+        navMotion.trail = navMotion.trail.filter((animation) => animation !== trailAnim);
         trail.style.opacity = '0';
       };
-    }
+    });
 
     animation.onfinish = () => {
       if (navMotion.animation !== animation) return;
@@ -404,8 +420,7 @@ const isCurrent = (href: string) =>
       morphAnim = null;
       navMotion.morphInd?.cancel();
       navMotion.morphInd = null;
-      navMotion.trail?.cancel();
-      navMotion.trail = null;
+      cancelTrails();
 
       // 换页后如果有 420ms 的「指示器滑行」还在跑，它作为 WAAPI 动画会
       // 压过 inline transform，整段形变里指示器都按旧轨迹走 —— 看起来

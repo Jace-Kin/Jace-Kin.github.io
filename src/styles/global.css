@@ -35,6 +35,9 @@
   --nav-pill-bg: rgba(255, 255, 255, 0.85);
   /* 导航胶囊：纯色底，不再做毛玻璃/半透明 */
   --nav-capsule-bg: #ffffff;
+  /* 选中高亮：亮色用深色底 + 浅色字，和胶囊形成反色 */
+  --nav-indicator-bg: #1b1c1e;
+  --nav-indicator-text: #f8f7f4;
   --focus-ring: rgba(27, 28, 30, 0.32);
   --code-bg: #16181d;
   --code-text: #f5f7fb;
@@ -150,6 +153,9 @@ html[data-theme="dark"] {
   --nav-bg: rgba(14, 17, 22, 0.7);
   --nav-pill-bg: rgba(28, 34, 43, 0.82);
   --nav-capsule-bg: #1c222b;
+  /* 暗色反过来：浅色高亮底 + 深色字 */
+  --nav-indicator-bg: #f3f4f7;
+  --nav-indicator-text: #17181b;
   --focus-ring: rgba(240, 242, 246, 0.4);
   --code-bg: #0a0e13;
   --code-text: #f3f7fb;
@@ -474,7 +480,7 @@ p {
   inset: 50% auto auto 50%;
   z-index: 1;
   border-radius: 999px;
-  background: var(--accent-soft);
+  background: var(--nav-indicator-bg);
   box-shadow: none;
   opacity: 0;
   pointer-events: none;
@@ -489,13 +495,17 @@ p {
   inset: 50% auto auto 50%;
   z-index: 0;
   border-radius: 999px;
-  background: var(--accent-soft);
+  background: var(--nav-indicator-bg);
   filter: blur(7px);
   opacity: 0;
   pointer-events: none;
   transform: translateX(-50%) translateY(-50%);
   transform-origin: center;
   will-change: transform, width, height, opacity;
+}
+
+.site-nav__indicator-trail--far {
+  filter: blur(14px);
 }
 
 .site-nav.is-morphing .site-nav__indicator-trail {
@@ -548,7 +558,7 @@ p {
 }
 
 .site-nav__pill a.is-current {
-  color: var(--accent);
+  color: var(--nav-indicator-text);
   background: var(--accent-soft);
 }
 
@@ -556,7 +566,7 @@ p {
    immediately so the navigation never feels frozen while that preparation is
    happening. aria-current is still updated only after the URL really changes. */
 .site-nav__pill a.is-pending {
-  color: var(--accent);
+  color: var(--nav-indicator-text);
   background: var(--accent-soft);
 }
 
