@@ -1,20 +1,75 @@
 [
   {
-    "name": "multi-platform-copywriter",
-    "description": "Multi-platform copywriter skill: 14-expert team, two-stage review (reader journey + professional QA), AI-fingerprint detection (43 items), reader simulation, growth operations, dual-loop RSI",
-    "html_url": "https://github.com/Jace-Kin/multi-platform-copywriter",
-    "stargazers_count": 1,
+    "description": "小红书图卡风格基线 · XHS card style baseline：设计令牌 + 11 个页面原型 + 可执行机检验收（1242×1656）",
+    "fork": false,
+    "html_url": "https://github.com/Jace-Kin/xhs-card-baseline",
     "language": "Python",
-    "topics": [],
-    "fork": false
+    "name": "xhs-card-baseline",
+    "stargazers_count": 1,
+    "topics": [
+      "card-design",
+      "design-baseline",
+      "design-system",
+      "html-to-image",
+      "playwright",
+      "xiaohongshu"
+    ]
   },
   {
-    "name": "model-gateway",
-    "description": "多供应商大模型统一网关：智能路由 + 动态降级 + 令牌管理 + 用量看板 + 渠道自愈 + 配置热重载",
-    "html_url": "https://github.com/Jace-Kin/model-gateway",
-    "stargazers_count": 1,
+    "description": null,
+    "fork": false,
+    "html_url": "https://github.com/Jace-Kin/Jace-Kin.github.io",
     "language": "JavaScript",
-    "topics": ["ai-gateway", "llm-gateway", "nodejs", "openai-compatible", "zero-dependency"],
-    "fork": false
+    "name": "Jace-Kin.github.io",
+    "stargazers_count": 1,
+    "topics": []
+  },
+  {
+    "description": "70 个国际设计参考站的深度分析、可浏览索引与三集中文视频（前端/长文排版参考）",
+    "fork": false,
+    "html_url": "https://github.com/Jace-Kin/design-references",
+    "language": "HTML",
+    "name": "design-references",
+    "stargazers_count": 1,
+    "topics": [
+      "design-inspiration",
+      "frontend",
+      "longform",
+      "typography",
+      "web-design"
+    ]
+  },
+  {
+    "description": "Multi-platform copywriter skill: 14-expert team, two-stage review (reader journey + professional QA), AI-fingerprint detection (43 items), reader simulation, growth operations, dual-loop RSI",
+    "fork": false,
+    "html_url": "https://github.com/Jace-Kin/multi-platform-copywriter",
+    "language": "Python",
+    "name": "multi-platform-copywriter",
+    "stargazers_count": 1,
+    "topics": []
+  },
+  {
+    "description": null,
+    "fork": false,
+    "html_url": "https://github.com/Jace-Kin/twikoo-comments",
+    "language": "JavaScript",
+    "name": "twikoo-comments",
+    "stargazers_count": 0,
+    "topics": []
+  },
+  {
+    "description": "多供应商大模型统一网关：智能路由 + 动态降级 + 令牌管理 + 用量看板 + 渠道自愈 + 配置热重载",
+    "fork": false,
+    "html_url": "https://github.com/Jace-Kin/model-gateway",
+    "language": "JavaScript",
+    "name": "model-gateway",
+    "stargazers_count": 1,
+    "topics": [
+      "ai-gateway",
+      "llm-gateway",
+      "nodejs",
+      "openai-compatible",
+      "zero-dependency"
+    ]
   }
 ]

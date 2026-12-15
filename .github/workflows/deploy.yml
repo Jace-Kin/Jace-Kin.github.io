@@ -33,6 +33,9 @@ jobs:
           # 评论后端地址（仓库 Settings → Secrets and variables → Actions
           # → Variables 里配置）。未配置时为空，评论框自动隐藏。
           PUBLIC_TWIKOO_ENV_ID: ${{ vars.PUBLIC_TWIKOO_ENV_ID }}
+          # 构建期拉取 GitHub 仓库列表用的自动令牌（把未认证的 60 次/小时
+          # 提到 5000 次/小时）。只在构建环境使用，不会进入页面产物。
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   deploy:
     needs: build
