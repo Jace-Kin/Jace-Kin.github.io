@@ -4299,6 +4299,7 @@ button.icon-button:focus-visible {
 
 .legacy-link-card,
 .legacy-site-card {
+  position: relative;
   display: grid;
   gap: 0.75rem;
   margin: 1.2rem 0;
@@ -5065,6 +5066,7 @@ html.theme-anim body {
 
 /* 卡片：与 .proj 同一套材质（surface + 1px border + var(--radius)） */
 .work {
+  position: relative;
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border);
@@ -5078,6 +5080,54 @@ html.theme-anim body {
 .work:hover {
   border-color: var(--accent-line);
   box-shadow: var(--shadow);
+}
+
+/* 卡片边缘光：只在指针靠近边界时亮起，光斑跟着指针走。
+   两层：3px 模糊晕 + 1px 清晰内缘，像光从材质边缘透出来；
+   整圈换 border-color 会硬，跟随光斑才不生硬。位置由 magnetic.js 写入。 */
+@supports ((-webkit-mask-composite: xor) or (mask-composite: exclude)) {
+  .work::before,
+  .legacy-link-card::before,
+  .legacy-site-card::before,
+  .work::after,
+  .legacy-link-card::after,
+  .legacy-site-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(
+      140px circle at var(--edge-x, 50%) var(--edge-y, 50%),
+      color-mix(in srgb, color-mix(in srgb, var(--brand) 50%, #ffffff) 72%, transparent),
+      color-mix(in srgb, color-mix(in srgb, var(--brand) 35%, #ffffff) 24%, transparent) 46%,
+      transparent 74%
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+
+  /* 模糊晕：宽 3px 的环，向外/向内散开 */
+  .work::before,
+  .legacy-link-card::before,
+  .legacy-site-card::before {
+    padding: 3px;
+    filter: blur(3px);
+    opacity: calc(var(--edge-glow, 0) * 0.7);
+    transition: opacity 0.5s var(--ease-out);
+  }
+
+  /* 清晰内缘：贴着卡片边框的 1px 亮线 */
+  .work::after,
+  .legacy-link-card::after,
+  .legacy-site-card::after {
+    padding: 1px;
+    opacity: var(--edge-glow, 0);
+    transition: opacity 0.4s var(--ease-out);
+  }
 }
 
 .work__cover {
