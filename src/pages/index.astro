@@ -14,6 +14,7 @@ import {
   sortPostsByDate,
 } from '../lib/posts';
 import siteConfig from '../data/site.config.json';
+import rawGames from '../data/games.json';
 import WorkCover from '../components/WorkCover.astro';
 import { getSeriesIndex } from '../lib/series';
 import { getOpenSourceRepos } from '../lib/github';
@@ -22,6 +23,7 @@ const posts = sortPosts(await getCollection('posts'));
 const featuredPosts = posts.filter((post) => (post.data.sticky ?? 0) > 0);
 const latestPosts = sortPostsByDate(posts).slice(0, 8);
 const allWorks = (await getCollection('works')).filter((entry) => !entry.data.draft);
+const gameEntries = rawGames.filter((game) => !game.draft);
 const latestPost = latestPosts[0];
 
 // 「NOW」栏：最近更新日期 + 计数 + 正在做的作品，全部从内容推导，零维护。
@@ -116,8 +118,8 @@ const workPicks: Pick[] = workEntries.map((entry) => ({
 // 再补最新文章填满 5 个位置。
 const mergedPicks = [...workPicks, ...postPicks].sort((a, b) => b.weight - a.weight);
 
-// 首屏星云：一篇文章 / 一个作品 / 一个开源项目各一颗星，
-// 文章按系列聚簇，作品与开源各自成团（专属色系），未归类一组散星。
+// 首屏星云：一篇文章 / 一个作品 / 一个游戏 / 一个开源项目各一颗星，
+// 文章按系列聚簇，作品、游戏与开源各自成团，未归类一组散星。
 // 只传类型和计数，坐标与配色由脚本按固定种子生成 —— 每次加载一致。
 const seriesField = getSeriesIndex(posts);
 const looseCount =
@@ -127,6 +129,7 @@ const fieldGroups = [
   ...seriesField.map((entry) => ({ kind: 'series', count: entry.posts.length })),
   ...(looseCount > 0 ? [{ kind: 'loose', count: looseCount }] : []),
   ...(allWorks.length > 0 ? [{ kind: 'works', count: allWorks.length }] : []),
+  ...(gameEntries.length > 0 ? [{ kind: 'games', count: gameEntries.length }] : []),
   ...(openSourceRepos.length > 0 ? [{ kind: 'code', count: openSourceRepos.length }] : []),
 ].filter((group) => group.count > 0);
 
