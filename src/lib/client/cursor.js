@@ -28,12 +28,16 @@
   const ring = document.createElement('span');
   ring.className = 'cursor-ring';
   ring.setAttribute('aria-hidden', 'true');
+  // 页面级白色柔光：只做亮度，z-index: -1 垫在内容下方。
+  const light = document.createElement('span');
+  light.className = 'cursor-light';
+  light.setAttribute('aria-hidden', 'true');
   // 动作词（阅读 / 查看）：只在带 data-cursor-label 的入口上出现。
   // 放在环里面，由 CSS 决定什么时候显示 —— 环自己负责尺寸与底色。
   const label = document.createElement('span');
   label.className = 'cursor-label';
   ring.append(label);
-  document.body.append(dot, ring);
+  document.body.append(light, dot, ring);
 
   // 悬停时“变热”的目标：链接、按钮、可点区域。输入框不算 —— 那里要
   // 保留系统光标和插入符。
@@ -43,6 +47,9 @@
   let my = -100;
   let rx = -100;
   let ry = -100;
+  // 柔光比描边环更慢，移动时像一层被带着走的纸面反光。
+  let lx = -100;
+  let ly = -100;
   let frame = 0;
 
   const place = (x, y) => {
@@ -50,8 +57,11 @@
     my = y;
     rx = x;
     ry = y;
+    lx = x;
+    ly = y;
     dot.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
     ring.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
+    light.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
     window.__blogCursorPos = { x, y };
   };
 
@@ -66,11 +76,17 @@
   const lerp = () => {
     rx += (mx - rx) * 0.13;
     ry += (my - ry) * 0.13;
+    lx += (mx - lx) * 0.08;
+    ly += (my - ly) * 0.08;
     ring.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%)`;
-    // 差值小于半像素就停，等下一次 pointermove 再启动
-    frame = Math.abs(mx - rx) < 0.5 && Math.abs(my - ry) < 0.5
-      ? 0
-      : window.requestAnimationFrame(lerp);
+    light.style.transform = `translate3d(${lx}px, ${ly}px, 0) translate(-50%, -50%)`;
+    // 点/环/柔光都收敛到半像素以内再停，等下一次 pointermove 再启动
+    const settled =
+      Math.abs(mx - rx) < 0.5 &&
+      Math.abs(my - ry) < 0.5 &&
+      Math.abs(mx - lx) < 0.5 &&
+      Math.abs(my - ly) < 0.5;
+    frame = settled ? 0 : window.requestAnimationFrame(lerp);
   };
 
   const onPointerMove = (event) => {
@@ -84,6 +100,9 @@
       root.classList.add('is-pointer-in');
       rx = mx;
       ry = my;
+      lx = mx;
+      ly = my;
+      light.style.transform = `translate3d(${mx}px, ${my}px, 0) translate(-50%, -50%)`;
     }
 
     const target =

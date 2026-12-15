@@ -46,6 +46,12 @@
   --radius-sm: 10px;
   --radius: 16px;
   --radius-lg: 22px;
+  /* 页面顶部亮度：只用白色，不带任何色相；强度控制在 1–2 个明度阶。 */
+  --page-light: radial-gradient(
+    62% 100% at 50% -8%,
+    rgba(255, 255, 255, 0.62),
+    rgba(255, 255, 255, 0) 62%
+  );
   /* Liquid-glass material (nav pill, floating controls) */
   --glass-tint: rgba(255, 255, 255, 0.5);
   --glass-sheen: linear-gradient(
@@ -156,6 +162,12 @@ html[data-theme="dark"] {
   --code-text: #f3f7fb;
   --inline-code: #f0a98a;
   --button-text-on-accent: #0a1322;
+  /* 暗色只留一层极淡的白色顶部光，避免灰得发死 */
+  --page-light: radial-gradient(
+    62% 100% at 50% -8%,
+    rgba(255, 255, 255, 0.055),
+    rgba(255, 255, 255, 0) 62%
+  );
   --glass-tint: rgba(19, 25, 33, 0.5);
   --glass-sheen: linear-gradient(
     115deg,
@@ -212,6 +224,18 @@ body {
   min-width: 320px;
   /* 首屏星云用 100vw 满幅，这里裁掉可能多出的滚动条宽度 */
   overflow-x: clip;
+}
+
+/* Page-level luminance — 纯白色顶光，不引入任何色相；
+   固定在底层，随页面高度淡出，不参与内容布局。 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 540px;
+  background: var(--page-light);
+  z-index: -1;
+  pointer-events: none;
 }
 
 /* Paper grain — a 64×64 tile (scripts/make-grain.mjs), fixed behind the
@@ -645,6 +669,40 @@ p {
   width: 24px;
   height: 24px;
   border: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
+}
+
+/* 鼠标跟随的纯白柔光：只提亮、不染色，桌面端由 cursor.js 创建；
+   触摸设备 / 减少动态效果时不会插入这个节点。 */
+.cursor-light {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: 44rem;
+  height: 44rem;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(255, 255, 255, 0.52),
+    rgba(255, 255, 255, 0) 68%
+  );
+  transform: translate3d(-100px, -100px, 0) translate(-50%, -50%);
+  transition: opacity 0.5s var(--ease-out);
+  will-change: transform, opacity;
+}
+
+html.is-pointer-in .cursor-light {
+  opacity: 1;
+}
+
+html[data-theme="dark"] .cursor-light {
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(255, 255, 255, 0.1),
+    rgba(255, 255, 255, 0) 68%
+  );
 }
 
 .has-cursor.is-pointer-in .cursor-dot,
