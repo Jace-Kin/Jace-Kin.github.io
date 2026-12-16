@@ -1,126 +1,171 @@
 ---
 import { getCollection } from 'astro:content';
-import Icon from '../components/Icon.astro';
-import PostSummary from '../components/PostSummary.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import archiveTermsSource from '../lib/client/archive-terms.js?raw';
+import CardShelf from '../components/CardShelf.astro';
 import {
   getCategories,
-  getCategoryPath,
-  getTagPath,
   getTags,
-  groupPostsByYear,
-  sortPosts,
+  sortPostsByDate,
+  type BlogPost,
 } from '../lib/posts';
-import siteConfig from '../data/site.config.json';
 import { getSeriesIndex } from '../lib/series';
+import siteConfig from '../data/site.config.json';
 
-const posts = sortPosts(await getCollection('posts'));
+const posts = sortPostsByDate(await getCollection('posts'));
 const categories = getCategories(posts);
 const tags = getTags(posts);
-const years = groupPostsByYear(posts);
 const series = getSeriesIndex(posts);
 
-// Show the frequently-used tags; collapse the long tail behind a toggle.
-const primaryTags = tags.slice(0, 16);
-const restTags = tags.slice(16);
+// 归档按月份分段：每个月是一段短横向轨道，而不是一条走不完的长轮播。
+const monthKey = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+const monthLabel = (date: Date) => `${date.getFullYear()}年${date.getMonth() + 1}月`;
+
+const monthMap = new Map<string, { key: string; label: string; posts: BlogPost[] }>();
+for (const post of posts) {
+  const date = post.data.date;
+  const key = date ? monthKey(date) : 'undated';
+  if (!monthMap.has(key)) {
+    monthMap.set(key, {
+      key,
+      label: date ? monthLabel(date) : '未注明日期',
+      posts: [],
+    });
+  }
+  monthMap.get(key)!.posts.push(post);
+}
+const months = [...monthMap.values()];
 ---
 
 <BaseLayout
-  title="归档"
+  title="文章归档"
   description={siteConfig.archiveDescription}
   pageClass="content-page"
+  uses={['cards']}
 >
   <section class="archive-page">
     <header class="page-header">
       <p class="eyebrow">Archive</p>
       <h1>文章归档</h1>
-      <p>目前收录 {posts.length} 篇文章，可以按时间、分类或标签浏览。</p>
+      <p>目前收录 {posts.length} 篇文章。按月份横向浏览，或用筛选窗口组合分类、标签与系列。</p>
     </header>
 
-    <section class="archive-summary" aria-label="内容索引">
-      <div class="taxonomy-panel">
-        <h2><Icon name="layers" size={16} />分类</h2>
-        <div class="term-list">
-          {categories.map((category) => (
-            <a href={getCategoryPath(category.name)}>
-              <span>{category.name}</span>
-              <small>{category.count}</small>
-            </a>
-          ))}
-        </div>
+    <div class="archive-toolbar">
+      <p class="archive-toolbar__count" aria-live="polite">
+        <span data-visible-count>{posts.length}</span> 篇
+      </p>
+      <div class="archive-toolbar__actions">
+        <a class="archive-series-link" data-series-link hidden href="#">
+          查看系列目录
+        </a>
+        <button
+          type="button"
+          class="archive-filter__trigger"
+          data-filter-open
+          aria-haspopup="dialog"
+          aria-controls="archive-filter"
+        >
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 5h16l-6.4 7.6V19l-3.2 1.6v-8L4 5Z" />
+          </svg>
+          筛选
+          <span class="archive-filter__badge" data-filter-badge hidden></span>
+        </button>
       </div>
-      <div class="taxonomy-panel">
-        <h2><Icon name="hash" size={16} />标签</h2>
-        <div class="term-list">
-          {primaryTags.map((tag) => (
-            <a href={getTagPath(tag.name)}>
-              <span>{tag.name}</span>
-              <small>{tag.count}</small>
-            </a>
-          ))}
-        </div>
-        {restTags.length > 0 && (
-          <div class="term-more" data-term-more>
-            <div class="term-list term-list--rest">
-              {restTags.map((tag) => (
-                <a href={getTagPath(tag.name)}>
-                  <span>{tag.name}</span>
-                  <small>{tag.count}</small>
-                </a>
-              ))}
-            </div>
-          </div>
-        )}
-        {restTags.length > 0 && (
-          <button type="button" class="term-toggle" data-term-toggle aria-expanded="false">
-            <span class="term-toggle__text">展开其余 {restTags.length} 个</span>
-            <svg
-              class="term-toggle__chev"
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </button>
-        )}
-      </div>
-      {series.length > 0 && (
-        <div class="taxonomy-panel">
-          <h2><Icon name="layers" size={16} />系列</h2>
-          <div class="term-list">
-            {series.map((entry) => (
-              <a href={`/series/${entry.slug}/`}>
-                <span>{entry.title}</span>
-                <small>{entry.posts.length}</small>
-              </a>
-            ))}
-          </div>
-        </div>
-      )}
-    </section>
+    </div>
 
-    <div class="archive-years">
-      {years.map((group) => (
-        <section class="archive-year">
-          <header class="archive-year__head">
-            <h2 class="archive-year__num">{group.year}</h2>
-            <span class="archive-year__count">{group.posts.length} 篇</span>
+    <div class="archive-months" data-archive-list>
+      {months.map((group, index) => (
+        <section class="archive-month" data-month={group.key}>
+          <header class="archive-month__head">
+            <h2>{group.label}</h2>
+            <span class="archive-month__count" data-month-count>{group.posts.length} 篇</span>
           </header>
-          <div class="post-list">
-            {group.posts.map((post) => <PostSummary post={post} hideYear compact />)}
-          </div>
+          <CardShelf
+            posts={group.posts}
+            label={group.label}
+            eagerCount={index === 0 ? 2 : 0}
+          />
         </section>
       ))}
     </div>
-  </section>
 
-  <script is:inline data-astro-rerun set:html={archiveTermsSource} />
+    <p class="archive-empty" data-archive-empty hidden>
+      没有匹配的文章，换个筛选条件试试。
+    </p>
+
+    <dialog class="archive-filter" id="archive-filter" data-archive-filter aria-labelledby="archive-filter-title">
+      <form class="archive-filter__panel" data-filter-form>
+        <header class="archive-filter__head">
+          <div>
+            <h2 id="archive-filter-title">筛选文章</h2>
+            <p>可按分类、标签、系列筛选；分类与系列单选，标签可多选且为任一匹配。</p>
+          </div>
+          <button type="button" class="archive-filter__close" data-filter-close aria-label="关闭筛选">
+            ×
+          </button>
+        </header>
+
+        <div class="archive-filter__body">
+          {categories.length > 0 && (
+            <fieldset class="filter-group">
+              <legend>分类</legend>
+              <div class="filter-options">
+                <label class="filter-option">
+                  <input type="radio" name="category" value="" checked />
+                  <span>全部分类</span>
+                </label>
+                {categories.map((category) => (
+                  <label class="filter-option">
+                    <input type="radio" name="category" value={category.name} />
+                    <span>{category.name}</span>
+                    <small>{category.count}</small>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+
+          <fieldset class="filter-group">
+            <legend>标签</legend>
+            <div class="filter-options filter-options--scroll">
+              {tags.map((tag) => (
+                <label class="filter-option">
+                  <input type="checkbox" name="tags" value={tag.name} />
+                  <span>{tag.name}</span>
+                  <small>{tag.count}</small>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset class="filter-group">
+            <legend>系列</legend>
+            <div class="filter-options">
+              <label class="filter-option">
+                <input type="radio" name="series" value="" checked />
+                <span>全部系列</span>
+              </label>
+              {series.map((entry) => (
+                <label class="filter-option">
+                  <input type="radio" name="series" value={entry.slug} />
+                  <span>{entry.title}</span>
+                  <small>{entry.posts.length}</small>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </div>
+
+        <footer class="archive-filter__foot">
+          <button type="button" class="filter-btn filter-btn--ghost" data-filter-reset>
+            重置
+          </button>
+          <button type="button" class="filter-btn filter-btn--primary" data-filter-apply>
+            应用筛选
+          </button>
+        </footer>
+      </form>
+    </dialog>
+  </section>
 </BaseLayout>

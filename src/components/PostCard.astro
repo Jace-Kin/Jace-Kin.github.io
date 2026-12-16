@@ -1,0 +1,77 @@
+---
+import {
+  getPostCategory,
+  getPostExcerpt,
+  getPostPath,
+  getPostTags,
+  getReadingMinutes,
+  type BlogPost,
+} from '../lib/posts';
+import { coverSrc, imageSize } from '../lib/images';
+
+interface Props {
+  post: BlogPost;
+  eager?: boolean;
+}
+
+const { post, eager = false } = Astro.props;
+const cover = post.data.cover;
+const src = coverSrc(cover);
+const size = imageSize(cover);
+const ratio = size ? size[0] / size[1] : 0.75;
+const date = post.data.date;
+const pad = (value: number) => String(value).padStart(2, '0');
+const dateLabel = date
+  ? `${date.getFullYear()}.${pad(date.getMonth() + 1)}.${pad(date.getDate())}`
+  : '';
+const category = getPostCategory(post);
+const excerpt = getPostExcerpt(post);
+const reading = getReadingMinutes(post);
+const tags = getPostTags(post);
+---
+
+<article
+  class="post-card"
+  data-post-card
+  data-categories={JSON.stringify(post.data.categories ?? [])}
+  data-tags={JSON.stringify(tags)}
+  data-series={post.data.series ?? ''}
+  style={`--ratio:${ratio.toFixed(4)}`}
+>
+  <a class="post-card__link" href={getPostPath(post)} aria-label={post.data.title}>
+    <span class="post-card__media">
+      {src ? (
+        <img
+          src={src}
+          alt=""
+          width={size?.[0]}
+          height={size?.[1]}
+          loading={eager ? 'eager' : 'lazy'}
+          decoding="async"
+        />
+      ) : (
+        <span class="post-card__fallback" aria-hidden="true">
+          {post.data.title.slice(0, 1)}
+        </span>
+      )}
+    </span>
+
+    <span class="post-card__body">
+      <span class="post-card__meta">
+        {dateLabel && <time datetime={date?.toISOString()}>{dateLabel}</time>}
+        {category && <span class="post-card__cat">{category}</span>}
+        <span class="post-card__read">{reading} 分钟</span>
+      </span>
+
+      <span class="post-card__title">{post.data.title}</span>
+      {excerpt && <span class="post-card__excerpt">{excerpt}</span>}
+
+      <span class="post-card__more" aria-hidden="true">
+        阅读
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12h14M13 6l6 6-6 6" />
+        </svg>
+      </span>
+    </span>
+  </a>
+</article>

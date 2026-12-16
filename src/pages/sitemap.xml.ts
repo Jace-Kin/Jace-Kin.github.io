@@ -1,14 +1,11 @@
 import { getCollection } from 'astro:content';
 import {
   absoluteUrl,
-  getCategories,
-  getCategoryPath,
   getPostPath,
   getPostUpdatedDate,
-  getTags,
-  getTagPath,
   sortPosts,
 } from '../lib/posts';
+import { getSeriesIndex } from '../lib/series';
 
 const escapeXml = (value: string) =>
   value
@@ -26,16 +23,14 @@ const urlEntry = (path: string, lastmod?: Date) => `
 
 export async function GET() {
   const posts = sortPosts(await getCollection('posts'));
-  const categories = getCategories(posts);
-  const tags = getTags(posts);
+  const series = getSeriesIndex(posts);
 
   // 固定页面。/admin/ 是管理后台，故意不列入。
   const staticPaths = ['/', '/search/', '/archive/', '/about/', '/works/', '/games/'];
   const paths = [
     ...staticPaths.map((path) => urlEntry(path)),
     ...posts.map((post) => urlEntry(getPostPath(post), getPostUpdatedDate(post))),
-    ...categories.map((category) => urlEntry(getCategoryPath(category.name))),
-    ...tags.map((tag) => urlEntry(getTagPath(tag.name))),
+    ...series.map((entry) => urlEntry(`/series/${entry.slug}/`)),
   ];
 
   const body = `<?xml version="1.0" encoding="UTF-8"?>

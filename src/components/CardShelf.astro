@@ -1,0 +1,49 @@
+---
+import PostCard from './PostCard.astro';
+import type { BlogPost } from '../lib/posts';
+
+interface Props {
+  posts: BlogPost[];
+  label: string;
+  eagerCount?: number;
+}
+
+const { posts, label, eagerCount = 0 } = Astro.props;
+---
+
+<div class="card-shelf" data-shelf data-scrollable="false">
+  <div class="card-shelf__viewport">
+    <div
+      class="card-shelf__track"
+      data-shelf-track
+      tabindex="0"
+      role="region"
+      aria-label={`${label}，可横向滚动`}
+    >
+      {posts.map((post, index) => (
+        <PostCard post={post} eager={index < eagerCount} />
+      ))}
+    </div>
+  </div>
+
+  <div class="card-shelf__foot">
+    <span class="card-shelf__position" data-shelf-position>
+      01 / {String(posts.length).padStart(2, '0')}
+    </span>
+    <div class="card-shelf__progress" aria-hidden="true">
+      <span data-shelf-progress></span>
+    </div>
+    <div class="card-shelf__arrows">
+      <button type="button" class="card-shelf__arrow" data-shelf-prev aria-label="向前浏览">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 18l-6-6 6-6" />
+        </svg>
+      </button>
+      <button type="button" class="card-shelf__arrow" data-shelf-next aria-label="向后浏览">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 18l6-6-6-6" />
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>

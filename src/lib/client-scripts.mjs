@@ -23,6 +23,7 @@ export const inlineScriptSources = [
   read('constellation.js'),
   read('magnetic.js'),
   read('cursor.js'),
+  read('card-shelves.js'),
   read('image-mark.js'),
   read('clipboard.js'),
   read('page-controller.js'),

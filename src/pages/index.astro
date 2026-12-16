@@ -2,7 +2,7 @@
 import { getCollection } from 'astro:content';
 import Icon from '../components/Icon.astro';
 import SocialLinks from '../components/SocialLinks.astro';
-import PostSummary from '../components/PostSummary.astro';
+import CardShelf from '../components/CardShelf.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import {
   formatDate,
@@ -160,7 +160,7 @@ const coverHue = (value: string) => {
 
 ---
 
-<BaseLayout title={site.name} description={site.description} pageClass="home-page" uses={['fit', 'field']}>
+<BaseLayout title={site.name} description={site.description} pageClass="home-page" uses={['fit', 'field', 'cards']}>
   <section class="hero">
     <div class="hero__intro" data-fit-room>
       <img
@@ -334,8 +334,10 @@ const coverHue = (value: string) => {
         <Icon name="arrow-right" size={16} />
       </a>
     </div>
-    <div class="post-list" aria-label="文章列表">
-      {latestPosts.map((post) => <PostSummary post={post} />)}
-    </div>
+    <CardShelf
+      posts={latestPosts.slice(0, 6)}
+      label="最新文章"
+      eagerCount={2}
+    />
   </section>
 </BaseLayout>
