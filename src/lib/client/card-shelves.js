@@ -81,25 +81,67 @@
       { signal },
     );
 
-    // Mouse drag: touch and trackpads already have native horizontal scroll.
+    // Drag: mouse + touch share one snap controller. Touch keeps the native
+    // vertical page scroll; only a horizontal gesture is captured.
     let dragging = false;
     let moved = false;
     let startX = 0;
+    let startY = 0;
     let startScroll = 0;
     let suppressClick = false;
+    let samples = [];
+
+    const scrollable = () => track.scrollWidth - track.clientWidth > 4;
+
+    const cardOffset = (card) => {
+      const trackRect = track.getBoundingClientRect();
+      const cardRect = card.getBoundingClientRect();
+      return cardRect.left - trackRect.left + track.scrollLeft;
+    };
+
+    const snapToCard = (velocity) => {
+      const cards = [...track.querySelectorAll('.post-card')].filter(
+        (card) => !card.hidden,
+      );
+      if (!cards.length) return;
+      const max = track.scrollWidth - track.clientWidth;
+      const projected = Math.min(
+        max,
+        Math.max(0, track.scrollLeft - velocity * 180),
+      );
+      let target = 0;
+      let best = Infinity;
+      for (const card of cards) {
+        const offset = cardOffset(card);
+        const distance = Math.abs(offset - projected);
+        if (distance < best) {
+          best = distance;
+          target = offset;
+        }
+      }
+      track.scrollTo({
+        left: target,
+        behavior: reduce ? 'auto' : 'smooth',
+      });
+    };
 
     track.addEventListener(
       'pointerdown',
       (event) => {
-        if (event.pointerType !== 'mouse' || event.button !== 0) return;
+        if (event.button !== 0 || !scrollable()) return;
         dragging = true;
         moved = false;
         startX = event.clientX;
+        startY = event.clientY;
         startScroll = track.scrollLeft;
-        track.classList.add('is-dragging');
-        try {
-          track.setPointerCapture(event.pointerId);
-        } catch {
+        samples = [{ x: event.clientX, t: performance.now() }];
+        // Mouse captures immediately; touch waits for a horizontal gesture so
+        // the page can still be scrolled vertically over the shelf.
+        if (event.pointerType === 'mouse') {
+          try {
+            track.setPointerCapture(event.pointerId);
+          } catch {
+          }
         }
       },
       { signal },
@@ -110,29 +152,71 @@
       (event) => {
         if (!dragging) return;
         const dx = event.clientX - startX;
-        if (Math.abs(dx) > 5) moved = true;
-        if (!moved) return;
+        const dy = event.clientY - startY;
+        if (!moved) {
+          if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
+          if (event.pointerType !== 'mouse' && Math.abs(dy) > Math.abs(dx)) {
+            // Vertical gesture belongs to the page, not the shelf.
+            dragging = false;
+            return;
+          }
+          moved = true;
+          track.classList.add('is-dragging');
+          if (event.pointerType !== 'mouse') {
+            try {
+              track.setPointerCapture(event.pointerId);
+            } catch {
+            }
+          }
+        }
         track.scrollLeft = startScroll - dx;
+        const now = performance.now();
+        samples.push({ x: event.clientX, t: now });
+        while (samples.length > 2 && now - samples[0].t > 120) {
+          samples.shift();
+        }
         if (event.cancelable) event.preventDefault();
       },
       { signal },
     );
 
-    const endDrag = () => {
+    const finishDrag = () => {
       if (!dragging) return;
       dragging = false;
       track.classList.remove('is-dragging');
       requestUpdate();
       if (moved) {
         suppressClick = true;
+        // 触摸端的合成 click 可能晚于 pointerup 几十到几百毫秒
         window.setTimeout(() => {
           suppressClick = false;
-        }, 0);
+        }, 300);
+        let velocity = 0;
+        if (samples.length >= 2) {
+          const first = samples[0];
+          const last = samples[samples.length - 1];
+          const dt = last.t - first.t;
+          if (dt > 0) velocity = (last.x - first.x) / dt;
+        }
+        snapToCard(velocity);
       }
+      samples = [];
+      moved = false;
     };
 
-    track.addEventListener('pointerup', endDrag, { signal });
-    track.addEventListener('pointercancel', endDrag, { signal });
+    const cancelDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      moved = false;
+      track.classList.remove('is-dragging');
+      samples = [];
+      requestUpdate();
+    };
+
+    track.addEventListener('pointerup', finishDrag, { signal });
+    track.addEventListener('pointercancel', cancelDrag, { signal });
+    track.addEventListener('dragstart', (event) => event.preventDefault(), { signal });
+
     track.addEventListener(
       'click',
       (event) => {
@@ -150,6 +234,7 @@
       window.addEventListener('resize', requestUpdate, { passive: true, signal });
     }
 
+    shelf.classList.add('is-shelf-ready');
     shelves.push({ shelf, track, update });
     requestUpdate();
   };

@@ -5455,6 +5455,11 @@ html.theme-anim body {
   cursor: grab;
 }
 
+/* JS 就绪后才接管横向拖动；脚本未执行时保留原生横向触摸滚动 */
+.card-shelf.is-shelf-ready .card-shelf__track {
+  touch-action: pan-y pinch-zoom;
+}
+
 .card-shelf__track::-webkit-scrollbar {
   display: none;
 }
@@ -5462,6 +5467,10 @@ html.theme-anim body {
 .card-shelf__track.is-dragging {
   cursor: grabbing;
   scroll-snap-type: none;
+  /* 拖动时跟手：覆盖轨道上的平滑滚动，释放后再由 snap 接管 */
+  scroll-behavior: auto;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .card-shelf__track:focus-visible {
