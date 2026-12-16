@@ -2216,6 +2216,19 @@ button.icon-button:focus-visible {
   font-size: 0.92rem;
 }
 
+/* 搜索结果的类型徽标（作品 / 开源项目）。文章不加徽标，
+   避免每条结果都带一个「文章」标签造成噪音。 */
+.search-type {
+  padding: 0.05rem 0.36rem;
+  border-radius: 4px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+}
+
 /* ---------- Archive ---------- */
 .archive-summary {
   margin-bottom: 2.25rem;

@@ -4,12 +4,29 @@ const status = document.querySelector('[data-search-status]');
 const results = document.querySelector('[data-search-results]');
 const params = new URLSearchParams(window.location.search);
 const initialQuery = params.get('q') ?? '';
-let posts = [];
+let items = [];
+
+// 三类内容的展示差异集中在这里，渲染时只查表，不再散落 if。
+const TYPE_META = {
+  post: { label: '', external: false },
+  work: { label: '作品', external: false },
+  repo: { label: '开源项目', external: true },
+};
 
 const normalize = (value) => value.trim().toLowerCase();
 
 const renderIdle = () => {
-  status.textContent = `已索引 ${posts.length} 篇文章。`;
+  const counts = items.reduce((acc, item) => {
+    acc[item.type] = (acc[item.type] ?? 0) + 1;
+    return acc;
+  }, {});
+  const parts = [];
+  if (counts.post) parts.push(`${counts.post} 篇文章`);
+  if (counts.work) parts.push(`${counts.work} 个作品`);
+  if (counts.repo) parts.push(`${counts.repo} 个开源项目`);
+  status.textContent = parts.length
+    ? `已索引 ${parts.join(' · ')}（含文章正文）。`
+    : '索引为空。';
   results.replaceChildren();
 };
 
@@ -22,57 +39,70 @@ const renderResults = (query) => {
   }
 
   const terms = normalizedQuery.split(/\s+/).filter(Boolean);
-  const matches = posts
-    .map((post) => ({
-      post,
+  const matches = items
+    .map((item) => ({
+      item,
       score: terms.reduce((score, term) => {
-        if (post.title.toLowerCase().includes(term)) return score + 4;
-        if (post.category.toLowerCase().includes(term)) return score + 3;
-        if (post.tags.join(' ').toLowerCase().includes(term)) return score + 2;
-        if (post.text.includes(term)) return score + 1;
+        // 标题命中权重最高；分类次之；标签再次；正文全文兜底。
+        if (item.title.toLowerCase().includes(term)) return score + 4;
+        if ((item.category ?? '').toLowerCase().includes(term)) return score + 3;
+        if ((item.tags ?? []).join(' ').toLowerCase().includes(term)) return score + 2;
+        if (item.text.includes(term)) return score + 1;
         return score;
       }, 0),
     }))
-    .filter((item) => item.score > 0)
-    .sort((a, b) => b.score - a.score || a.post.title.localeCompare(b.post.title, 'zh-CN'));
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score || a.item.title.localeCompare(b.item.title, 'zh-CN'));
 
   status.textContent = matches.length
-    ? `找到 ${matches.length} 篇相关文章。`
-    : '没有找到匹配文章。';
+    ? `找到 ${matches.length} 条相关内容。`
+    : '没有找到匹配内容。';
 
   // Build result rows with DOM APIs so every field is inserted as text.
   // (No HTML string concatenation: a forgotten escape can no longer become XSS.)
   results.replaceChildren();
-  matches.forEach(({ post }) => {
+  matches.forEach(({ item }) => {
+    const meta = TYPE_META[item.type] ?? TYPE_META.post;
+
     const article = document.createElement('article');
     article.className = 'post-row post-row--plain is-revealed';
 
     const link = document.createElement('a');
-    link.href = post.url;
+    link.href = item.url;
+    if (meta.external) {
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+    }
 
     const main = document.createElement('div');
     main.className = 'post-row__main';
 
-    const meta = document.createElement('div');
-    meta.className = 'post-meta';
-    [post.category, post.date].filter(Boolean).forEach((value) => {
+    const metaRow = document.createElement('div');
+    metaRow.className = 'post-meta';
+    if (meta.label) {
+      const badge = document.createElement('span');
+      badge.className = 'search-type';
+      badge.textContent = meta.label;
+      metaRow.append(badge);
+    }
+    [item.category, item.date].filter(Boolean).forEach((value) => {
       const span = document.createElement('span');
       span.textContent = value;
-      meta.append(span);
+      metaRow.append(span);
     });
-    main.append(meta);
+    main.append(metaRow);
 
     const heading = document.createElement('h3');
-    heading.textContent = post.title;
+    heading.textContent = item.title;
     main.append(heading);
 
-    if (post.description) {
+    if (item.description) {
       const paragraph = document.createElement('p');
-      paragraph.textContent = post.description;
+      paragraph.textContent = item.description;
       main.append(paragraph);
     }
 
-    const tags = post.tags ?? [];
+    const tags = item.tags ?? [];
     if (tags.length > 0) {
       const tagList = document.createElement('div');
       tagList.className = 'tag-list';
@@ -120,8 +150,8 @@ input.value = initialQuery;
 
 fetch('/search.json')
   .then((response) => response.json())
-  .then((items) => {
-    posts = items;
+  .then((data) => {
+    items = data;
     renderResults(input.value);
   })
   .catch(() => {
