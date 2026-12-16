@@ -305,6 +305,11 @@
   dialog.addEventListener('close', () => {
     document.documentElement.classList.remove('is-filter-open');
   }, { signal });
+  document.addEventListener(
+    'astro:before-swap',
+    () => document.documentElement.classList.remove('is-filter-open'),
+    { signal },
+  );
   dialog.addEventListener(
     'click',
     (event) => {
