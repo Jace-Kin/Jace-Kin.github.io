@@ -5436,8 +5436,7 @@ html.theme-anim body {
 
 /* ---------- Article cards + horizontal card shelves ---------- */
 .card-shelf {
-  --media-h: clamp(150px, 24vw, 240px);
-  --card-min: clamp(190px, 22vw, 220px);
+  --media-h: clamp(240px, 30vw, 300px);
   position: relative;
   margin-top: 0.9rem;
 }
@@ -5473,7 +5472,7 @@ html.theme-anim body {
 
 .post-card {
   flex: 0 0 auto;
-  width: max(var(--card-min), calc(var(--media-h) * var(--ratio, 0.75)));
+  width: calc(var(--media-h) * var(--ratio, 0.75));
   scroll-snap-align: start;
 }
 
@@ -5486,9 +5485,7 @@ html.theme-anim body {
 }
 
 .post-card__media {
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  display: block;
   height: var(--media-h);
   border-radius: 14px;
   overflow: hidden;
@@ -5496,9 +5493,10 @@ html.theme-anim body {
 
 .post-card__media img {
   display: block;
-  width: auto;
+  width: 100%;
   height: 100%;
-  max-width: none;
+  /* 容器比例就是封面原始比例，contain 只防止亚像素误差裁边 */
+  object-fit: contain;
   border-radius: 14px;
   background: var(--surface-muted);
   transition: filter 0.45s var(--ease-out);
@@ -5568,7 +5566,6 @@ html.theme-anim body {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  max-width: 38ch;
   color: var(--text-muted);
   font-size: 0.8rem;
   line-height: 1.65;
@@ -6035,16 +6032,40 @@ html.is-filter-open {
 }
 
 @media (max-width: 639px) {
-  /* 窄屏按主栏宽度反推媒体高度：保证 2.35:1 横图完整放进轨道，
-     不在 320–380px 区间出现卡片比可视区还宽的情况。 */
-  .card-shelf {
-    --media-h: min(150px, calc((100vw - 2.5rem) / 2.4));
+  /* 窄屏不再横向轨道：卡片占满主栏，封面宽度 = 标题/摘要宽度，
+     封面高度按原始比例自然展开，避免竖图被压成窄条。 */
+  .card-shelf__track {
+    flex-direction: column;
+    overflow: visible;
+    gap: 1.8rem;
+    padding: 0;
+    scroll-snap-type: none;
+    cursor: default;
   }
-}
 
-@media (max-width: 640px) {
+  .post-card {
+    width: 100%;
+  }
+
+  .post-card__media {
+    height: auto;
+  }
+
+  .post-card__media img {
+    height: auto;
+    object-fit: contain;
+  }
+
   .post-card__body {
-    min-height: 8.9rem;
+    min-height: 0;
+  }
+
+  .card-shelf__foot {
+    display: none;
+  }
+
+  .home-page .card-shelf__track .post-card:nth-child(n + 4) {
+    display: none;
   }
 
   .archive-month__head h2 {
