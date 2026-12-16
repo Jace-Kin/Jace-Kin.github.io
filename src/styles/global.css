@@ -5554,6 +5554,8 @@ html.theme-anim body {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  /* 中文标题按字断行时，避免末行只剩 1–2 个字 */
+  text-wrap: balance;
   font-size: 1.02rem;
   font-weight: 700;
   line-height: 1.4;
