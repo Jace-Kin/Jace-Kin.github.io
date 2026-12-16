@@ -5563,6 +5563,18 @@ html.theme-anim body {
   transition: color 0.3s var(--ease-out);
 }
 
+/* JS 按标点 / 词语边界算好的两行：不再让浏览器二次折行 */
+.post-card__title.is-manual {
+  display: block;
+  overflow: hidden;
+  -webkit-line-clamp: unset;
+}
+
+.post-card__title-line {
+  display: block;
+  white-space: nowrap;
+}
+
 .post-card__excerpt {
   display: -webkit-box;
   -webkit-line-clamp: 2;

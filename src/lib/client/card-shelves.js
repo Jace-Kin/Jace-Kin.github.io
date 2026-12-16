@@ -160,6 +160,120 @@
     for (const { update } of shelves) update();
   };
 
+  // ---------- CJK title wrapping ----------
+  // 两行 clamp 的标题如果交给浏览器自动断行，容易出现「末行只剩 1–2 个字」，
+  // 或者把「别丢在…」这类短语从中间劈开。这里在拿到真实卡片宽度后：
+  //   1. 有标点且标点处的两段都放得下 → 断在标点后；
+  //   2. 没有合适标点 → 用 Intl.Segmenter 的词语边界，取最均衡的位置；
+  //   3. 都放不下 → 退回字符级均衡断行；再不行交给 CSS clamp。
+  // 只在客户端做，不改写原文；resize / 字体加载后重算。
+  const TITLE_PUNCT = new Set([
+    '，', '。', '！', '？', '；', '：', '、', '…', '—', '）', '】', '》', '”', '’',
+    ',', '.', '!', '?', ';', ':',
+  ]);
+  const titleCanvas = document.createElement('canvas').getContext('2d');
+  const titleState = new WeakMap();
+  const titleEls = [...document.querySelectorAll('.post-card__title')];
+  for (const el of titleEls) {
+    titleState.set(el, { text: el.textContent ?? '', manual: false });
+  }
+  let titleSegmenter = null;
+  try {
+    titleSegmenter = new Intl.Segmenter('zh-CN', { granularity: 'word' });
+  } catch {
+  }
+  let titleFrame = 0;
+
+  const chooseTitleSplit = (el, text, width) => {
+    if (!text) return null;
+    const cs = getComputedStyle(el);
+    const font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    titleCanvas.font = font;
+    const measure = (value) => titleCanvas.measureText(value).width;
+    if (measure(text) <= width - 2) return { one: true };
+
+    const candidates = [];
+    const consider = (index, kind) => {
+      if (index <= 0 || index >= text.length) return;
+      const left = text.slice(0, index).trimEnd();
+      const right = text.slice(index).trimStart();
+      if (!left || !right) return;
+      // 不留 1–2 字的尾行；3 字起可以接受。
+      if ([...right].length <= 2) return;
+      const leftWidth = measure(left);
+      const rightWidth = measure(right);
+      if (leftWidth > width - 2 || rightWidth > width - 2) return;
+      candidates.push({
+        left,
+        right,
+        kind,
+        score: Math.min(leftWidth, rightWidth),
+      });
+    };
+
+    for (let i = 0; i < text.length - 1; i += 1) {
+      if (TITLE_PUNCT.has(text[i])) consider(i + 1, 'punct');
+    }
+    if (titleSegmenter) {
+      for (const part of titleSegmenter.segment(text)) {
+        consider(part.index + part.segment.length, 'word');
+      }
+    }
+    if (!candidates.length) {
+      for (let i = 1; i < text.length; i += 1) consider(i, 'char');
+    }
+    if (!candidates.length) return { tooLong: true };
+
+    const best = (kind) =>
+      candidates
+        .filter((candidate) => candidate.kind === kind)
+        .sort((a, b) => b.score - a.score)[0];
+    return best('punct') || best('word') || best('char');
+  };
+
+  const applyTitleSplit = (el, split) => {
+    const state = titleState.get(el);
+    if (!state) return;
+    if (state.manual) {
+      el.textContent = state.text;
+      el.classList.remove('is-manual');
+      state.manual = false;
+    }
+    if (!split || split.one || split.tooLong) return;
+
+    el.textContent = '';
+    const first = document.createElement('span');
+    first.className = 'post-card__title-line';
+    first.textContent = split.left;
+    const second = document.createElement('span');
+    second.className = 'post-card__title-line';
+    second.textContent = split.right;
+    el.append(first, second);
+    el.classList.add('is-manual');
+    state.manual = true;
+  };
+
+  const balanceTitles = () => {
+    titleFrame = 0;
+    for (const el of titleEls) {
+      const state = titleState.get(el);
+      if (!state) continue;
+      const width = el.clientWidth;
+      // 被筛选隐藏 / 尚未布局的卡片先跳过；重新显示后会再算。
+      if (width < 60) continue;
+      applyTitleSplit(el, chooseTitleSplit(el, state.text, width));
+    }
+  };
+
+  const requestTitleBalance = () => {
+    if (!titleFrame) titleFrame = window.requestAnimationFrame(balanceTitles);
+  };
+
+  requestTitleBalance();
+  document.fonts?.ready.then(requestTitleBalance).catch(() => {
+  });
+  window.addEventListener('resize', requestTitleBalance, { passive: true, signal });
+
   // ---------- Archive filter ----------
   const dialog = document.querySelector('[data-archive-filter]');
   if (!dialog) return;
@@ -277,6 +391,8 @@
     }
 
     if (urlMode) updateUrl(state, urlMode);
+
+    requestTitleBalance();
 
     if (close) closeDialog();
   };
