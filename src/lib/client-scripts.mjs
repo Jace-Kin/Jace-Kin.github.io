@@ -24,6 +24,7 @@ export const inlineScriptSources = [
   read('magnetic.js'),
   read('cursor.js'),
   read('card-shelves.js'),
+  read('works-reel.js'),
   read('image-mark.js'),
   read('clipboard.js'),
   read('page-controller.js'),

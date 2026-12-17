@@ -307,6 +307,9 @@ const isCurrent = (href: string) =>
     // 用 WAAPI 而不是 CSS transition —— 规范的 reversing shortening 会在
     // 「收缩到一半又往回滚」时把反向时长按进度缩短（实测 700ms → 150ms）。
     const nav = document.querySelector<HTMLElement>('.site-nav');
+    // 作品 reel 与作品详情页从第一帧起就压在作品封面上：
+    // 没有顶部渐隐，导航必须始终是带实底的胶囊态。
+    const forcedCapsule = () => document.body.matches('.works-cinema, .work-case');
     // 550ms 是参考站的时长，但它只收缩 230px；我们要收缩 990px，
     // 同样的曲线峰值速度就是 4 倍。加长到 800ms 把峰值压到约 62px/帧，
     // 同时保留 power3.out「起步就可见」的特征。
@@ -446,7 +449,7 @@ const isCurrent = (href: string) =>
       scrollTicking = false;
       if (!nav) return;
       // 参考站是单阈值 60，没有滞回
-      const scrolled = window.scrollY > 60;
+      const scrolled = forcedCapsule() || window.scrollY > 60;
       if (scrolled !== nav.classList.contains('is-scrolled')) {
         applyScrollState(scrolled);
       }
@@ -456,7 +459,7 @@ const isCurrent = (href: string) =>
     const applyScrollStateInstantly = () => {
       if (!nav) return;
       nav.classList.add('is-instant');
-      applyScrollState(window.scrollY > 60, true);
+      applyScrollState(forcedCapsule() || window.scrollY > 60, true);
       window.requestAnimationFrame(() => nav.classList.remove('is-instant'));
     };
 

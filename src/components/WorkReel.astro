@@ -1,0 +1,74 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import Icon from './Icon.astro';
+import WorkSlide from './WorkSlide.astro';
+
+interface Props {
+  works: CollectionEntry<'works'>[];
+}
+
+const { works } = Astro.props;
+const isExternal = (value: string) => /^https?:\/\//i.test(value);
+---
+
+<div class="work-reel" data-work-reel>
+  <nav class="work-reel__index" data-work-index aria-label="作品索引">
+    {works.map((entry, index) => (
+      <a
+        href={`#work-${entry.id}`}
+        data-work-jump={index}
+        aria-label={entry.data.title}
+        class:list={[index === 0 && 'is-active']}
+        aria-current={index === 0 ? 'true' : undefined}
+      >
+        <span>{String(index + 1).padStart(2, '0')}</span>
+        <small>{entry.data.title}</small>
+      </a>
+    ))}
+  </nav>
+
+  <div class="work-reel__progress" data-work-progress aria-hidden="true">
+    {works.map((entry, index) => (
+      <span data-work-progress-seg class:list={[index === 0 && 'is-active']} />
+    ))}
+  </div>
+
+  <div class="work-reel__stack">
+    {works.map((entry, index) => (
+      <WorkSlide entry={entry} index={index} priority={index === 0} />
+    ))}
+  </div>
+
+  <div class="work-reel__actions" data-work-actions>
+    {works.map((entry, index) => {
+      const links = (entry.data.links ?? []).filter(
+        (link) => link.href && link.href !== '#',
+      );
+
+      return (
+        <div
+          class:list={['work-reel__action-set', index === 0 && 'is-active']}
+          data-work-action-set={index}
+          aria-label={`${entry.data.title} 入口`}
+        >
+          <a class="work-reel__cta" href={`/works/${entry.id}/`}>
+            查看项目
+            <Icon name="arrow-up-right" size={16} />
+          </a>
+
+          {links.map((link) => (
+            <a
+              class="work-reel__link"
+              href={link.href}
+              target={isExternal(link.href) ? '_blank' : undefined}
+              rel={isExternal(link.href) ? 'noopener noreferrer' : undefined}
+            >
+              {link.icon && <Icon name={link.icon} size={14} />}
+              {link.label}
+            </a>
+          ))}
+        </div>
+      );
+    })}
+  </div>
+</div>

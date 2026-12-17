@@ -32,7 +32,7 @@ interface Props {
 }
 
 const { cover, alt = '', priority = false, animated = false, class: className = '' } = Astro.props;
-const src = coverSrc(cover);
+const src = coverSrc(cover) ?? '';
 
 const [vbW, vbH] = graph.viewBox as [number, number];
 const CYCLE = 9; // 一轮构建周期

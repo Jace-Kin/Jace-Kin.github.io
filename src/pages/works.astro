@@ -1,184 +1,33 @@
 ---
-// 作品集 —— 精选项目展示（与「关于」页的 GitHub 开源列表区分）。
+// 作品集：全屏作品 reel。
 //
-// 定位不同：
-//   /about   开源项目：从 GitHub API 自动拉取公开仓库，按 Star 排序
-//   /works   精选作品：人工筛选，可以是有展示页的私有项目、上线产品、
-//            设计稿、小游戏等。不要求开源，不要求有仓库。
-//
-// 数据在 src/content/works/*.md（见该目录下的示例文件）。用内容集合
-// 而非 JSON，是为了让 /works/<slug>/ 详情页正文直接复用文章那套
-// Markdown 管线。draft: true 的条目不渲染。
-//
-// 布局与「关于」「归档」「随笔」一致：pageClass="content-page" +
-// .page-header 抬头，撑满 main 的 63rem。此前用 .article（44rem）
-// 自成一路，在导航里和同级别的列表页宽窄不一，是唯一的视觉不一致点。
+// 3 个作品各占一屏，sticky 堆叠；每屏只放作品自己的响应式封面代码，
+// 标题/摘要/标签/要点全部在 /works/<slug>/。左下角常驻三个入口：
+// 查看项目 + 作品真实外链。
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import Icon from '../components/Icon.astro';
-import WorkCover from '../components/WorkCover.astro';
+import WorkReel from '../components/WorkReel.astro';
 import { site } from '../lib/posts';
+import { sortWorks } from '../lib/works';
 import '../styles/global.css';
 
 const entries = (await getCollection('works')).filter((entry) => !entry.data.draft);
-
-// 排序：先按 order（大的在前），再按 year 倒序，最后按日期倒序。
-const yearOf = (entry) => String(entry.data.year ?? entry.data.date?.getFullYear() ?? '其他');
-const timeOf = (entry) => entry.data.date?.getTime() ?? 0;
-
-const works = [...entries].sort((a, b) => {
-  const orderDiff = (b.data.order ?? 0) - (a.data.order ?? 0);
-  if (orderDiff !== 0) return orderDiff;
-  const yearDiff = Number.parseInt(yearOf(b), 10) - Number.parseInt(yearOf(a), 10);
-  if (!Number.isNaN(yearDiff) && yearDiff !== 0) return yearDiff;
-  return timeOf(b) - timeOf(a);
-});
-
-// 按年份分组，新的在前
-const groups = [];
-for (const work of works) {
-  const year = yearOf(work);
-  const last = groups[groups.length - 1];
-  if (last && last.year === year) last.items.push(work);
-  else groups.push({ year, items: [work] });
-}
-
-// 全部标签，用于顶部概览
-const allTags = [...new Set(works.flatMap((w) => w.data.tags ?? []))];
-
-// 详情页固定存在（所有 entry 都会生成），所以卡片标题一律指向站内详情页。
-// 外链放在正文里的 links 行，避免卡片点击语义混乱。
-const workPath = (entry) => `/works/${entry.id}/`;
-const isExternal = (href) => /^https?:\/\//i.test(href);
+const works = sortWorks(entries);
 ---
 
 <BaseLayout
   title="作品集"
   description={`${site.author} 的精选项目与作品展示`}
-  pageClass="content-page"
+  pageClass="works-cinema"
+  uses={['works']}
 >
-  <section class="works-page">
-    <header class="page-header">
-      <p class="eyebrow">Works</p>
-      <h1>作品集</h1>
-      <p>
-        这里是我亲手做过的东西：上线的产品、有展示页的私有项目，以及一些自己折腾的小实验。
-        和<a href="/about/">关于页</a>的开源项目列表不同，这里不要求开源，也不一定有仓库。
-      </p>
-      {allTags.length > 0 && (
-        <div class="tag-list works-page__tags" aria-label="全部标签">
-          {allTags.map((tag) => <span>{tag}</span>)}
-        </div>
-      )}
-    </header>
+  <h1 class="works-cinema__title">作品集</h1>
 
-    {
-      works.length > 0 ? (
-        <div class="works">
-          {groups.map((group, groupIndex) => (
-            <section class="proj-section" aria-labelledby={`year-${group.year}`}>
-              <div class="proj-section__head">
-                <h2 class="proj-section__label" id={`year-${group.year}`}>{group.year}</h2>
-              </div>
-
-              <div class="works__grid">
-                {group.items.map((entry, itemIndex) => {
-                  const work = entry.data;
-                  const href = workPath(entry);
-                  // 第一张封面在首屏内，必须立即请求：默认 lazy 会等布局与
-                  // 客户端脚本就绪后才发起，慢网下要白等好几秒。
-                  const firstCard = groupIndex === 0 && itemIndex === 0;
-                  return (
-                    <article class="work" data-work={entry.id}>
-                      {work.cover ? (
-                        <a class="work__cover" href={href} aria-label={work.title}>
-                          <WorkCover
-                            cover={work.cover}
-                            priority={firstCard}
-                            animated={work.cover_animated ?? false}
-                          />
-                        </a>
-                      ) : (
-                        <div class="work__cover work__cover--empty" aria-hidden="true">
-                          <Icon name="layers" size={28} />
-                        </div>
-                      )}
-
-                      <div class="work__body">
-                        <div class="work__meta">
-                          {work.status && <span class="work__status">{work.status}</span>}
-                          {work.year && <span class="work__year">{work.year}</span>}
-                        </div>
-
-                        <h3 class="work__title">
-                          <a href={href}>
-                            {work.title}
-                            <Icon name="arrow-right" size={16} class="work__go" />
-                          </a>
-                        </h3>
-
-                        <p class="work__summary">{work.summary}</p>
-
-                        {work.highlights?.length > 0 && (
-                          <ul class="work__highlights">
-                            {work.highlights.map((h) => <li>{h}</li>)}
-                          </ul>
-                        )}
-
-                        {
-                          /* href 为空或 '#' 的是占位（项目还没对外部署），
-                             渲染成不可点击的徽标，避免给出一个点了没反应的链接。 */
-                          work.links?.length > 0 && (
-                            <div class="work__links">
-                              {work.links.map((link) => {
-                                const live = link.href && link.href !== '#';
-                                return live ? (
-                                  <a
-                                    class="work__link"
-                                    href={link.href}
-                                    target={isExternal(link.href) ? '_blank' : undefined}
-                                    rel={isExternal(link.href) ? 'noopener noreferrer' : undefined}
-                                  >
-                                    {link.icon && <Icon name={link.icon} size={15} />}
-                                    {link.label}
-                                  </a>
-                                ) : (
-                                  <span class="work__link work__link--soon" aria-disabled="true">
-                                    {link.icon && <Icon name={link.icon} size={15} />}
-                                    {link.label}
-                                  </span>
-                                );
-                              })}
-                            </div>
-                          )
-                        }
-
-                        {work.tags?.length > 0 && (
-                          <div class="proj__tags work__tags">
-                            {work.tags.map((tag) => <small>{tag}</small>)}
-                          </div>
-                        )}
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
-        </div>
-      ) : (
-        <p class="cbox__empty">
-          作品还在整理中。
-          <a href="/about/">先看看开源项目</a>
-        </p>
-      )
-    }
-
-    <footer class="works-page__foot">
-      <p class="works__more">
-        想了解我的开源项目？
-        <a href="/about/">去关于页看 →</a>
-      </p>
-    </footer>
-  </section>
+  {works.length > 0 ? (
+    <WorkReel works={works} />
+  ) : (
+    <section class="work-reel-empty">
+      <p>作品还在整理中。<a href="/about/">先看看开源项目 →</a></p>
+    </section>
+  )}
 </BaseLayout>

@@ -1,0 +1,25 @@
+---
+// 作品页的一屏：只有作品自己的封面，不再叠加标题/摘要/展签。
+// 详情信息全部在 /works/<slug>/；这里的目标是让封面成为唯一主角。
+import type { CollectionEntry } from 'astro:content';
+import WorkCoverStage from './WorkCoverStage.astro';
+
+interface Props {
+  entry: CollectionEntry<'works'>;
+  index: number;
+  priority?: boolean;
+}
+
+const { entry, index, priority = false } = Astro.props;
+const work = entry.data;
+---
+
+<section
+  class="work-slide"
+  id={`work-${entry.id}`}
+  data-work-slide
+  aria-label={work.title}
+  style={`z-index:${index + 1}`}
+>
+  <WorkCoverStage entry={entry} priority={priority} />
+</section>

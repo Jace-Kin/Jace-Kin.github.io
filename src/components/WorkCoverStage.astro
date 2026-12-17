@@ -1,0 +1,44 @@
+---
+// 作品封面舞台：作品页与详情页共用同一个 DOM 节点。
+//
+// transition:persist 让当前作品的封面在 /works/ → /works/<slug>/ 之间
+// 原地保留（iframe 不重载、原生图谱不重建），点击「查看项目」后封面
+// 直接成为详情页 hero —— 这就是 Cordage 那种「封面不离开画面」的连续感。
+// 作品页有 3 个不同 id 的舞台，详情页只匹配当前作品的那一个。
+import type { CollectionEntry } from 'astro:content';
+import LiveWorkCover from './LiveWorkCover.astro';
+import IndustryCover from './IndustryCover.astro';
+
+interface Props {
+  entry: CollectionEntry<'works'>;
+  priority?: boolean;
+}
+
+const { entry, priority = false } = Astro.props;
+const work = entry.data;
+const liveSrc = /^https?:\/\//i.test(work.cover_live ?? '') ? work.cover_live! : '';
+---
+
+<div
+  class="work-cover-stage"
+  id={`work-cover-${entry.id}`}
+  data-work-cover-stage
+  transition:persist={`work-cover-${entry.id}`}
+>
+  {
+    liveSrc ? (
+      <LiveWorkCover src={liveSrc} title={work.title} priority={priority} />
+    ) : (
+      <IndustryCover />
+    )
+  }
+</div>
+
+<style>
+  .work-cover-stage {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background: var(--surface-muted);
+  }
+</style>

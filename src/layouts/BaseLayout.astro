@@ -23,6 +23,7 @@ import constellationSource from '../lib/client/constellation.js?raw';
 import searchHotkeysSource from '../lib/client/search-hotkeys.js?raw';
 import swSweepSource from '../lib/client/sw-sweep.js?raw';
 import cardShelvesSource from '../lib/client/card-shelves.js?raw';
+import worksReelSource from '../lib/client/works-reel.js?raw';
 
 interface Props {
   title?: string;
@@ -35,7 +36,7 @@ interface Props {
   // 每页 43KB、占 HTML 一半 —— 列表页里的评论框（10KB）和图集轮播
   // （11KB）是纯死代码。这些脚本每个都以 querySelector 守卫开头，
   // 找不到目标就 return，所以按需加载不会引入任何报错风险。
-  uses?: Array<'article' | 'comments' | 'gallery' | 'share' | 'qr' | 'search' | 'fit' | 'field' | 'cards'>;
+  uses?: Array<'article' | 'comments' | 'gallery' | 'share' | 'qr' | 'search' | 'fit' | 'field' | 'cards' | 'works'>;
 }
 
 const {
@@ -57,6 +58,7 @@ const withSearch = need.has('search');
 const withFitLine = need.has('fit');
 const withField = need.has('field');
 const withCards = need.has('cards');
+const withWorks = need.has('works');
 
 const pageTitle = title === site.name ? title : `${title} - ${site.name}`;
 const canonicalUrl = absoluteUrl(Astro.url.pathname);
@@ -206,6 +208,7 @@ const routeMotion = {
     <script is:inline data-astro-rerun set:html={magneticSource} />
     <script is:inline data-astro-rerun set:html={cursorSource} />
     {withCards && <script is:inline data-astro-rerun set:html={cardShelvesSource} />}
+    {withWorks && <script is:inline data-astro-rerun set:html={worksReelSource} />}
     <script is:inline data-astro-rerun set:html={imageMarkSource} />
     {/* clipboard.js 必须排在 page-controller.js 与 article-actions.js 之前：
         后两者都通过 window.__blogClipboard 调用剪贴板写入。 */}

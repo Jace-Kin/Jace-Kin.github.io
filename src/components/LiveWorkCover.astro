@@ -1,0 +1,96 @@
+---
+// 作品页封面：直接嵌入作品自己的真实页面。
+//
+// 为什么用 iframe 而不是截图/放大图：
+//   - 作品本身已经做了响应式，iframe 的视口就是当前 slide 的尺寸，
+//     1920 / 1440 / 390 下都会走作品自己的媒体查询，不会出现
+//     “1280 截图拉到全屏”的发虚。
+//   - 封面只负责看，不负责交互：pointer-events: none 让滚轮/触摸
+//     穿透给 reel；tabindex=-1 + aria-hidden 把它从读屏和 Tab 顺序里移除。
+//     真正可点的入口是左下角那组按钮。
+interface Props {
+  src: string;
+  title: string;
+  priority?: boolean;
+}
+
+const { src, title, priority = false } = Astro.props;
+
+// 仅放行 http/https；CSP 的 frame-src 只允许本域与 jace-kin.github.io。
+const safeSrc = /^https?:\/\//i.test(src) ? src : '';
+---
+
+<div class="live-cover" data-live-cover>
+  <div class="live-cover__placeholder" aria-hidden="true">
+    <span class="live-cover__tag">LIVE COVER</span>
+    <span class="live-cover__name">{title}</span>
+  </div>
+
+  {
+    /* 第一方作品页，CSP 已把 frame-src 限到本域；不加 sandbox，
+       避免把作品自己的 localStorage 变成不可用（zustand 会刷警告）。
+       封面本身 pointer-events: none，不会把交互带进 blog。 */
+    safeSrc && (
+      <iframe
+        class="live-cover__frame"
+        src={priority ? safeSrc : undefined}
+        data-cover-src={priority ? undefined : safeSrc}
+        title={`${title} 作品封面`}
+        loading={priority ? 'eager' : 'lazy'}
+        tabindex="-1"
+        aria-hidden="true"
+        scrolling="no"
+        referrerpolicy="no-referrer"
+      />
+    )
+  }
+</div>
+
+<style>
+  .live-cover {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background: var(--surface-muted);
+  }
+
+  .live-cover__placeholder {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    background:
+      radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--brand) 10%, transparent), transparent 62%),
+      var(--surface-muted);
+  }
+
+  .live-cover__tag {
+    color: var(--brand);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.18em;
+  }
+
+  .live-cover__name {
+    color: var(--text-muted);
+    font-family: var(--font-display);
+    font-size: clamp(1.1rem, 2vw, 1.5rem);
+    font-weight: 700;
+  }
+
+  .live-cover__frame {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    pointer-events: none;
+  }
+</style>

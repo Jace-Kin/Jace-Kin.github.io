@@ -53,6 +53,9 @@ const works = defineCollection({
       year: z.union([z.string(), z.number()]).optional(),
       date: z.coerce.date().optional(),
       cover: z.string().optional(),
+      // 作品页封面直接嵌入的真实页面（只放行 http/https）。
+      // 有值 = iframe 实时渲染；没有 = 用原生封面组件。
+      cover_live: z.string().optional(),
       tags: stringList,
       // 卡片上的要点列表
       highlights: stringList,

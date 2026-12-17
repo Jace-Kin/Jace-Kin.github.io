@@ -1,22 +1,19 @@
 ---
 // 作品详情页 /works/<slug>/
 //
-// 正文复用文章页那套渲染管线：作品正文写在 .md 文件里，和文章一样经过
-// rehype 消毒、Shiki 高亮、图片属性补全、标题锚点生成，所以这里不需要
-// 单独拼插件链，也不会随文章管线的调整而漂移。
+// 结构参考 Cordage 的 case study：
+//   1. 首屏 100svh 封面 hero（与 /works/ 的 slide 共用同一个 persisted 节点，
+//      点击「查看项目」后封面原地留在画面里，iframe 不重载）；
+//   2. 首屏下方才是标题、一句话、meta、要点与正文；
+//   3. 去掉文章侧栏 TOC，改成单栏长文，最后接下一个作品。
 //
-// 页面结构与文章详情页对齐（.article + .article__header + .post-content
-// + TOC 侧栏），让读者从文章跳到作品时不需要重新适应一套排版。
-//
-// 与文章页的差异：
-//   - 不显示阅读时长、评论、上下篇、相关文章（作品不是按时间线阅读的）
-//   - 头部多一行「状态 / 年份」，正文下方是外链按钮行
-//   - 可选 video（演示视频）与 gallery（图集）
+// 正文仍走文章页同一套渲染管线，不重复插件链。
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Icon from '../../components/Icon.astro';
-import WorkCover from '../../components/WorkCover.astro';
+import WorkCoverStage from '../../components/WorkCoverStage.astro';
 import { absoluteUrl, site } from '../../lib/posts';
+import { sortWorks } from '../../lib/works';
 import '../../styles/global.css';
 
 export async function getStaticPaths() {
@@ -30,9 +27,15 @@ export async function getStaticPaths() {
 
 const { entry } = Astro.props;
 const work = entry.data;
-const { Content, headings } = await render(entry);
+const { Content } = await render(entry);
 
-const tableOfContents = headings.filter((heading) => heading.depth >= 2 && heading.depth <= 3);
+const works = sortWorks(
+  (await getCollection('works')).filter((item) => !item.data.draft),
+);
+const position = works.findIndex((item) => item.id === entry.id);
+const total = works.length;
+const number = String(position + 1).padStart(2, '0');
+const next = works.length > 1 ? works[(position + 1) % works.length] : null;
 
 // 只认 http/https：避免 javascript: / data: 之类被塞进 iframe 或 video。
 const safeUrl = (value) => {
@@ -48,6 +51,7 @@ const safeUrl = (value) => {
 
 const videoUrl = safeUrl(work.video);
 const gallery = (work.gallery ?? []).map((src) => safeUrl(src)).filter(Boolean);
+const liveLinks = (work.links ?? []).filter((link) => link.href && link.href !== '#');
 const isExternal = (href) => /^https?:\/\//i.test(href);
 
 const jsonLd = {
@@ -67,130 +71,128 @@ const jsonLd = {
 <BaseLayout
   title={work.title}
   description={work.summary}
-  pageClass="article-page"
+  pageClass="work-case"
   image={work.cover}
   type="article"
   jsonLd={jsonLd}
 >
-  <article class:list={['article', tableOfContents.length >= 2 && 'article--toc']}>
-    <a class="back-link" href="/works/">
-      <Icon name="arrow-right" size={16} class="back-link__arrow" />
+  <article class="work-case">
+    <section class="work-case__hero">
+      <WorkCoverStage entry={entry} priority />
+      <span class="work-case__hero-hint" aria-hidden="true">SCROLL TO READ ↓</span>
+    </section>
+
+    <a class="work-case__back" href={`/works/#work-${entry.id}`}>
+      <Icon name="arrow-right" size={15} class="work-case__back-icon" />
       返回作品集
     </a>
 
-    <header class="article__header">
-      <div class="post-meta">
-        {work.status && <span>{work.status}</span>}
-        {work.year && <span>{work.year}</span>}
-        {work.tags?.map((tag) => <span>{tag}</span>)}
+    <header class="work-case__intro">
+      <div class="work-case__intro-main">
+        <p class="work-case__eyebrow">WORK / {number} — {String(total).padStart(2, '0')}</p>
+        <h1 class="work-case__title">{work.title}</h1>
+        <p class="work-case__lede">{work.summary}</p>
       </div>
-      <h1>{work.title}</h1>
-      <p>{work.summary}</p>
 
-      {
-        /* href 为空或 '#' 的是占位（项目还没对外部署），
-           渲染成不可点击的徽标，不给出点了没反应的链接。 */
-        work.links?.length > 0 && (
-          <div class="article__actions">
-            {work.links.map((link) => {
-              const live = link.href && link.href !== '#';
-              return live ? (
-                <a
-                  class="copy-link-button"
-                  href={link.href}
-                  target={isExternal(link.href) ? '_blank' : undefined}
-                  rel={isExternal(link.href) ? 'noopener noreferrer' : undefined}
-                >
-                  {link.icon && <Icon name={link.icon} size={15} />}
-                  {link.label}
-                </a>
-              ) : (
-                <span class="copy-link-button work__link--soon" aria-disabled="true">
-                  {link.icon && <Icon name={link.icon} size={15} />}
-                  {link.label}
-                </span>
-              );
-            })}
+      <div class="work-case__intro-side">
+        <dl class="work-case__meta">
+          {work.status && (
+            <div>
+              <dt>状态</dt>
+              <dd>{work.status}</dd>
+            </div>
+          )}
+          {work.year && (
+            <div>
+              <dt>年份</dt>
+              <dd>{work.year}</dd>
+            </div>
+          )}
+          {work.tags?.length > 0 && (
+            <div>
+              <dt>标签</dt>
+              <dd>{work.tags.join(' · ')}</dd>
+            </div>
+          )}
+        </dl>
+
+        {liveLinks.length > 0 && (
+          <div class="work-case__actions">
+            {liveLinks.map((link) => (
+              <a
+                class="work-case__action"
+                href={link.href}
+                target={isExternal(link.href) ? '_blank' : undefined}
+                rel={isExternal(link.href) ? 'noopener noreferrer' : undefined}
+              >
+                {link.icon && <Icon name={link.icon} size={15} />}
+                {link.label}
+              </a>
+            ))}
           </div>
+        )}
+      </div>
+    </header>
+
+    {
+      work.highlights?.length > 0 && (
+        <section class="work-case__facts" aria-labelledby="work-facts-heading">
+          <p class="work-case__kicker">OVERVIEW</p>
+          <h2 id="work-facts-heading">要点</h2>
+          <ol>
+            {work.highlights.map((item, index) => (
+              <li>
+                <span>{String(index + 1).padStart(2, '0')}</span>
+                <p>{item}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )
+    }
+
+    <div class="work-case__body">
+      {
+        videoUrl && (
+          <figure class="work-case__video">
+            <video src={videoUrl} controls preload="metadata" playsinline>
+              你的浏览器不支持 video 标签。
+            </video>
+          </figure>
         )
       }
 
-      {work.cover && tableOfContents.length < 2 && (
-        <div class="article__cover article__cover--work">
-          <WorkCover cover={work.cover} priority animated={work.cover_animated ?? false} />
-        </div>
-      )}
-    </header>
-
-    <div class="article__body">
-      <div class="article__main">
-        {work.cover && tableOfContents.length >= 2 && (
-          <div class="article__cover article__cover--work">
-            <WorkCover cover={work.cover} priority animated={work.cover_animated ?? false} />
-          </div>
-        )}
-
-        {
-          videoUrl && (
-            <figure class="work-video">
-              <video src={videoUrl} controls preload="metadata" playsinline>
-                你的浏览器不支持 video 标签。
-              </video>
-            </figure>
-          )
-        }
-
-        {work.highlights?.length > 0 && (
-          <section class="work-facts" aria-labelledby="work-facts-heading">
-            <h2 id="work-facts-heading">要点</h2>
-            <ul>
-              {work.highlights.map((item) => <li>{item}</li>)}
-            </ul>
-          </section>
-        )}
-
-        <div class="post-content">
-          <Content />
-        </div>
-
-        {
-          gallery.length > 0 && (
-            <section class="work-gallery" aria-labelledby="work-gallery-heading">
-              <h2 id="work-gallery-heading">截图</h2>
-              <div class="work-gallery__grid">
-                {gallery.map((src) => (
-                  <a href={src} target="_blank" rel="noopener noreferrer">
-                    <img src={src} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
-                  </a>
-                ))}
-              </div>
-            </section>
-          )
-        }
-
-        <footer class="article__footer">
-          <p class="works__more">
-            <a href="/works/">← 返回作品集</a>
-          </p>
-        </footer>
+      <div class="post-content">
+        <Content />
       </div>
 
       {
-        tableOfContents.length >= 2 && (
-          <aside class="article__aside">
-            <nav class="toc" aria-labelledby="toc-heading">
-              <h2 id="toc-heading">目录</h2>
-              <ol>
-                {tableOfContents.map((heading) => (
-                  <li class:list={['toc__item--depth-' + heading.depth]}>
-                    <a href={`#${heading.slug}`}>{heading.text}</a>
-                  </li>
-                ))}
-              </ol>
-            </nav>
-          </aside>
+        gallery.length > 0 && (
+          <section class="work-gallery" aria-labelledby="work-gallery-heading">
+            <p class="work-case__kicker">FRAMES</p>
+            <h2 id="work-gallery-heading">截图</h2>
+            <div class="work-gallery__grid">
+              {gallery.map((src) => (
+                <a href={src} target="_blank" rel="noopener noreferrer">
+                  <img src={src} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+                </a>
+              ))}
+            </div>
+          </section>
         )
       }
     </div>
+
+    {
+      next && next.id !== entry.id && (
+        <nav class="work-case__next" aria-label="下一个作品">
+          <a href={`/works/${next.id}/`}>
+            <span class="work-case__next-kicker">NEXT PROJECT</span>
+            <span class="work-case__next-title">{next.data.title}</span>
+            <Icon name="arrow-up-right" size={22} />
+          </a>
+        </nav>
+      )
+    }
   </article>
 </BaseLayout>

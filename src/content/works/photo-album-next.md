@@ -10,6 +10,7 @@ tags:
   - 全栈
   - 开源
 cover: /works/photo-album-next/cover.webp
+cover_live: https://jace-kin.github.io/photo-album-next/
 highlights:
   - 时间线浏览、标签/日期筛选、AI 描述、音乐播放与分享链接
   - 一键导出 HTML 相册、PDF 成长册、幻灯片视频和全量备份

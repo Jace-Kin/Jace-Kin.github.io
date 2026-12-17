@@ -92,7 +92,9 @@ export default defineConfig({
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",
-        "frame-src 'none'",
+        // 作品页的 live cover 用 iframe 直接渲染作品页面。
+        // 线上与站点同源（jace-kin.github.io）；本地预览是跨源，所以显式列出。
+        "frame-src 'self' https://jace-kin.github.io",
       ],
       styleDirective: {
         resources: ["'self'", "'unsafe-inline'"],
