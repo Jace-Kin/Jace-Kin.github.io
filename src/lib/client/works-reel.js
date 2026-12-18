@@ -3,14 +3,19 @@
 // - index click / keyboard stepping / hash restore
 // - lazy-load the next iframe cover
 // - fixed chrome hides when the reel ends
+//
+// 翻页交互（滚轮/触摸/方向键）只属于「作品页全屏封面」这一种展示模式：
+// 只有 data-work-mode="fullscreen" 的 reel 才会启用，footer 结束页在全屏
+// 模式下算最后一屏；其他页面、以后新增的其他作品展示形式都走原生滚动。
 (() => {
   window.__blogWorksReelController?.abort();
   const controller = new AbortController();
   const { signal } = controller;
   window.__blogWorksReelController = controller;
 
-  const reel = document.querySelector('[data-work-reel]');
-  if (!reel) return;
+  const reel = document.querySelector('[data-work-reel][data-work-mode="fullscreen"]');
+  // 其他展示形式可能把 reel 隐藏在同页；隐藏时不接管翻页。
+  if (!reel || reel.offsetParent === null) return;
 
   const slides = [...reel.querySelectorAll('[data-work-slide]')];
   if (!slides.length) return;
@@ -56,6 +61,8 @@
 
   const footerTop = () => document.documentElement.scrollHeight - window.innerHeight;
 
+  // 全屏封面模式下 footer 结束页也算最后一屏：从 footer 往上滚同样是整屏翻页。
+  // 其他展示形式不会命中 data-work-mode="fullscreen"，不会启用这套逻辑。
   const loadCover = (index) => {
     const iframe = frames[index];
     if (!iframe) return;
@@ -194,7 +201,7 @@
     const target = event.target;
     if (
       target instanceof Element &&
-      (target.closest('input, textarea, select, [contenteditable="true"]') ||
+      (target.closest('input, textarea, select, [contenteditable="true"], .qr-pop') ||
         event.metaKey ||
         event.ctrlKey ||
         event.altKey)
@@ -360,7 +367,8 @@
     const wasPaging = paging;
     paging = false;
     window.clearTimeout(pagingTimer);
-    // 滚动条/浏览器原生滚动停在中途时，补一次吸附
+    // 滚动条/浏览器原生滚动停在中途时，补一次吸附；
+    // 全屏封面模式下 footer 结束页也算最后一屏。
     if (!wasPaging) {
       const y = window.scrollY;
       const candidates = [...tops, footerTop()];

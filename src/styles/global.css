@@ -6129,11 +6129,6 @@ html.is-filter-open {
   padding: 0;
 }
 
-/* 作品 reel 是整屏翻页，不让浏览器在边界处回弹/触发下拉刷新 */
-.works-cinema {
-  overscroll-behavior-y: none;
-}
-
 /* 页面主标题只给读屏与搜索引擎，视觉上由作品封面和索引承担 */
 .works-cinema__title {
   position: absolute;
@@ -6404,7 +6399,7 @@ html.is-filter-open {
 
 /* ---------- 作品 reel 的结束页：页脚信息独占一屏 ---------- */
 
-.works-cinema .site-footer {
+.works-cinema:has([data-work-reel][data-work-mode="fullscreen"]) .site-footer {
   box-sizing: border-box;
   min-height: 100svh;
   margin-top: 0;
@@ -6416,7 +6411,7 @@ html.is-filter-open {
   justify-content: space-between;
 }
 
-.works-cinema .site-footer__end {
+.works-cinema:has([data-work-reel][data-work-mode="fullscreen"]) .site-footer__end {
   display: block;
   width: min(100%, 76rem);
   margin: 0 auto;
@@ -6426,7 +6421,7 @@ html.is-filter-open {
   letter-spacing: 0.16em;
 }
 
-.works-cinema .site-footer__inner {
+.works-cinema:has([data-work-reel][data-work-mode="fullscreen"]) .site-footer__inner {
   width: min(100%, 76rem);
   margin: auto;
   padding: clamp(2.5rem, 7vh, 5rem) 0;
@@ -6436,82 +6431,82 @@ html.is-filter-open {
   gap: clamp(2rem, 6vw, 6rem);
 }
 
-.works-cinema .site-footer__id {
+.works-cinema:has([data-work-reel][data-work-mode="fullscreen"]) .site-footer__id {
   gap: 1.3rem;
 }
 
-.works-cinema .site-footer__avatar {
+.works-cinema:has([data-work-reel][data-work-mode="fullscreen"]) .site-footer__avatar {
   width: clamp(3.5rem, 5vw, 5rem);
   height: clamp(3.5rem, 5vw, 5rem);
   border-width: 3px;
 }
 
-.works-cinema .site-footer__id-text strong {
+.works-cinema:has([data-work-reel][data-work-mode="fullscreen"]) .site-footer__id-text strong {
   font-family: var(--font-display);
   font-size: clamp(1.8rem, 3.5vw, 3rem);
   line-height: 1.05;
   letter-spacing: -0.02em;
 }
 
-.works-cinema .site-footer__id-text span {
+.works-cinema:has([data-work-reel][data-work-mode="fullscreen"]) .site-footer__id-text span {
   max-width: 28rem;
   margin-top: 0.45rem;
   font-size: clamp(0.82rem, 1.2vw, 0.95rem);
   line-height: 1.6;
 }
 
-.works-cinema .site-footer__links {
+.works-cinema:has([data-work-reel][data-work-mode="fullscreen"]) .site-footer__links {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.55rem;
   width: 100%;
 }
 
-.works-cinema .site-footer__links a,
-.works-cinema .site-footer__qr,
-.works-cinema .site-footer__item {
+.works-cinema:has([data-work-reel][data-work-mode="fullscreen"]) .site-footer__links a,
+.works-cinema:has([data-work-reel][data-work-mode="fullscreen"]) .site-footer__qr,
+.works-cinema:has([data-work-reel][data-work-mode="fullscreen"]) .site-footer__item {
   justify-content: flex-start;
   padding: 0.75rem 1rem;
   border-radius: 12px;
   font-size: 0.88rem;
 }
 
-.works-cinema .site-footer__sep {
+.works-cinema:has([data-work-reel][data-work-mode="fullscreen"]) .site-footer__sep {
   display: none;
 }
 
-.works-cinema .site-footer__bar {
+.works-cinema:has([data-work-reel][data-work-mode="fullscreen"]) .site-footer__bar {
   width: min(100%, 76rem);
   margin: 0 auto;
   padding: 1.2rem 0 2rem;
 }
 
 @media (max-width: 760px) {
-  .works-cinema .site-footer {
+  .works-cinema:has([data-work-reel][data-work-mode="fullscreen"]) .site-footer {
     padding: 4.5rem 1.2rem calc(1rem + env(safe-area-inset-bottom));
   }
 
-  .works-cinema .site-footer__inner {
+  .works-cinema:has([data-work-reel][data-work-mode="fullscreen"]) .site-footer__inner {
     grid-template-columns: minmax(0, 1fr);
     gap: 2rem;
     align-items: start;
     padding: 2rem 0;
   }
 
-  .works-cinema .site-footer__avatar {
+  .works-cinema:has([data-work-reel][data-work-mode="fullscreen"]) .site-footer__avatar {
     width: 3.5rem;
     height: 3.5rem;
   }
 
-  .works-cinema .site-footer__id-text strong {
+  .works-cinema:has([data-work-reel][data-work-mode="fullscreen"]) .site-footer__id-text strong {
     font-size: 2rem;
   }
 
-  .works-cinema .site-footer__links {
+  .works-cinema:has([data-work-reel][data-work-mode="fullscreen"]) .site-footer__links {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .works-cinema .site-footer__bar {
+  .works-cinema:has([data-work-reel][data-work-mode="fullscreen"]) .site-footer__bar {
     padding-bottom: 1rem;
   }
 }

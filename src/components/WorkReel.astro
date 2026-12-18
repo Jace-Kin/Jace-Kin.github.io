@@ -11,7 +11,7 @@ const { works } = Astro.props;
 const isExternal = (value: string) => /^https?:\/\//i.test(value);
 ---
 
-<div class="work-reel" data-work-reel>
+<div class="work-reel" data-work-reel data-work-mode="fullscreen">
   <nav class="work-reel__index" data-work-index aria-label="作品索引">
     {works.map((entry, index) => (
       <a
