@@ -4596,6 +4596,11 @@ button.icon-button:focus-visible {
   border-top: 1px solid var(--border);
 }
 
+/* 作品 reel 的结束页标记；普通页面不显示 */
+.site-footer__end {
+  display: none;
+}
+
 .site-footer__inner {
   display: flex;
   flex-wrap: wrap;
@@ -6325,8 +6330,8 @@ html.is-filter-open {
   transition: opacity 0.3s var(--ease-out);
 }
 
-.works-cinema.works-reel-past .music-player,
-.works-cinema.works-reel-past .to-top {
+.works-cinema.works-reel-end .music-player,
+.works-cinema.works-reel-end .to-top {
   opacity: 1;
   pointer-events: auto;
 }
@@ -6395,6 +6400,120 @@ html.is-filter-open {
   min-height: 60svh;
   color: var(--text-muted);
   text-align: center;
+}
+
+/* ---------- 作品 reel 的结束页：页脚信息独占一屏 ---------- */
+
+.works-cinema .site-footer {
+  box-sizing: border-box;
+  min-height: 100svh;
+  margin-top: 0;
+  padding: clamp(4.5rem, 11vh, 7rem) clamp(1.2rem, 4.5vw, 4.5rem) 0;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.works-cinema .site-footer__end {
+  display: block;
+  width: min(100%, 76rem);
+  margin: 0 auto;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+}
+
+.works-cinema .site-footer__inner {
+  width: min(100%, 76rem);
+  margin: auto;
+  padding: clamp(2.5rem, 7vh, 5rem) 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(18rem, 0.8fr);
+  align-items: center;
+  gap: clamp(2rem, 6vw, 6rem);
+}
+
+.works-cinema .site-footer__id {
+  gap: 1.3rem;
+}
+
+.works-cinema .site-footer__avatar {
+  width: clamp(3.5rem, 5vw, 5rem);
+  height: clamp(3.5rem, 5vw, 5rem);
+  border-width: 3px;
+}
+
+.works-cinema .site-footer__id-text strong {
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 3.5vw, 3rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.works-cinema .site-footer__id-text span {
+  max-width: 28rem;
+  margin-top: 0.45rem;
+  font-size: clamp(0.82rem, 1.2vw, 0.95rem);
+  line-height: 1.6;
+}
+
+.works-cinema .site-footer__links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  width: 100%;
+}
+
+.works-cinema .site-footer__links a,
+.works-cinema .site-footer__qr,
+.works-cinema .site-footer__item {
+  justify-content: flex-start;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  font-size: 0.88rem;
+}
+
+.works-cinema .site-footer__sep {
+  display: none;
+}
+
+.works-cinema .site-footer__bar {
+  width: min(100%, 76rem);
+  margin: 0 auto;
+  padding: 1.2rem 0 2rem;
+}
+
+@media (max-width: 760px) {
+  .works-cinema .site-footer {
+    padding: 4.5rem 1.2rem calc(1rem + env(safe-area-inset-bottom));
+  }
+
+  .works-cinema .site-footer__inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+    align-items: start;
+    padding: 2rem 0;
+  }
+
+  .works-cinema .site-footer__avatar {
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+
+  .works-cinema .site-footer__id-text strong {
+    font-size: 2rem;
+  }
+
+  .works-cinema .site-footer__links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .works-cinema .site-footer__bar {
+    padding-bottom: 1rem;
+  }
 }
 
 /* ---------- 作品详情：Cordage 式 case study ---------- */

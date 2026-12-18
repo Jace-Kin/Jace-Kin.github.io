@@ -100,6 +100,7 @@
 
     const lastTop = tops[tops.length - 1];
     document.body.classList.toggle('works-reel-past', y > lastTop + 2);
+    document.body.classList.toggle('works-reel-end', y >= footerTop() - 4);
   };
 
   const requestUpdate = () => {
