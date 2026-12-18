@@ -10,6 +10,8 @@ tags:
   - 数据平台
   - 全栈
 cover: /works/industry-data-platform/cover.webp
+# 首页源码的静态嵌入版（由 scripts/build-industry-embed.mjs 从项目仓库构建）
+cover_live: /embed/industry/
 # 这张封面的几何与 work-cover-graph.json 绑定，可以叠图谱构建动画
 cover_animated: true
 highlights:

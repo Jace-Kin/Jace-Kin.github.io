@@ -16,8 +16,12 @@ interface Props {
 
 const { src, title, priority = false } = Astro.props;
 
-// 仅放行 http/https；CSP 的 frame-src 只允许本域与 jace-kin.github.io。
-const safeSrc = /^https?:\/\//i.test(src) ? src : '';
+// 仅放行 http/https 与站内绝对路径（/embed/... 这类同源静态嵌入）；
+// 协议相对地址（//host）排除掉，避免绕开 CSP 引入外站。
+const safeSrc =
+  /^https?:\/\//i.test(src) || (src.startsWith('/') && !src.startsWith('//'))
+    ? src
+    : '';
 ---
 
 <div class="live-cover" data-live-cover>

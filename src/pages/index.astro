@@ -107,8 +107,10 @@ const workPicks: Pick[] = workEntries.map((entry) => ({
   href: `/works/${entry.id}/`,
   title: entry.data.title,
   desc: entry.data.summary,
-  cover: entry.data.cover,
-  coverAnimated: entry.data.cover_animated ?? false,
+  // 只有真正有首页源码的作品才用封面图；首页还没上线的作品走无封面占位，
+  // 不用示意图冒充它的首页。
+  cover: entry.data.cover_live ? entry.data.cover : undefined,
+  coverAnimated: entry.data.cover_live ? entry.data.cover_animated ?? false : false,
   meta: entry.data.status ?? undefined,
   badge: '作品',
   weight: (entry.data.featured ?? 0) * 10,

@@ -485,27 +485,13 @@ const measureGraphCenter = async (file) => {
 const graphData = {
   viewBox: [W, H],
   hub: { x: +hub.x.toFixed(1), y: +hub.y.toFixed(1), r: hub.r },
-  // 只导出带标签的节点（内圈 + 外圈），节点点亮动画落在这些实体上。
-  // 标签位置一并导出：作品页的原生封面直接按同一份几何渲染，
-  // 不再依赖 1280×800 的位图。
-  nodes: [...inner, ...outer].map((n) => {
-    const l = placeLabel(
-      n,
-      n.kind === 'industry' ? RX * 0.36 : RX,
-      n.kind === 'industry' ? RY * 0.36 : RY,
-      n.r + 14,
-    );
-    return {
-      x: +n.x.toFixed(1),
-      y: +n.y.toFixed(1),
-      r: n.r,
-      kind: n.kind,
-      label: n.label,
-      lx: +l.x.toFixed(1),
-      ly: +l.y.toFixed(1),
-      anchor: l.anchor,
-    };
-  }),
+  // 只导出带标签的节点（内圈 + 外圈），节点点亮动画落在这些实体上
+  nodes: [...inner, ...outer].map((n) => ({
+    x: +n.x.toFixed(1),
+    y: +n.y.toFixed(1),
+    r: n.r,
+    kind: n.kind,
+  })),
   // 边带层级导出：tier 0 = 中心直连，tier 1 = 二级连接。
   // 动画层据此做「由内向外逐层生长」（Awwwards / Levo 的 progressive
   // connection 手法），而不是让光点沿边乱跑。
@@ -516,25 +502,6 @@ const graphData = {
     y2: +e.b.y.toFixed(1),
     tier: Math.hypot(e.a.x - hub.x, e.a.y - hub.y) < 4 ? 0 : 1,
   })),
-  // 中圈节点与尘点：没有标签，只负责网络密度。原生封面也按这份几何绘制。
-  mid: mid.map((n) => ({
-    x: +n.x.toFixed(1),
-    y: +n.y.toFixed(1),
-    r: n.r,
-  })),
-  motes: motes.map((m) => ({
-    x: +m.x.toFixed(1),
-    y: +m.y.toFixed(1),
-    r: +m.r.toFixed(1),
-    o: +m.o.toFixed(2),
-  })),
-  stats: {
-    industries: data.industries,
-    articles: data.articles,
-    nodes: data.nodes,
-    edges: data.edges,
-  },
-  modules: moduleDefs.map((m) => ({ name: m.name, color: m.color })),
 };
 const graphDataPath = join(ROOT, 'src/data/work-cover-graph.json');
 writeFileSync(graphDataPath, JSON.stringify(graphData, null, 2), 'utf8');

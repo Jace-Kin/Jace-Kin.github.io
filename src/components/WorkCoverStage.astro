@@ -7,7 +7,7 @@
 // 作品页有 3 个不同 id 的舞台，详情页只匹配当前作品的那一个。
 import type { CollectionEntry } from 'astro:content';
 import LiveWorkCover from './LiveWorkCover.astro';
-import IndustryCover from './IndustryCover.astro';
+import WorkCoverPlaceholder from './WorkCoverPlaceholder.astro';
 
 interface Props {
   entry: CollectionEntry<'works'>;
@@ -16,7 +16,14 @@ interface Props {
 
 const { entry, priority = false } = Astro.props;
 const work = entry.data;
-const liveSrc = /^https?:\/\//i.test(work.cover_live ?? '') ? work.cover_live! : '';
+// 允许 http/https 与站内绝对路径（/embed/... 这类同源静态嵌入）；
+// 协议相对地址排除掉，避免绕开 CSP 引入外站。
+const rawCover = work.cover_live ?? '';
+const liveSrc =
+  /^https?:\/\//i.test(rawCover) ||
+  (rawCover.startsWith('/') && !rawCover.startsWith('//'))
+    ? rawCover
+    : '';
 ---
 
 <div
@@ -29,7 +36,7 @@ const liveSrc = /^https?:\/\//i.test(work.cover_live ?? '') ? work.cover_live! :
     liveSrc ? (
       <LiveWorkCover src={liveSrc} title={work.title} priority={priority} />
     ) : (
-      <IndustryCover />
+      <WorkCoverPlaceholder title={work.title} status={work.status} />
     )
   }
 </div>
