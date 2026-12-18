@@ -11,6 +11,7 @@ tags:
   - 开源
 cover: /works/design-references/cover.webp
 cover_live: https://jace-kin.github.io/design-references/
+cover_poster: /works/design-references/cover.webp
 highlights:
   - 70 站 × 7 类，每站 800–1200 字，正文合计约 5.8 万字
   - 附 1600×1000 首屏截图与计算样式 JSON，结论都有实测数据

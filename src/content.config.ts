@@ -56,6 +56,9 @@ const works = defineCollection({
       // 作品页封面直接嵌入的真实页面（只放行 http/https）。
       // 有值 = iframe 实时渲染；没有 = 用原生封面组件。
       cover_live: z.string().optional(),
+      // 加载占位用的真实首页截图（仅 iframe 加载完成前显示，不参与最终展示）。
+      // 没有真实首页截图的（如产业平台）不填。
+      cover_poster: z.string().optional(),
       tags: stringList,
       // 卡片上的要点列表
       highlights: stringList,

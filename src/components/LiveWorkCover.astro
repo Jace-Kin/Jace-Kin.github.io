@@ -12,16 +12,18 @@ interface Props {
   src: string;
   title: string;
   priority?: boolean;
+  /** 加载占位：仅 iframe 就绪前显示真实首页截图；不参与最终展示 */
+  poster?: string;
 }
 
-const { src, title, priority = false } = Astro.props;
+const { src, title, priority = false, poster } = Astro.props;
 
 // 仅放行 http/https 与站内绝对路径（/embed/... 这类同源静态嵌入）；
 // 协议相对地址（//host）排除掉，避免绕开 CSP 引入外站。
-const safeSrc =
-  /^https?:\/\//i.test(src) || (src.startsWith('/') && !src.startsWith('//'))
-    ? src
-    : '';
+const isSafeUrl = (value: string) =>
+  /^https?:\/\//i.test(value) || (value.startsWith('/') && !value.startsWith('//'));
+const safeSrc = isSafeUrl(src) ? src : '';
+const safePoster = poster && isSafeUrl(poster) ? poster : '';
 ---
 
 <div class="live-cover" data-live-cover>
@@ -29,6 +31,19 @@ const safeSrc =
     <span class="live-cover__tag">LIVE COVER</span>
     <span class="live-cover__name">{title}</span>
   </div>
+
+  {
+    safePoster && (
+      <img
+        class="live-cover__poster"
+        src={safePoster}
+        alt=""
+        loading={priority ? 'eager' : 'lazy'}
+        decoding="async"
+        fetchpriority={priority ? 'high' : 'low'}
+      />
+    )
+  }
 
   {
     /* 第一方作品页，CSP 已把 frame-src 限到本域；不加 sandbox，
@@ -41,6 +56,7 @@ const safeSrc =
         data-cover-src={priority ? undefined : safeSrc}
         title={`${title} 作品封面`}
         loading={priority ? 'eager' : 'lazy'}
+        fetchpriority={priority ? 'high' : undefined}
         tabindex="-1"
         aria-hidden="true"
         scrolling="no"
@@ -86,10 +102,22 @@ const safeSrc =
     font-weight: 700;
   }
 
-  .live-cover__frame {
+  /* 真实首页截图仅作加载占位，iframe 就绪后被盖住 */
+  .live-cover__poster {
     position: absolute;
     inset: 0;
     z-index: 1;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+  }
+
+  .live-cover__frame {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
     display: block;
     width: 100%;
     height: 100%;

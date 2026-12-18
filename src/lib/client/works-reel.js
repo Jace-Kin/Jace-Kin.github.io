@@ -63,18 +63,66 @@
 
   // 全屏封面模式下 footer 结束页也算最后一屏：从 footer 往上滚同样是整屏翻页。
   // 其他展示形式不会命中 data-work-mode="fullscreen"，不会启用这套逻辑。
-  const loadCover = (index) => {
+  //
+  // 加载策略：
+  //   - 首屏 iframe 由 HTML 直接 eager 加载；
+  //   - 其余只在「将要翻到它」时加载（翻页 / 索引 / hash）；
+  //   - 当前封面加载完成后，空闲时再预取下一屏，不抢首屏带宽；
+  //   - saveData / 2G 下不预取，用户明确翻页时再加载；3G 等当前封面
+  //     加载完成后再预取，不抢首屏。
+  const connection = navigator.connection;
+  const slowNetwork = Boolean(
+    connection &&
+      (connection.saveData || ['slow-2g', '2g'].includes(connection.effectiveType || '')),
+  );
+  const prefetched = new Set();
+  const loaded = new Set();
+
+  const loadCover = (index, urgent = false) => {
     const iframe = frames[index];
     if (!iframe) return;
     const src = iframe.dataset.coverSrc;
-    if (src && !iframe.getAttribute('src')) iframe.src = src;
+    if (!src) return;
+    if (iframe.getAttribute('src')) {
+      if (urgent) iframe.setAttribute('fetchpriority', 'high');
+      return;
+    }
+    if (iframe.loading !== 'eager') iframe.loading = 'eager';
+    iframe.setAttribute('fetchpriority', urgent ? 'high' : 'low');
+    iframe.src = src;
+    prefetched.add(index);
   };
 
-  // 当前屏 + 下一屏即可；上一屏保留在内存里，回滚时不用重新加载。
-  const loadAround = (index) => {
-    loadCover(index);
-    loadCover(index + 1);
+  const scheduleNext = (index) => {
+    if (slowNetwork) return;
+    const next = index + 1;
+    if (next >= slides.length || prefetched.has(next)) return;
+    if (frames[next]?.getAttribute('src')) {
+      prefetched.add(next);
+      return;
+    }
+    prefetched.add(next);
+    const run = () => loadCover(next, false);
+    if ('requestIdleCallback' in window) {
+      window.requestIdleCallback(run, { timeout: 2200 });
+    } else {
+      window.setTimeout(run, 900);
+    }
   };
+
+  // 当前屏加载完成后再预取下一屏；首屏 iframe 若在脚本挂监听前已经
+  // load 过，由 window.load 兜底补一次。
+  frames.forEach((iframe, index) => {
+    if (!iframe) return;
+    iframe.addEventListener(
+      'load',
+      () => {
+        loaded.add(index);
+        if (active === index) scheduleNext(index);
+      },
+      { once: true },
+    );
+  });
 
   const setActive = (index) => {
     if (index === active) return;
@@ -91,7 +139,8 @@
     actionSets.forEach((set, i) => {
       set.classList.toggle('is-active', i === index);
     });
-    loadAround(index);
+    loadCover(index, true);
+    if (loaded.has(index)) scheduleNext(index);
   };
 
   const update = () => {
@@ -129,6 +178,7 @@
 
   const goTo = (index) => {
     const target = clamp(index, 0, slides.length - 1);
+    loadCover(target, true);
     scrollToTop(tops[target]);
   };
 
@@ -161,6 +211,7 @@
     }
 
     if (y > lastTop + 4) {
+      loadCover(slides.length - 1, true);
       scrollToTop(lastTop);
       return;
     }
@@ -180,6 +231,7 @@
     if (!id) return;
     const index = slides.findIndex((slide) => slide.id === id);
     if (index < 0) return;
+    loadCover(index, true);
     window.scrollTo({ top: tops[index], behavior: 'instant' });
     setActive(index);
   };
@@ -193,6 +245,9 @@
       },
       { signal },
     );
+    // 悬停/聚焦索引就是明确的跳转意图：低优先级提前开始加载
+    link.addEventListener('pointerenter', () => loadCover(index, false), { signal });
+    link.addEventListener('focus', () => loadCover(index, false), { signal });
   });
 
   const KEY_DOWN = 'Arrow' + 'Down';
@@ -388,7 +443,14 @@
 
   window.addEventListener('scroll', requestUpdate, { passive: true, signal });
   window.addEventListener('resize', remeasure, { passive: true, signal });
-  window.addEventListener('load', remeasure, { signal });
+  window.addEventListener('load', () => {
+    remeasure();
+    // 首屏 iframe 可能在本脚本挂 load 监听前就加载完了；这里补一次预取下一屏
+    if (active >= 0) {
+      loaded.add(active);
+      scheduleNext(active);
+    }
+  }, { signal });
   document.fonts?.ready.then(remeasure).catch(() => {
   });
 

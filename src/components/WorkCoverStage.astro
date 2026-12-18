@@ -34,7 +34,12 @@ const liveSrc =
 >
   {
     liveSrc ? (
-      <LiveWorkCover src={liveSrc} title={work.title} priority={priority} />
+      <LiveWorkCover
+        src={liveSrc}
+        title={work.title}
+        priority={priority}
+        poster={work.cover_poster}
+      />
     ) : (
       <WorkCoverPlaceholder title={work.title} status={work.status} />
     )
