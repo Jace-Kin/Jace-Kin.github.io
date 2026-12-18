@@ -33,6 +33,7 @@
 
   let frame = 0;
   let active = -1;
+  let alive = true;
   let sidebarOpen = false;
   let sidebarCloseTimer = 0;
   let sidebarSuppressUntil = 0;
@@ -87,6 +88,7 @@
   const loaded = new Set();
 
   const loadCover = (index, urgent = false) => {
+    if (!alive) return;
     const iframe = frames[index];
     if (!iframe) return;
     const src = iframe.dataset.coverSrc;
@@ -102,7 +104,7 @@
   };
 
   const scheduleNext = (index) => {
-    if (slowNetwork) return;
+    if (!alive || slowNetwork) return;
     const next = index + 1;
     if (next >= slides.length || prefetched.has(next)) return;
     if (frames[next]?.getAttribute('src')) {
@@ -128,7 +130,7 @@
         loaded.add(index);
         if (active === index) scheduleNext(index);
       },
-      { once: true },
+      { once: true, signal },
     );
   });
 
@@ -201,6 +203,7 @@
 
   const update = () => {
     frame = 0;
+    if (!alive || !reel.isConnected) return;
     const vh = window.innerHeight;
     const y = window.scrollY;
 
@@ -218,7 +221,8 @@
   };
 
   const requestUpdate = () => {
-    if (!frame) frame = window.requestAnimationFrame(update);
+    if (!alive || !reel.isConnected || frame) return;
+    frame = window.requestAnimationFrame(update);
   };
 
   const scrollToTop = (top) => {
@@ -367,6 +371,7 @@
   const KEY_DOWN = 'Arrow' + 'Down';
 
   window.addEventListener('keydown', (event) => {
+    if (!alive || !reel.isConnected) return;
     const target = event.target;
     if (
       target instanceof Element &&
@@ -441,6 +446,8 @@
   const onWheel = (event) => {
     // 触控板捏合缩放不拦截
     if (event.ctrlKey) return;
+    // 页面已离开 / reel 已从 DOM 移除时绝不拦截
+    if (!alive || !reel.isConnected) return;
     const target = event.target;
     // 侧栏里的滚轮留给侧栏列表自己滚动
     if (target instanceof Element && target.closest('[data-work-sidebar]')) {
@@ -493,6 +500,7 @@
   let suppressClickUntil = 0;
 
   const onTouchStart = (event) => {
+    if (!alive || !reel.isConnected) return;
     if (event.touches.length !== 1) {
       touchOrigin = null;
       edgeSwipe = null;
@@ -534,6 +542,7 @@
   };
 
   const onTouchMove = (event) => {
+    if (!alive || !reel.isConnected) return;
     if (edgeSwipe) {
       if (event.touches.length !== 1) return;
       const touch = event.touches[0];
@@ -587,6 +596,7 @@
   );
 
   const stopPaging = () => {
+    if (!alive || !reel.isConnected) return;
     const wasPaging = paging;
     paging = false;
     window.clearTimeout(pagingTimer);
@@ -605,6 +615,7 @@
   window.addEventListener('scrollend', stopPaging, { passive: true, signal });
 
   const remeasure = () => {
+    if (!alive) return;
     tops = measureTops();
     requestUpdate();
   };
@@ -621,6 +632,29 @@
   }, { signal });
   document.fonts?.ready.then(remeasure).catch(() => {
   });
+
+  // ClientRouter 离开 works 页时不会再次执行本脚本；主动 abort，清掉
+  // window 上的翻页/触摸/键盘监听与定时器，避免其它板块继承全屏封面逻辑。
+  const releaseOnLeave = () => {
+    if (document.querySelector('[data-work-reel][data-work-mode="fullscreen"]')) return;
+    controller.abort();
+  };
+  document.addEventListener('astro:after-swap', releaseOnLeave, { signal });
+
+  signal.addEventListener(
+    'abort',
+    () => {
+      alive = false;
+      window.clearTimeout(pagingTimer);
+      window.clearTimeout(sidebarCloseTimer);
+      window.clearTimeout(wheelPauseTimer);
+      document.body.classList.remove('works-reel-past', 'works-reel-end');
+      if (window.__blogWorksReelController === controller) {
+        window.__blogWorksReelController = null;
+      }
+    },
+    { once: true },
+  );
 
   update();
   scrollToHash();
