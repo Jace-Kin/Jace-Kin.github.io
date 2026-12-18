@@ -12,8 +12,8 @@ tags:
 cover: /works/industry-data-platform/cover.webp
 # 首页源码的静态嵌入版（由 scripts/build-industry-embed.mjs 从项目仓库构建）
 cover_live: /embed/industry/
-# 这张封面的几何与 work-cover-graph.json 绑定，可以叠图谱构建动画
-cover_animated: true
+# 真实首页截图：只作加载占位与侧边栏缩略图（封面本体仍是上面的 live iframe）
+cover_poster: /works/industry-data-platform/cover.webp
 highlights:
   - 四大模块：实时监测、产业洞察中心、行业-专业知识图谱、小易 AI 问答
   - 七维分析模型，给产业链做前瞻性洞察

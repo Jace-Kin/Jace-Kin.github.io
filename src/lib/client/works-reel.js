@@ -24,11 +24,19 @@
   const jumps = [...reel.querySelectorAll('[data-work-jump]')];
   const segments = [...reel.querySelectorAll('[data-work-progress-seg]')];
   const actionSets = [...reel.querySelectorAll('[data-work-action-set]')];
+  const sidebar = reel.querySelector('[data-work-sidebar]');
+  const sidebarEdge = reel.querySelector('[data-work-sidebar-edge]');
+  const sidebarClose = reel.querySelector('[data-work-sidebar-close]');
+  const sidebarItems = [...reel.querySelectorAll('[data-work-sidebar-jump]')];
   const frames = slides.map((slide) => slide.querySelector('iframe'));
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let frame = 0;
   let active = -1;
+  let sidebarOpen = false;
+  let sidebarCloseTimer = 0;
+  let sidebarSuppressUntil = 0;
+  let edgeSwipe = null;
 
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
@@ -139,8 +147,56 @@
     actionSets.forEach((set, i) => {
       set.classList.toggle('is-active', i === index);
     });
+    sidebarItems.forEach((item, i) => {
+      item.classList.toggle('is-active', i === index);
+      if (i === index) item.setAttribute('aria-current', 'true');
+      else item.removeAttribute('aria-current');
+    });
     loadCover(index, true);
     if (loaded.has(index)) scheduleNext(index);
+  };
+
+  // 右侧索引侧栏：鼠标贴近右边界 / 触摸右边界向左滑出。
+  const openSidebar = () => {
+    if (!sidebar || sidebarOpen) return;
+    window.clearTimeout(sidebarCloseTimer);
+    sidebarOpen = true;
+    sidebar.classList.add('is-open');
+    sidebar.removeAttribute('inert');
+    sidebar.setAttribute('aria-hidden', 'false');
+    reel.classList.add('is-sidebar-open');
+
+    const currentItem = sidebarItems[active];
+    const list = currentItem?.closest('.work-sidebar__list');
+    if (currentItem && list) {
+      const itemTop =
+        currentItem.getBoundingClientRect().top -
+        list.getBoundingClientRect().top +
+        list.scrollTop;
+      list.scrollTop = Math.max(
+        0,
+        itemTop - (list.clientHeight - currentItem.offsetHeight) / 2,
+      );
+    }
+  };
+
+  const closeSidebar = () => {
+    if (!sidebar || !sidebarOpen) return;
+    sidebarOpen = false;
+    sidebar.classList.remove('is-open');
+    sidebar.setAttribute('inert', '');
+    sidebar.setAttribute('aria-hidden', 'true');
+    reel.classList.remove('is-sidebar-open');
+    // 关闭按钮/条目正好在右边界附近；短时间内不要被 hover 重新打开
+    sidebarSuppressUntil = performance.now() + 450;
+  };
+
+  const scheduleSidebarClose = () => {
+    window.clearTimeout(sidebarCloseTimer);
+    sidebarCloseTimer = window.setTimeout(() => {
+      if (sidebar && sidebar.matches(':hover')) return;
+      closeSidebar();
+    }, 180);
   };
 
   const update = () => {
@@ -155,8 +211,10 @@
     setActive(nextActive);
 
     const lastTop = tops[tops.length - 1];
-    document.body.classList.toggle('works-reel-past', y > lastTop + 2);
+    const past = y > lastTop + 2;
+    document.body.classList.toggle('works-reel-past', past);
     document.body.classList.toggle('works-reel-end', y >= footerTop() - 4);
+    if (past && sidebarOpen) closeSidebar();
   };
 
   const requestUpdate = () => {
@@ -250,6 +308,62 @@
     link.addEventListener('focus', () => loadCover(index, false), { signal });
   });
 
+  // ----- 右侧索引侧栏交互 -----
+  const isHoverPointer = (event) =>
+    event.pointerType === 'mouse' || event.pointerType === 'pen';
+
+  const openFromEdge = (event) => {
+    if (!isHoverPointer(event)) return;
+    if (performance.now() < sidebarSuppressUntil) return;
+    openSidebar();
+  };
+
+  sidebarEdge?.addEventListener('pointerenter', openFromEdge, { signal });
+  sidebar?.addEventListener(
+    'pointerenter',
+    () => {
+      window.clearTimeout(sidebarCloseTimer);
+    },
+    { signal },
+  );
+  sidebar?.addEventListener(
+    'pointerleave',
+    (event) => {
+      if (isHoverPointer(event)) scheduleSidebarClose();
+    },
+    { signal },
+  );
+  sidebarClose?.addEventListener('click', closeSidebar, { signal });
+
+  sidebarItems.forEach((item, index) => {
+    item.addEventListener(
+      'click',
+      (event) => {
+        event.preventDefault();
+        closeSidebar();
+        goTo(index);
+      },
+      { signal },
+    );
+  });
+
+  // 点侧栏外部收起（触摸端没有 hover 关闭）
+  window.addEventListener(
+    'click',
+    (event) => {
+      if (!sidebarOpen) return;
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest('[data-work-sidebar], [data-work-sidebar-edge]')
+      ) {
+        return;
+      }
+      closeSidebar();
+    },
+    { signal },
+  );
+
   const KEY_DOWN = 'Arrow' + 'Down';
 
   window.addEventListener('keydown', (event) => {
@@ -261,6 +375,14 @@
         event.ctrlKey ||
         event.altKey)
     ) {
+      return;
+    }
+
+    if (sidebarOpen) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeSidebar();
+      }
       return;
     }
 
@@ -320,6 +442,15 @@
     // 触控板捏合缩放不拦截
     if (event.ctrlKey) return;
     const target = event.target;
+    // 侧栏里的滚轮留给侧栏列表自己滚动
+    if (target instanceof Element && target.closest('[data-work-sidebar]')) {
+      return;
+    }
+    // 侧栏打开时，封面区域不再翻页
+    if (sidebarOpen) {
+      event.preventDefault();
+      return;
+    }
     if (
       target instanceof Element &&
       target.closest('input, textarea, select, [contenteditable="true"], dialog, .qr-pop')
@@ -364,22 +495,58 @@
   const onTouchStart = (event) => {
     if (event.touches.length !== 1) {
       touchOrigin = null;
+      edgeSwipe = null;
       return;
     }
     const target = event.target;
+    const inSidebar =
+      target instanceof Element && target.closest('[data-work-sidebar]');
+    if (inSidebar) {
+      touchOrigin = null;
+      edgeSwipe = null;
+      return;
+    }
+    if (sidebarOpen) {
+      // 点/划侧栏外部：收起，这次手势不再翻页
+      closeSidebar();
+      touchOrigin = null;
+      edgeSwipe = null;
+      return;
+    }
     if (
       target instanceof Element &&
       target.closest('input, textarea, select, [contenteditable="true"], dialog, .qr-pop')
     ) {
       touchOrigin = null;
+      edgeSwipe = null;
       return;
     }
     const touch = event.touches[0];
+    // 右边界 28px 内起手：留给「边缘左滑打开侧栏」
+    if (touch.clientX >= window.innerWidth - 28) {
+      edgeSwipe = { x: touch.clientX, y: touch.clientY };
+      touchOrigin = null;
+      return;
+    }
+    edgeSwipe = null;
     touchOrigin = { x: touch.clientX, y: touch.clientY };
     touchConsumed = false;
   };
 
   const onTouchMove = (event) => {
+    if (edgeSwipe) {
+      if (event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      const dx = touch.clientX - edgeSwipe.x;
+      const dy = touch.clientY - edgeSwipe.y;
+      if (dx < -28 && Math.abs(dx) > Math.abs(dy)) {
+        event.preventDefault();
+        edgeSwipe = null;
+        suppressClickUntil = performance.now() + 400;
+        openSidebar();
+      }
+      return;
+    }
     if (!touchOrigin || touchConsumed || event.touches.length !== 1) return;
     const touch = event.touches[0];
     const dx = touch.clientX - touchOrigin.x;
@@ -398,6 +565,7 @@
   const onTouchEnd = () => {
     touchOrigin = null;
     touchConsumed = false;
+    edgeSwipe = null;
   };
 
   window.addEventListener('touchstart', onTouchStart, { passive: true, signal });

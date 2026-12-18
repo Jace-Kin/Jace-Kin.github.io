@@ -8,6 +8,7 @@ interface Props {
 }
 
 const { works } = Astro.props;
+const total = String(works.length).padStart(2, '0');
 const isExternal = (value: string) => /^https?:\/\//i.test(value);
 ---
 
@@ -71,4 +72,75 @@ const isExternal = (value: string) => /^https?:\/\//i.test(value);
       );
     })}
   </div>
+
+  {/* 全屏封面模式右侧索引侧栏：鼠标贴近右边界或触摸右边界向左滑出 */}
+  <div class="work-sidebar__edge" data-work-sidebar-edge aria-hidden="true"></div>
+
+  <aside
+    class="work-sidebar"
+    data-work-sidebar
+    aria-label="作品索引"
+    aria-hidden="true"
+    inert
+  >
+    <header class="work-sidebar__head">
+      <div class="work-sidebar__head-text">
+        <p class="work-sidebar__kicker">SELECTED WORKS / {total}</p>
+        <h2 class="work-sidebar__title">作品索引</h2>
+      </div>
+      <button
+        class="work-sidebar__close"
+        type="button"
+        data-work-sidebar-close
+        aria-label="关闭作品索引"
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
+    </header>
+
+    <ol class="work-sidebar__list">
+      {works.map((entry, index) => {
+        const work = entry.data;
+        const tags = (work.tags ?? []).slice(0, 3);
+
+        return (
+          <li>
+            <a
+              class:list={['work-sidebar__item', index === 0 && 'is-active']}
+              href={`#work-${entry.id}`}
+              data-work-sidebar-jump={index}
+              aria-current={index === 0 ? 'true' : undefined}
+            >
+              <span class="work-sidebar__thumb">
+                {work.cover ? (
+                  <img src={work.cover} alt="" loading="lazy" decoding="async" />
+                ) : (
+                  <span class="work-sidebar__thumb-empty" aria-hidden="true">
+                    <Icon name="layers" size={22} />
+                  </span>
+                )}
+              </span>
+
+              <span class="work-sidebar__body">
+                <span class="work-sidebar__item-head">
+                  <span class="work-sidebar__num">{String(index + 1).padStart(2, '0')}</span>
+                  <span class="work-sidebar__name">{work.title}</span>
+                </span>
+
+                {tags.length > 0 && (
+                  <span class="work-sidebar__tags">
+                    {tags.map((tag) => <span>{tag}</span>)}
+                  </span>
+                )}
+
+                <span class="work-sidebar__summary">{work.summary}</span>
+              </span>
+            </a>
+          </li>
+        );
+      })}
+    </ol>
+  </aside>
 </div>
