@@ -74,6 +74,7 @@ const isExternal = (value: string) => /^https?:\/\//i.test(value);
   </div>
 
   {/* 全屏封面模式右侧索引侧栏：鼠标贴近右边界或触摸右边界向左滑出 */}
+  <div class="work-sidebar__scrim" aria-hidden="true"></div>
   <div class="work-sidebar__edge" data-work-sidebar-edge aria-hidden="true"></div>
 
   <aside
@@ -85,8 +86,12 @@ const isExternal = (value: string) => /^https?:\/\//i.test(value);
   >
     <header class="work-sidebar__head">
       <div class="work-sidebar__head-text">
-        <p class="work-sidebar__kicker">SELECTED WORKS / {total}</p>
+        <p class="work-sidebar__kicker">
+          <span class="work-sidebar__kicker-label">SELECTED WORKS</span>
+          <span class="work-sidebar__count">{total}</span>
+        </p>
         <h2 class="work-sidebar__title">作品索引</h2>
+        <p class="work-sidebar__hint">点击任意作品切换封面</p>
       </div>
       <button
         class="work-sidebar__close"
