@@ -51,6 +51,10 @@
   };
 
   let tops = measureTops();
+  let paging = false;
+  let pagingTimer = 0;
+
+  const footerTop = () => document.documentElement.scrollHeight - window.innerHeight;
 
   const loadCover = (index) => {
     const iframe = frames[index];
@@ -102,12 +106,63 @@
     if (!frame) frame = window.requestAnimationFrame(update);
   };
 
-  const goTo = (index) => {
-    const target = clamp(index, 0, slides.length - 1);
+  const scrollToTop = (top) => {
+    paging = true;
+    window.clearTimeout(pagingTimer);
     window.scrollTo({
-      top: tops[target],
+      top,
       behavior: reduce ? 'auto' : 'smooth',
     });
+    // scrollend 在旧浏览器上不一定触发；留一个兜底时长
+    pagingTimer = window.setTimeout(() => {
+      paging = false;
+    }, reduce ? 120 : 1100);
+  };
+
+  const goTo = (index) => {
+    const target = clamp(index, 0, slides.length - 1);
+    scrollToTop(tops[target]);
+  };
+
+  // 不依赖 rAF 里的 active：连续按键时 active 可能还没跟上滚动位置
+  const currentIndex = () => {
+    let index = 0;
+    for (let i = 0; i < tops.length; i += 1) {
+      if (window.scrollY + 2 >= tops[i]) index = i;
+    }
+    return index;
+  };
+
+  // 一屏一步：最后一张再往下是 footer，footer 再往上回最后一张。
+  const step = (direction) => {
+    if (paging) return;
+
+    const y = window.scrollY;
+    const max = footerTop();
+    const lastTop = tops[tops.length - 1];
+    const current = currentIndex();
+
+    if (direction > 0) {
+      if (y >= max - 4) return;
+      if (y >= lastTop - 4) {
+        scrollToTop(max);
+        return;
+      }
+      goTo(current + 1);
+      return;
+    }
+
+    if (y > lastTop + 4) {
+      scrollToTop(lastTop);
+      return;
+    }
+    // 滚动条停在中途时，先回到当前屏顶部，而不是直接退一屏
+    if (y > tops[current] + 6) {
+      scrollToTop(tops[current]);
+      return;
+    }
+    if (y <= 4) return;
+    goTo(current - 1);
   };
 
   // 详情页「返回作品集」带 #work-<id> 回来时，sticky 布局下浏览器
@@ -146,20 +201,176 @@
       return;
     }
 
-    let destination = null;
-    if (event.key === KEY_DOWN || event.key === 'PageDown') {
-      destination = active + 1;
-    } else if (event.key === 'ArrowUp' || event.key === 'PageUp') {
-      destination = active - 1;
-    } else if (event.key === 'Home') {
-      destination = 0;
-    } else if (event.key === 'End') {
-      destination = slides.length - 1;
+    if (event.key === 'Home') {
+      event.preventDefault();
+      goTo(0);
+      return;
     }
-    if (destination === null) return;
+    if (event.key === 'End') {
+      event.preventDefault();
+      goTo(slides.length - 1);
+      return;
+    }
+    if (
+      event.key === ' ' &&
+      target instanceof Element &&
+      target.closest('a, button')
+    ) {
+      return;
+    }
+
+    const next =
+      event.key === KEY_DOWN ||
+      event.key === 'ArrowRight' ||
+      event.key === 'Page' + 'Down' ||
+      (event.key === ' ' && !event.shiftKey);
+    const previous =
+      event.key === 'ArrowUp' ||
+      event.key === 'ArrowLeft' ||
+      event.key === 'PageUp' ||
+      (event.key === ' ' && event.shiftKey);
+
+    if (!next && !previous) return;
     event.preventDefault();
-    goTo(destination);
+    step(next ? 1 : -1);
   }, { signal });
+
+  // ----- 滚轮 / 触摸：一次手势翻一屏 -----
+  let wheelDelta = 0;
+  let wheelLocked = false;
+  let wheelPauseTimer = 0;
+
+  const unlockWheelSoon = () => {
+    window.clearTimeout(wheelPauseTimer);
+    wheelPauseTimer = window.setTimeout(() => {
+      // 触控板惯性会持续发 wheel；动画没结束先别解锁
+      if (paging) {
+        unlockWheelSoon();
+        return;
+      }
+      wheelLocked = false;
+      wheelDelta = 0;
+    }, 180);
+  };
+
+  const onWheel = (event) => {
+    // 触控板捏合缩放不拦截
+    if (event.ctrlKey) return;
+    const target = event.target;
+    if (
+      target instanceof Element &&
+      target.closest('input, textarea, select, [contenteditable="true"], dialog, .qr-pop')
+    ) {
+      return;
+    }
+
+    event.preventDefault();
+
+    if (wheelLocked) {
+      unlockWheelSoon();
+      return;
+    }
+
+    const axis =
+      Math.abs(event.deltaY) >= Math.abs(event.deltaX)
+        ? event.deltaY
+        : event.deltaX;
+    const unit =
+      event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
+    const delta = axis * unit;
+    if (!delta) return;
+
+    // 反向滚动先清掉上一段累计，避免方向切换时多翻一屏
+    if (wheelDelta && Math.sign(delta) !== Math.sign(wheelDelta)) wheelDelta = 0;
+    wheelDelta += delta;
+    if (Math.abs(wheelDelta) < 40) return;
+
+    const direction = wheelDelta > 0 ? 1 : -1;
+    wheelDelta = 0;
+    wheelLocked = true;
+    step(direction);
+    unlockWheelSoon();
+  };
+
+  window.addEventListener('wheel', onWheel, { passive: false, signal });
+
+  let touchOrigin = null;
+  let touchConsumed = false;
+  let suppressClickUntil = 0;
+
+  const onTouchStart = (event) => {
+    if (event.touches.length !== 1) {
+      touchOrigin = null;
+      return;
+    }
+    const target = event.target;
+    if (
+      target instanceof Element &&
+      target.closest('input, textarea, select, [contenteditable="true"], dialog, .qr-pop')
+    ) {
+      touchOrigin = null;
+      return;
+    }
+    const touch = event.touches[0];
+    touchOrigin = { x: touch.clientX, y: touch.clientY };
+    touchConsumed = false;
+  };
+
+  const onTouchMove = (event) => {
+    if (!touchOrigin || touchConsumed || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    const dx = touch.clientX - touchOrigin.x;
+    const dy = touch.clientY - touchOrigin.y;
+    const ax = Math.abs(dx);
+    const ay = Math.abs(dy);
+    if (Math.max(ax, ay) < 46) return;
+
+    event.preventDefault();
+    touchConsumed = true;
+    suppressClickUntil = performance.now() + 400;
+    if (ay >= ax) step(dy < 0 ? 1 : -1);
+    else step(dx < 0 ? 1 : -1);
+  };
+
+  const onTouchEnd = () => {
+    touchOrigin = null;
+    touchConsumed = false;
+  };
+
+  window.addEventListener('touchstart', onTouchStart, { passive: true, signal });
+  window.addEventListener('touchmove', onTouchMove, { passive: false, signal });
+  window.addEventListener('touchend', onTouchEnd, { passive: true, signal });
+
+  // 滑动结束后的 click 不要误触按钮；轻点仍然正常跳转
+  window.addEventListener(
+    'click',
+    (event) => {
+      if (performance.now() >= suppressClickUntil) return;
+      const target = event.target;
+      if (target instanceof Element && target.closest('a, button')) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    },
+    { capture: true, signal },
+  );
+
+  const stopPaging = () => {
+    const wasPaging = paging;
+    paging = false;
+    window.clearTimeout(pagingTimer);
+    // 滚动条/浏览器原生滚动停在中途时，补一次吸附
+    if (!wasPaging) {
+      const y = window.scrollY;
+      const candidates = [...tops, footerTop()];
+      let nearest = candidates[0];
+      for (const candidate of candidates) {
+        if (Math.abs(candidate - y) < Math.abs(nearest - y)) nearest = candidate;
+      }
+      if (Math.abs(nearest - y) > 3) scrollToTop(nearest);
+    }
+  };
+  window.addEventListener('scrollend', stopPaging, { passive: true, signal });
 
   const remeasure = () => {
     tops = measureTops();

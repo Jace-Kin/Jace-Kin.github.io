@@ -6124,6 +6124,11 @@ html.is-filter-open {
   padding: 0;
 }
 
+/* 作品 reel 是整屏翻页，不让浏览器在边界处回弹/触发下拉刷新 */
+.works-cinema {
+  overscroll-behavior-y: none;
+}
+
 /* 页面主标题只给读屏与搜索引擎，视觉上由作品封面和索引承担 */
 .works-cinema__title {
   position: absolute;
@@ -6154,6 +6159,8 @@ html.is-filter-open {
   overflow: hidden;
   background: var(--bg);
   isolation: isolate;
+  /* 触摸翻页由 JS 接管；避免原生滚动和翻页同时发生 */
+  touch-action: none;
 }
 
 /* 右侧极简索引：没有纸面胶囊，只留数字和一条短线。
