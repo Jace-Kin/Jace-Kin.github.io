@@ -14,8 +14,9 @@
   window.__blogWorksReelController = controller;
 
   const reel = document.querySelector('[data-work-reel][data-work-mode="fullscreen"]');
-  // 其他展示形式可能把 reel 隐藏在同页；隐藏时不接管翻页。
-  if (!reel || reel.offsetParent === null) return;
+  // 只在全屏作品 reel 存在时初始化；是否处于激活态在交互时实时判断，
+  // 避免 ClientRouter 切换/过渡瞬间 offsetParent 尚未就绪导致整页翻页失效。
+  if (!reel) return;
 
   const slides = [...reel.querySelectorAll('[data-work-slide]')];
   if (!slides.length) return;
@@ -38,6 +39,15 @@
   let sidebarCloseTimer = 0;
   let sidebarSuppressUntil = 0;
   let edgeSwipe = null;
+  let resizeObserver = null;
+
+  // 必须是：脚本未销毁 + reel 还在 DOM + reel 当前可见 + 页面是作品全屏页。
+  // 任何一条不成立，所有翻页/滑动/键盘入口都直接放行给浏览器。
+  const isActivePage = () =>
+    alive &&
+    reel.isConnected &&
+    reel.offsetParent !== null &&
+    document.body.classList.contains('works-cinema');
 
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
@@ -59,7 +69,7 @@
     let offset = 0;
     for (const slide of slides) {
       result.push(base + offset);
-      offset += slide.offsetHeight;
+      offset += slide.offsetHeight || window.innerHeight;
     }
     return result;
   };
@@ -88,7 +98,7 @@
   const loaded = new Set();
 
   const loadCover = (index, urgent = false) => {
-    if (!alive) return;
+    if (!isActivePage()) return;
     const iframe = frames[index];
     if (!iframe) return;
     const src = iframe.dataset.coverSrc;
@@ -104,7 +114,7 @@
   };
 
   const scheduleNext = (index) => {
-    if (!alive || slowNetwork) return;
+    if (!isActivePage() || slowNetwork) return;
     const next = index + 1;
     if (next >= slides.length || prefetched.has(next)) return;
     if (frames[next]?.getAttribute('src')) {
@@ -203,7 +213,7 @@
 
   const update = () => {
     frame = 0;
-    if (!alive || !reel.isConnected) return;
+    if (!isActivePage()) return;
     const vh = window.innerHeight;
     const y = window.scrollY;
 
@@ -221,7 +231,7 @@
   };
 
   const requestUpdate = () => {
-    if (!alive || !reel.isConnected || frame) return;
+    if (!isActivePage() || frame) return;
     frame = window.requestAnimationFrame(update);
   };
 
@@ -239,6 +249,7 @@
   };
 
   const goTo = (index) => {
+    tops = measureTops();
     const target = clamp(index, 0, slides.length - 1);
     loadCover(target, true);
     scrollToTop(tops[target]);
@@ -255,7 +266,8 @@
 
   // 一屏一步：最后一张再往下是 footer，footer 再往上回最后一张。
   const step = (direction) => {
-    if (paging) return;
+    if (paging || !isActivePage()) return;
+    tops = measureTops();
 
     const y = window.scrollY;
     const max = footerTop();
@@ -293,6 +305,7 @@
     if (!id) return;
     const index = slides.findIndex((slide) => slide.id === id);
     if (index < 0) return;
+    tops = measureTops();
     loadCover(index, true);
     window.scrollTo({ top: tops[index], behavior: 'instant' });
     setActive(index);
@@ -371,7 +384,7 @@
   const KEY_DOWN = 'Arrow' + 'Down';
 
   window.addEventListener('keydown', (event) => {
-    if (!alive || !reel.isConnected) return;
+    if (!isActivePage()) return;
     const target = event.target;
     if (
       target instanceof Element &&
@@ -446,8 +459,8 @@
   const onWheel = (event) => {
     // 触控板捏合缩放不拦截
     if (event.ctrlKey) return;
-    // 页面已离开 / reel 已从 DOM 移除时绝不拦截
-    if (!alive || !reel.isConnected) return;
+    // 页面已离开 / reel 不可见或已从 DOM 移除时绝不拦截
+    if (!isActivePage()) return;
     const target = event.target;
     // 侧栏里的滚轮留给侧栏列表自己滚动
     if (target instanceof Element && target.closest('[data-work-sidebar]')) {
@@ -500,7 +513,7 @@
   let suppressClickUntil = 0;
 
   const onTouchStart = (event) => {
-    if (!alive || !reel.isConnected) return;
+    if (!isActivePage()) return;
     if (event.touches.length !== 1) {
       touchOrigin = null;
       edgeSwipe = null;
@@ -542,7 +555,7 @@
   };
 
   const onTouchMove = (event) => {
-    if (!alive || !reel.isConnected) return;
+    if (!isActivePage()) return;
     if (edgeSwipe) {
       if (event.touches.length !== 1) return;
       const touch = event.touches[0];
@@ -596,7 +609,7 @@
   );
 
   const stopPaging = () => {
-    if (!alive || !reel.isConnected) return;
+    if (!isActivePage()) return;
     const wasPaging = paging;
     paging = false;
     window.clearTimeout(pagingTimer);
@@ -615,10 +628,16 @@
   window.addEventListener('scrollend', stopPaging, { passive: true, signal });
 
   const remeasure = () => {
-    if (!alive) return;
+    if (!isActivePage()) return;
     tops = measureTops();
     requestUpdate();
   };
+
+  if (typeof ResizeObserver === 'function') {
+    resizeObserver = new ResizeObserver(() => remeasure());
+    resizeObserver.observe(stack ?? reel);
+  }
+  document.addEventListener('astro:page-load', remeasure, { signal });
 
   window.addEventListener('scroll', requestUpdate, { passive: true, signal });
   window.addEventListener('resize', remeasure, { passive: true, signal });
@@ -635,11 +654,24 @@
 
   // ClientRouter 离开 works 页时不会再次执行本脚本；主动 abort，清掉
   // window 上的翻页/触摸/键盘监听与定时器，避免其它板块继承全屏封面逻辑。
-  const releaseOnLeave = () => {
-    if (document.querySelector('[data-work-reel][data-work-mode="fullscreen"]')) return;
-    controller.abort();
-  };
-  document.addEventListener('astro:after-swap', releaseOnLeave, { signal });
+  // before-swap 用 newDocument 预判，避免 after-swap 与新旧 DOM 的时序歧义；
+  // after-swap 保留一次兜底检查。
+  const docHasReel = (doc) =>
+    !!doc?.querySelector?.('[data-work-reel][data-work-mode="fullscreen"]');
+  document.addEventListener(
+    'astro:before-swap',
+    (event) => {
+      if (event.newDocument && !docHasReel(event.newDocument)) controller.abort();
+    },
+    { signal },
+  );
+  document.addEventListener(
+    'astro:after-swap',
+    () => {
+      if (!docHasReel(document)) controller.abort();
+    },
+    { signal },
+  );
 
   signal.addEventListener(
     'abort',
@@ -648,6 +680,7 @@
       window.clearTimeout(pagingTimer);
       window.clearTimeout(sidebarCloseTimer);
       window.clearTimeout(wheelPauseTimer);
+      resizeObserver?.disconnect();
       document.body.classList.remove('works-reel-past', 'works-reel-end');
       if (window.__blogWorksReelController === controller) {
         window.__blogWorksReelController = null;
