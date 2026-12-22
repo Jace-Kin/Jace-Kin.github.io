@@ -24,6 +24,7 @@ import searchHotkeysSource from '../lib/client/search-hotkeys.js?raw';
 import swSweepSource from '../lib/client/sw-sweep.js?raw';
 import cardShelvesSource from '../lib/client/card-shelves.js?raw';
 import worksReelSource from '../lib/client/works-reel.js?raw';
+import routeMotionSource from '../lib/client/route-motion.js?raw';
 
 interface Props {
   title?: string;
@@ -203,6 +204,7 @@ const routeMotion = {
         复制链接、分享。列表页此前也全量加载这四个，属于纯死代码 ——
         每个脚本都有 querySelector 守卫，按需注入不会带来额外风险。 */}
     <script is:inline data-astro-rerun set:html={revealSource} />
+    <script is:inline set:html={routeMotionSource} />
     {withFitLine && <script is:inline data-astro-rerun set:html={fitLineSource} />}
     {withField && <script is:inline data-astro-rerun set:html={constellationSource} />}
     <script is:inline data-astro-rerun set:html={magneticSource} />

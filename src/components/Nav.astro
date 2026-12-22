@@ -444,10 +444,14 @@ const isCurrent = (href: string) =>
     document.fonts?.ready.then(() => positionNavIndicator(false)).catch(() => {});
 
     let scrollTicking = false;
+    // 离开作品板块的转场期间，导航保持胶囊；scrollTo(0) 触发的 scroll
+    // 事件不能提前把胶囊展开（见 after-swap 里的 expandTimer）。
+    let navHoldUntil = 0;
 
     const syncNavOnScroll = () => {
       scrollTicking = false;
       if (!nav) return;
+      if (performance.now() < navHoldUntil) return;
       // 参考站是单阈值 60，没有滞回
       const scrolled = forcedCapsule() || window.scrollY > 60;
       if (scrolled !== nav.classList.contains('is-scrolled')) {
@@ -456,11 +460,31 @@ const isCurrent = (href: string) =>
     };
 
     // 首帧 / 换页后已经停在中段时，直接落到目标状态，不播形变动画。
-    const applyScrollStateInstantly = () => {
+    // 传了 target 就用它（作品转场在旧快照捕获前就要切到目标态）。
+    const applyScrollStateInstantly = (target?: boolean) => {
       if (!nav) return;
       nav.classList.add('is-instant');
-      applyScrollState(forcedCapsule() || window.scrollY > 60, true);
+      applyScrollState(target ?? (forcedCapsule() || window.scrollY > 60), true);
       window.requestAnimationFrame(() => nav.classList.remove('is-instant'));
+    };
+
+    // 作品板块与其它板块互切时，在旧快照捕获前把导航直接对齐到目标页：
+    // 旧快照和新页面里的导航状态/位置完全一致，root 淡出时导航保持稳定。
+    // 两边都保持胶囊态：作品页的胶囊带实底，落在浅色普通页上也清晰可读；
+    // 离开作品时先让胶囊陪完整段淡出，转场结束后再展开成顶部整条。
+    const snapNavTo = (pathname: string) => {
+      navMotion.pendingPath = pathname;
+      document.querySelectorAll<HTMLAnchorElement>('.site-nav a[href]').forEach((link) => {
+        const href = normalizePath(new URL(link.href, window.location.href).pathname);
+        const current = href === '/' ? pathname === '/' : pathname.startsWith(href);
+        link.classList.remove('is-pending');
+        link.classList.toggle('is-current', current);
+        if (current) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      });
+      stopIndicatorAnimation();
+      applyScrollStateInstantly(true);
+      positionNavIndicator(false);
     };
 
     window.addEventListener(
@@ -473,7 +497,55 @@ const isCurrent = (href: string) =>
       { passive: true },
     );
 
+    let expandTimer = 0;
+    // astro:after-preparation 是 Astro 的纯通知事件（不带 from/to/signal），
+    // 所以目标路径要在 before-preparation 里先记下来。
+    let worksNavTarget = '';
+    document.addEventListener('astro:before-preparation', (event) => {
+      window.clearTimeout(expandTimer);
+      navHoldUntil = 0;
+      const fromWorks = /^\/works(\/|$)/.test(event.from?.pathname || '');
+      const toWorks = /^\/works(\/|$)/.test(event.to?.pathname || '');
+      worksNavTarget =
+        fromWorks === toWorks
+          ? ''
+          : normalizePath(event.to?.pathname || window.location.pathname);
+      if (worksNavTarget) {
+        const target = worksNavTarget;
+        event.signal?.addEventListener(
+          'abort',
+          () => {
+            if (worksNavTarget === target) worksNavTarget = '';
+            if (navMotion.pendingPath === target) navMotion.pendingPath = '';
+          },
+          { once: true },
+        );
+      }
+    });
+
+    document.addEventListener('astro:after-preparation', () => {
+      if (!worksNavTarget) return;
+      const targetPath = worksNavTarget;
+      worksNavTarget = '';
+      snapNavTo(targetPath);
+    });
+
     document.addEventListener('astro:after-swap', () => {
+      const motion = document.documentElement.dataset.routeMotion;
+      // 离开作品板块：转场期间保持胶囊（与旧页快照一致），等淡出淡入
+      // 走完（约 520ms）再把导航展开回顶部整条，避免转场中途跳变。
+      if (motion === 'works-leave' && !(forcedCapsule() || window.scrollY > 60)) {
+        window.clearTimeout(expandTimer);
+        navHoldUntil = performance.now() + 560;
+        expandTimer = window.setTimeout(() => {
+          navHoldUntil = 0;
+          if (document.documentElement.dataset.routeMotion !== 'works-leave') return;
+          if (forcedCapsule() || window.scrollY > 60) return;
+          applyScrollState(false);
+        }, 560);
+        return;
+      }
+      navHoldUntil = 0;
       applyScrollStateInstantly();
     });
 

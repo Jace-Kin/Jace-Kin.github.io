@@ -4883,6 +4883,88 @@ button.icon-button:focus-visible {
   animation-duration: 200ms;
 }
 
+/* Works 板块与其它板块之间的转场。
+   route-motion.js 在进入/离开 /works/... 时给 <html> 写 data-route-motion：
+   把 main 的 page-content 快照收回到 root（root 快照固定为视口大小，不会
+   在不同页面 main 宽高不一致时被拉伸；作品页滚到第几屏就快照第几屏）。
+   旧页 root 快照只做淡出；新页 main 通过 data-route-in 延迟淡入，形成
+   柔和的「旧页先退、新页再起」。导航在旧快照捕获前已对齐到目标页并保持
+   胶囊态（Nav.astro 的 snapNavTo），整个转场期间导航稳定、不重影。 */
+html[data-route-motion] main {
+  view-transition-name: none !important;
+}
+
+/* 首页精选大卡的共享封面名在作品转场里也收回来：否则 root 快照会在
+   封面位置留一个透明洞，旧封面还会按默认 0.25s 单独淡出成残影。 */
+html[data-route-motion] .article__cover--work,
+html[data-route-motion] .pick-hero__thumb {
+  view-transition-name: none !important;
+}
+
+/* Astro 的 root "none" 动画只把 old(root) 设为透明，new(root) 仍是
+   不透明的整页快照（普通换页里 main 被单独命名，所以看不出来）。
+   main 并入 root 后它会盖住正在淡出的旧页，这里必须把它压成透明，
+   让旧页快照直接叠在新页实时 DOM（main 自己淡入）之上。 */
+html[data-route-motion]:not(.theme-vt)::view-transition-new(root) {
+  animation: none;
+  opacity: 0;
+  mix-blend-mode: normal;
+}
+
+html[data-route-motion="works-enter"]:not(.theme-vt)::view-transition-old(root) {
+  animation: worksRouteOut 240ms cubic-bezier(0.4, 0, 1, 1) both;
+  mix-blend-mode: normal;
+}
+
+html[data-route-motion="works-leave"]:not(.theme-vt)::view-transition-old(root) {
+  animation: worksRouteOut 240ms cubic-bezier(0.4, 0, 1, 1) both;
+  mix-blend-mode: normal;
+}
+
+@supports (view-transition-name: none) {
+  html[data-route-in] main {
+    animation: worksRouteIn 430ms 90ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* works-leave 的目标页 main 内没有 fixed 元素，可以带一点上浮；
+     works-enter 的目标是作品页（index/actions/sidebar 都是 main 内的
+     fixed），不能用 transform，否则 fixed 会改挂到 main 上。 */
+  html[data-route-in="works-leave"] main {
+    animation-name: worksRouteRise;
+    animation-duration: 420ms;
+    animation-delay: 100ms;
+  }
+}
+
+@keyframes worksRouteOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes worksRouteIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes worksRouteRise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 /* 首页首图 → 作品详情：封面作为共享元素连续放大。
    名字只在「首页精选大卡（作品）」和「作品页封面」上出现，同页唯一。
    object-fit 防止两张不同比例的封面在形变过程中被拉扁。 */
