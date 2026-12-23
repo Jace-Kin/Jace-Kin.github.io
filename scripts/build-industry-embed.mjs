@@ -150,6 +150,26 @@ await selfHostFonts().catch((error) => {
   log(`embed:industry 字体跳过：${error.message}`);
 });
 
+// ---------- 3.5 作品封面专用样式 ----------
+// 这份嵌入只给博客作品页封面用：只展示首页主内容，隐藏应用自己的左侧导航栏，
+// 避免封面里出现第二套导航。直接写进构建后的 index.html，不动项目源码。
+const EMBED_COVER_STYLE = `
+    <style id="embed-cover">
+      /* 作品页封面只展示首页主内容：隐藏左侧应用导航栏 */
+      .deck-rail { display: none !important; }
+    </style>
+`;
+
+const injectEmbedCoverStyle = () => {
+  const indexPath = join(TMP, 'index.html');
+  let html = readFileSync(indexPath, 'utf8');
+  if (html.includes('id="embed-cover"')) return;
+  html = html.replace('</head>', `${EMBED_COVER_STYLE}  </head>`);
+  writeFileSync(indexPath, html);
+  log('embed:industry 已注入封面样式（隐藏左侧导航栏）');
+};
+injectEmbedCoverStyle();
+
 // ---------- 4. 落到 public ----------
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(dirname(OUT), { recursive: true });
