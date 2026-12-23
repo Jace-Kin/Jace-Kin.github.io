@@ -7116,27 +7116,27 @@ html.is-filter-open {
   margin: 0;
   color: var(--brand);
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
 .work-case__title {
-  margin: 0.6rem 0 0;
-  font-family: var(--font-display);
-  font-size: clamp(2.8rem, 6vw, 5.6rem);
+  margin: 0.55rem 0 0;
+  font-family: inherit;
+  font-size: clamp(2.5rem, 5.4vw, 4.8rem);
   font-weight: 700;
-  line-height: 0.98;
+  line-height: 1.08;
   letter-spacing: -0.03em;
   text-wrap: balance;
 }
 
 .work-case__lede {
-  max-width: 40rem;
-  margin: 1.4rem 0 0;
+  max-width: 38rem;
+  margin: 1.3rem 0 0;
   color: var(--text-muted);
-  font-size: clamp(1rem, 1.3vw, 1.2rem);
-  line-height: 1.75;
+  font-size: clamp(1rem, 1.15vw, 1.1rem);
+  line-height: 1.78;
 }
 
 .work-case__intro-side {
@@ -7153,23 +7153,23 @@ html.is-filter-open {
 
 .work-case__meta div {
   display: grid;
-  grid-template-columns: 5rem minmax(0, 1fr);
-  gap: 1rem;
-  padding: 0.85rem 0;
+  grid-template-columns: 4.25rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.8rem 0;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
 }
 
 .work-case__meta dt {
   color: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
+  font-family: inherit;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
 }
 
 .work-case__meta dd {
   margin: 0;
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   line-height: 1.6;
 }
 
@@ -7220,10 +7220,12 @@ html.is-filter-open {
 
 .work-case__facts h2,
 .work-gallery h2 {
-  margin: 0.3rem 0 1.5rem;
-  font-family: var(--font-display);
-  font-size: clamp(1.6rem, 2.6vw, 2.2rem);
-  letter-spacing: -0.02em;
+  margin: 0.3rem 0 1.2rem;
+  font-family: inherit;
+  font-size: clamp(1.4rem, 2vw, 1.75rem);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
 }
 
 .work-case__facts ol {
@@ -7240,22 +7242,24 @@ html.is-filter-open {
   display: grid;
   grid-template-columns: 3rem minmax(0, 1fr);
   gap: 1rem;
-  padding: 1.1rem 0;
+  padding: 1.05rem 0;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
 }
 
 .work-case__facts li span {
   color: var(--brand);
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.66rem;
+  line-height: 1.9;
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0.06em;
 }
 
 .work-case__facts li p {
   margin: 0;
   color: var(--text);
-  font-size: 1rem;
-  line-height: 1.7;
+  font-size: 0.97rem;
+  line-height: 1.72;
 }
 
 .work-case__body {
@@ -7265,7 +7269,45 @@ html.is-filter-open {
 }
 
 .work-case__body .post-content {
-  max-width: 46rem;
+  max-width: 44rem;
+  font-size: 1.12rem;
+  line-height: 1.82;
+}
+
+/* 详情页正文与要点、卡片统一用系统黑体，段落取消首行缩进与两端对齐，
+   和上方左对齐的要点列表共用同一条左缘。 */
+.work-case__body .post-content :is(h1, h2, h3) {
+  font-family: inherit;
+  letter-spacing: -0.015em;
+}
+
+.work-case__body .post-content h2 {
+  gap: 0.55rem;
+  font-size: 1.42rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.work-case__body .post-content h2::before {
+  width: 0.32rem;
+  height: 1.1em;
+}
+
+.work-case__body .post-content h3 {
+  margin-top: 1.8rem;
+  font-size: 1.14rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.work-case__body .post-content p {
+  margin: 1.05rem 0;
+  text-align: left;
+  text-indent: 0;
+}
+
+.work-case__body .post-content :is(p, ul, ol, blockquote, h1, h2, h3) {
+  max-width: 41rem;
 }
 
 .work-case__video {
@@ -7314,9 +7356,10 @@ html.is-filter-open {
 }
 
 .work-case__next-title {
-  font-family: var(--font-display);
-  font-size: clamp(1.6rem, 3.4vw, 2.8rem);
-  font-weight: 700;
+  font-family: inherit;
+  font-size: clamp(1.5rem, 3vw, 2.4rem);
+  font-weight: 600;
+  line-height: 1.2;
   letter-spacing: -0.02em;
 }
 
@@ -7333,7 +7376,7 @@ html.is-filter-open {
   }
 
   .work-case__title {
-    font-size: clamp(2.5rem, 9vw, 3.6rem);
+    font-size: clamp(2.2rem, 8.5vw, 3.2rem);
   }
 }
 
