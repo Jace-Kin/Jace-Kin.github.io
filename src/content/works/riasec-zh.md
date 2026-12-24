@@ -24,7 +24,7 @@ links:
   - label: GitHub
     href: https://github.com/Jace-Kin/riasec-zh
     icon: github
-featured: 90
+featured: 200
 ---
 
 ## 为什么做这个
@@ -70,4 +70,6 @@ featured: 90
 
 ## 参与方式
 
-项目当前最缺的是样本与专业评审，代码层面的 issue 和 PR 也欢迎。在线体验地址与源码都在上面的入口里，所有题目、算法、样本构成与局限都可以自行核对和重算。
+项目当前最缺的是样本与专业评审，代码层面的 issue 和 PR 也欢迎。所有题目、算法、样本构成与局限都可以自行核对和重算。
+
+作品页封面实时嵌入 GitHub Pages 线上站点：仓库 `main` 分支每次 push 后由 GitHub Actions 自动构建并部署，不需要重新构建本站，展示的就是开源仓库的最新版本。
